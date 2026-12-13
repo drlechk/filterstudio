@@ -116,6 +116,7 @@ import type {
   ToleranceSpec,
 } from "./lib/types";
 
+const Simulator = lazy(() => import("./simulator/Simulator"));
 const AcknowledgementsPage = lazy(() => import("./components/AcknowledgementsPage"));
 const CircuitExportDialog = lazy(() => import("./components/CircuitExportDialog"));
 const isAcknowledgementsPage = () => window.location.hash.startsWith("#acknowledgements");
@@ -271,6 +272,7 @@ function DetachedCanvasApp({ id, view }: { id: string; view: DetachedView }) {
 
 function StudioApp() {
   const { t } = usePreferences();
+  const [simulating, setSimulating] = useState(false);
   const [showAcknowledgements, setShowAcknowledgements] = useState(isAcknowledgementsPage);
   const acknowledgementsReturnFocus = useRef<HTMLElement | null>(null);
   const openAcknowledgements = useCallback(() => {
@@ -376,6 +378,8 @@ function StudioApp() {
       key={tab.id}
       tabId={tab.id}
       active={!showAcknowledgements && tab.id === workspace.activeId}
+      simulating={simulating}
+      setSimulating={setSimulating}
       startingProject={tab.initialProject}
       startingDirty={tab.dirty}
       registerRemote={registerRemote}
@@ -415,6 +419,8 @@ const FilterWorkspace = memo(function FilterWorkspace({
   onOpenAcknowledgements,
   onFocusTab,
   detached,
+  simulating = false,
+  setSimulating,
   initialView = "circuit",
   navigation,
 }: {
@@ -430,6 +436,8 @@ const FilterWorkspace = memo(function FilterWorkspace({
   onOpenAcknowledgements: () => void;
   onFocusTab: () => void;
   detached?: DetachedState;
+  simulating?: boolean;
+  setSimulating?: (value: boolean) => void;
   initialView?: DetachedView;
   navigation: ReactNode;
 }) {
@@ -448,6 +456,10 @@ const FilterWorkspace = memo(function FilterWorkspace({
         };
   const formatEngineering = (value: number, unit = "", digits = 4) =>
     engineering(value, unit, digits, language === "de" ? "de-DE" : "en-US");
+  const [visitedSimulator, setVisitedSimulator] = useState(false);
+  useEffect(() => {
+    if (simulating && active) setVisitedSimulator(true);
+  }, [simulating, active]);
   const [localProject, setProject] = useState<Project>(startingProject);
   const project = detached?.snapshot.project ?? localProject;
   const [localSettings, setSettings] = useState<FilterSettings>(
@@ -588,6 +600,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
       if (view === 'wdf' || view === 'wdf-signal') setWdfRepresentation(view === 'wdf-signal' ? 'signal' : 'adaptors');
       if (view === 'response' || view === 'tolerance') setResultTab(view);
       if (view === 'tolerance') setDesignMode('tolerance');
+      setSimulating?.(false);
       onFocusTab();
       requestAnimationFrame(() => document.getElementById(`${tabId}-${view === 'wdf-response' ? 'wdf-plots' : view === 'response' || view === 'tolerance' ? 'plots' : 'canvas'}`)?.scrollIntoView({ block: 'start' }));
     },
@@ -1195,7 +1208,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
               <div className="canvas-inner">
                 <CircuitEditor
                   id={tabId}
-                  active={active}
+                  active={active && !simulating}
                   precision={componentPrecision}
                   nodes={project.nodes}
                   wires={project.wires}
@@ -2034,8 +2047,11 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </span>
         </a>
         <nav aria-label={t("Hauptnavigation", "Main navigation")}>
-          <button className="nav-item active">
-            <SlidersHorizontal size={15} /> {t("Entwerfen", "Design")}
+          <button className={`nav-item${!simulating ? " active" : ""}`} aria-pressed={!simulating} onClick={() => setSimulating?.(false)}>
+            <SlidersHorizontal size={15} /> Composer
+          </button>
+          <button className={`nav-item${simulating ? " active" : ""}`} aria-pressed={simulating} onClick={() => setSimulating?.(true)}>
+            <Waves size={16} /> Simulator
           </button>
           <button className="nav-item" onClick={() => setShowHelp(true)}>
             <BookOpen size={15} /> {t("Grundlagen", "Fundamentals")}
@@ -2215,7 +2231,13 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </span>
         </div>
       </div>
-      <main className="studio-layout">
+      {(visitedSimulator || (simulating && active)) && (
+        <Suspense fallback={<div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div>}>
+          <Simulator active={simulating && active} project={project} analysis={analysis} pending={generatorDirty}
+            onComposer={() => setSimulating?.(false)} />
+        </Suspense>
+      )}
+      <main className="studio-layout" inert={simulating} aria-hidden={simulating}>
         <aside className="sidebar">
           <div className="sidebar-tabs">
             <button

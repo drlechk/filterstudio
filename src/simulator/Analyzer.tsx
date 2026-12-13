@@ -1,0 +1,676 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Columns2, Copy, Download, Pause, Play, Rows2, Ruler, Trash2 } from 'lucide-react';
+import { formatEngineering, magnitude, type NetworkAnalysis } from '../lib/network';
+import { usePreferences } from '../lib/preferences';
+import { wdfTransfer } from '../lib/wdf-response';
+import { downloadFile } from '../lib/project';
+import { PositiveInput } from '../components/PositiveInput';
+import { clockRate, type Frame } from './audio';
+import {
+  collector,
+  db,
+  defaultFft,
+  hold,
+  parameters,
+  sweepCollector,
+  windows,
+  type FftConfig,
+  type Pair,
+  type WindowName,
+} from './analysis';
+import {
+  bin,
+  bounds,
+  draw,
+  frequency,
+  gradient,
+  reduceBins,
+  type History,
+  type Plot,
+  type Tap,
+  type View,
+} from './plot';
+
+type Layout = 'overlay' | 'columns' | 'rows';
+
+type Props = {
+  analysis: NetworkAnalysis | null;
+  rate: number;
+  prewarp?: number;
+  transient: boolean;
+  sweepReady: boolean;
+  sourceKey: string;
+  preview?: Frame;
+  running: boolean;
+  receive: RefObject<(block: Frame) => void>;
+};
+
+const gain = (v: number, linear: boolean) => (linear ? v.toPrecision(4) : v > 0 ? db(v).toFixed(2) : '−∞');
+const strongest = (values: Float32Array, min: number, max: number) => {
+  let index = min;
+  for (let j = min + 1; j <= max; j++) if (Number.isFinite(values[j]) && !(values[index] >= values[j])) index = j;
+  return index;
+};
+
+export function Analyzer({
+  analysis,
+  prewarp,
+  rate,
+  preview,
+  running,
+  receive,
+  sweepReady,
+  sourceKey,
+  transient,
+}: Props) {
+  const { t, theme } = usePreferences();
+  const [view, setView] = useState<View>('line');
+  const [tap, setTap] = useState<Tap>('both');
+  const [channel, setChannel] = useState(0);
+  const [config, setConfig] = useState(defaultFft);
+  const [zoom, setZoom] = useState(1);
+  const [log, setLog] = useState(false);
+  const [linear, setLinear] = useState(false);
+  const [floor, setFloor] = useState(-120);
+  const [auto, setAuto] = useState(true);
+  const [scale, setScale] = useState(1);
+  const [autoTime, setAutoTime] = useState(false);
+  const [duration, setDuration] = useState(512);
+  const [min, setMin] = useState(0);
+  const [max, setMax] = useState(rate / 2);
+  const [reference, setReference] = useState(true);
+  const [amplitude, setAmplitude] = useState(false);
+  const [reset, setReset] = useState(0);
+  const [markers, setMarkers] = useState<number[]>([]);
+  const [paused, setPaused] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [data, setData] = useState<Pair>();
+  const peaks = useRef<Pair | undefined>(undefined);
+  const history = useRef<History>([]);
+  const charts = useRef<HTMLDivElement>(null);
+  const [layouts, setLayouts] = useState<Partial<Record<View, Layout>>>({ waterfall: 'columns' });
+  const layout = tap === 'both' ? (layouts[view] ?? 'overlay') : 'overlay';
+  const panes: Tap[] = layout === 'overlay' ? [tap] : ['in', 'out'];
+  const choices = [
+    { id: 'overlay', label: t('Zusammen', 'Overlay'), Icon: Copy },
+    { id: 'columns', label: t('Links / rechts', 'Side by side'), Icon: Columns2 },
+    { id: 'rows', label: t('Oben / unten', 'Stacked'), Icon: Rows2 },
+  ] as const;
+  const scope = view === 'scope',
+    waterfall = view === 'waterfall',
+    off = view === 'off';
+  const sweep = view === 'sweep';
+  const horizontal = scope && amplitude;
+  // Zoom uses a longer full-rate observation, preserving the original Nyquist
+  // band without aliasing. Limit total transform size, including zero padding.
+  const factor = Math.min(zoom, 131072 / (config.size * config.padding));
+  const transform = useMemo(() => ({ ...config, size: config.size * factor }), [config, factor]);
+  const step = scope ? 1 / rate : sweep ? rate / 1024 : rate / (transform.size * config.padding);
+  const low = log ? Math.max(min, Math.min(step, max / 10)) : min;
+  const labels = [t('Eingang', 'Input'), t('Ausgang', 'Output')];
+  const shown = (i: number) => tap === 'both' || (i === 0 ? tap === 'in' : tap === 'out');
+  const unit = scope || linear ? 'FS' : 'dBFS';
+  const modes: [View, string][] = [
+    ['line', t('Spektrum', 'Spectrum')],
+    ['bars', t('Balken', 'Bars')],
+    ['waterfall', t('Spektrogramm', 'Spectrogram')],
+    ['scope', t('Wellenform', 'Waveform')],
+    ['sweep', t('Sweep-Pegel', 'Sweep levels')],
+    ['off', t('Aus', 'Off')],
+  ];
+  function fft(patch: Partial<FftConfig>) {
+    const next = { ...config, ...patch };
+    next.padding = Math.min(next.padding, 65536 / next.size);
+    setConfig(next);
+  }
+  const fftParameter = parameters[config.window];
+  const trackPeriod = scope && autoTime && sweepReady;
+  const samples = trackPeriod && data ? data[0].length : duration;
+  const base = useMemo<Plot>(
+    () => ({
+      horizontal,
+      view,
+      tap,
+      min: low,
+      max: scope ? (samples - 1) / rate : max,
+      log,
+      linear,
+      floor,
+      scale,
+      rate,
+      step,
+      markers,
+    }),
+    [horizontal, view, tap, low, max, log, linear, floor, scale, rate, step, markers, scope, samples],
+  );
+  const plot = useMemo(() => {
+    if (!scope || !auto || !data) return base;
+    let peak = 0;
+    for (let i = 0; i < 2; i++) if (shown(i)) for (const x of data[i]) peak = Math.max(peak, Math.abs(x));
+    return { ...base, scale: peak ? peak * 1.1 : 1 };
+  }, [base, data, scope, auto]);
+  const curve = useMemo(() => {
+    if (!analysis || !reference || scope || waterfall || off) return;
+    const transfer = wdfTransfer(analysis, rate, prewarp);
+    return Float32Array.from({ length: 1025 }, (_, i) =>
+      magnitude(transfer(Math.min(rate / 2, frequency(base, i / 1024)))),
+    );
+  }, [analysis, rate, prewarp, reference, scope, waterfall, off, low, max, log]);
+  const options = useRef({ paused, recording, plot });
+  useLayoutEffect(() => {
+    options.current = { paused, recording, plot };
+  });
+  function clearHold() {
+    peaks.current = undefined;
+    setHeld(false);
+    setRecording(false);
+    setReset((n) => n + 1);
+  }
+  useLayoutEffect(() => {
+    peaks.current = undefined;
+    setHeld(false);
+    setRecording(false);
+  }, [transform, channel, scope, sweep, duration, low, max, log, off, analysis, sourceKey, prewarp]);
+  useLayoutEffect(() => {
+    history.current = [];
+    setData(undefined);
+    setPaused(false);
+    if (!running) setRecording(false);
+    if (off || (sweep && !sweepReady)) return;
+    let last = -Infinity;
+    const emit = (rows: Pair, end: number) => {
+      const o = options.current;
+      if (running && o.paused) return;
+      if (running && o.recording && !scope) peaks.current = hold(peaks.current, rows);
+      if (running && end - last < clockRate(rate) / (waterfall ? 20 : 30)) return;
+      last = end;
+      if (waterfall) {
+        const values: Pair = [reduceBins(o.plot, rows[0], 512), reduceBins(o.plot, rows[1], 512)];
+        history.current.push({ values, end });
+        if (history.current.length > 100) history.current.shift();
+      }
+      if (trackPeriod) {
+        const input = rows[0];
+        let crossings = 0;
+        for (let k = 1; k < input.length; k++) {
+          if (input[k - 1] <= 0 && input[k] > 0 && ++crossings === 4) {
+            setData([input.subarray(0, k + 1), rows[1].subarray(0, k + 1)]);
+            return;
+          }
+        }
+      }
+      setData(rows);
+    };
+    const capture = sweep
+      ? sweepCollector(config.size, channel, emit)
+      : collector(scope ? { ...config, size: trackPeriod ? 4096 : duration } : transform, channel, scope, emit);
+    receive.current = capture;
+    if (preview) {
+      if (scope && transient) setData([preview[channel].slice(0, duration), preview[channel + 2].slice(0, duration)]);
+      else if (scope && duration * 2 > preview[0].length) setData([preview[channel], preview[channel + 2]]);
+      else capture(preview);
+    }
+    return () => {
+      receive.current = () => {};
+    };
+  }, [
+    receive,
+    running,
+    preview,
+    config,
+    transform,
+    trackPeriod,
+    channel,
+    scope,
+    duration,
+    waterfall,
+    off,
+    low,
+    max,
+    log,
+    sweep,
+    sweepReady,
+    reset,
+    sourceKey,
+    rate,
+    transient,
+  ]);
+  useLayoutEffect(() => {
+    charts.current?.querySelectorAll('canvas').forEach((canvas, i) => {
+      draw(canvas, { ...plot, tap: panes[i] }, data, scope ? undefined : peaks.current, history.current, curve);
+    });
+  });
+  const [, resize] = useState(0);
+  useEffect(() => {
+    if (!charts.current) return;
+    const observer = new ResizeObserver(() => resize((n) => n + 1));
+    charts.current.querySelectorAll('canvas').forEach((canvas) => observer.observe(canvas));
+    return () => observer.disconnect();
+  }, [off, theme, layout]);
+
+  const measured = held && !scope ? peaks.current : data;
+  function csv() {
+    if (!measured) return;
+    const rows = Array.from(measured[0], (v, i) =>
+      Number.isFinite(v) ? [i * step, v, measured[1][i]].join(',') : '',
+    ).filter(Boolean);
+    downloadFile(
+      'filterstudio-' + (scope ? 'waveform' : sweep ? 'sweep' : 'spectrum') + '.csv',
+      [`${scope ? 'time_s' : 'frequency_Hz'},input_FS,output_FS`, ...rows].join('\n'),
+      'text/csv',
+    );
+  }
+  const readout = (i: number, k: number) =>
+    measured && Number.isFinite(measured[i][k]) ? gain(measured[i][k], linear || scope) : '—';
+  const delta = (a: number, b: number) =>
+    !Number.isFinite(b - a)
+      ? '—'
+      : scope || linear
+        ? (b - a).toPrecision(4) + ' FS'
+        : a > 0 && b > 0
+          ? db(b / a).toFixed(2) + ' dB'
+          : '—';
+  const [a, b] = markers.map((x) => bin(plot, x));
+  return (
+    <section className="sim-card sim-analysis">
+      <div className="sim-tabs">
+        {modes.map(([id, name]) => (
+          <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>
+            {name}
+          </button>
+        ))}
+      </div>
+      {!off && (
+        <>
+          <div className="sim-tools">
+            <select aria-label={t('Abgriff', 'Tap')} value={tap} onChange={(e) => setTap(e.target.value as Tap)}>
+              <option value="both">{labels.join(' + ')}</option>
+              <option value="in">{labels[0]}</option>
+              <option value="out">{labels[1]}</option>
+            </select>
+            {tap === 'both' && (
+              <div className="sim-operator" role="group" aria-label={t('Anordnung', 'Layout')}>
+                {choices.map(
+                  ({ id, label, Icon }) =>
+                    !(waterfall && id === 'overlay') && (
+                      <button
+                        key={id}
+                        title={label}
+                        aria-label={label}
+                        aria-pressed={layout === id}
+                        onClick={() => setLayouts({ ...layouts, [view]: id })}
+                      >
+                        <Icon size={15} />
+                      </button>
+                    ),
+                )}
+              </div>
+            )}
+            <select aria-label={t('Kanal', 'Channel')} value={channel} onChange={(e) => setChannel(+e.target.value)}>
+              <option value={0}>{t('Links', 'Left')}</option>
+              <option value={1}>{t('Rechts', 'Right')}</option>
+            </select>
+            {!scope && (
+              <>
+                <button aria-pressed={log} onClick={() => setLog(!log)}>
+                  Log Hz
+                </button>
+                <button aria-pressed={linear} onClick={() => setLinear(!linear)}>
+                  {linear ? 'FS' : 'dBFS'}
+                </button>
+                {!waterfall && analysis && (
+                  <button aria-pressed={reference} className="sim-reference" onClick={() => setReference(!reference)}>
+                    Filter |S₂₁|
+                  </button>
+                )}
+              </>
+            )}
+            <button aria-pressed={!!markers.length} onClick={() => setMarkers(markers.length ? [] : [0.25, 0.75])}>
+              <Ruler size={14} /> A/B
+            </button>
+            <button
+              aria-label={t('Anzeige einfrieren', 'Freeze display')}
+              title={t('Anzeige einfrieren', 'Freeze display')}
+              disabled={!running}
+              aria-pressed={paused}
+              onClick={() => setPaused(!paused)}
+            >
+              {paused ? <Play size={14} /> : <Pause size={14} />}
+            </button>
+            <button disabled={!measured} onClick={csv}>
+              <Download size={14} />
+              CSV
+            </button>
+          </div>
+          {sweep && (
+            <p className="sim-note">
+              {sweepReady
+                ? t(
+                    '√2 × RMS über vollständige Eingangsperioden. Für tiefe Frequenzen die Samplezahl erhöhen.',
+                    '√2 × RMS over full input cycles. Increase the sample count for low frequencies.',
+                  )
+                : t(
+                    'Genau einen linearen oder logarithmischen Sweep einschalten.',
+                    'Enable exactly one linear or logarithmic sweep.',
+                  )}
+            </p>
+          )}
+          <div className={`sim-plots sim-${layout}`} ref={charts}>
+            {panes.map((pane, i) => (
+              <div className="sim-plot" key={pane}>
+                {panes.length > 1 && <strong>{labels[i]}</strong>}
+                <canvas
+                  role="img"
+                  aria-label={
+                    modes.find(([id]) => id === view)?.[1] +
+                    ' · ' +
+                    (pane === 'both' ? labels.join(' + ') : labels[pane === 'in' ? 0 : 1])
+                  }
+                  onPointerDown={(e) => {
+                    const { left, width, top, height } = bounds(e.currentTarget);
+                    const x = Math.max(
+                      0,
+                      Math.min(
+                        1,
+                        horizontal
+                          ? 1 - (e.nativeEvent.offsetY - top) / height
+                          : (e.nativeEvent.offsetX - left) / width,
+                      ),
+                    );
+                    const next = markers.length ? markers.slice() : [x, x > 0.5 ? 0.25 : 0.75];
+                    next[Math.abs(x - next[0]) <= Math.abs(x - next[1]) ? 0 : 1] = x;
+                    setMarkers(next);
+                  }}
+                />
+                {!data && !peaks.current && (!sweep || sweepReady) && (
+                  <span>
+                    {running
+                      ? t('Sammle Samples …', 'Collecting samples …')
+                      : t('Zum Messen starten', 'Start to measure')}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="sim-legend">
+            {labels.map((label, i) => {
+              if (!shown(i)) return null;
+              const k = measured && !scope ? strongest(measured[i], Math.ceil(low / step), Math.floor(max / step)) : -1;
+              return (
+                <span key={i} className={i ? 'sim-out' : ''}>
+                  <b>{label}</b>{' '}
+                  {k >= 0 && measured?.[i][k] && k * step <= max
+                    ? `${formatEngineering(k * step, 'Hz', 5)} · ${readout(i, k)} ${unit}`
+                    : null}
+                </span>
+              );
+            })}
+            {curve && <span className="sim-curve">|S₂₁| · {linear ? '×' : 'dB'}</span>}
+            {waterfall && (
+              <span>
+                {linear ? '0' : floor}
+                <i style={{ background: gradient }} />
+                {linear ? 1 : 0} {unit}
+              </span>
+            )}
+          </div>
+          {!!markers.length && (
+            <div className="sim-markers">
+              {markers.map((x, i) => {
+                const k = bin(plot, x);
+                return (
+                  <div key={i}>
+                    <label>
+                      {i ? 'B' : 'A'}
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="any"
+                        value={x}
+                        onChange={(e) => setMarkers(markers.map((v, j) => (i === j ? +e.target.value : v)))}
+                      />
+                    </label>
+                    {horizontal ? (
+                      <strong>{((2 * x - 1) * plot.scale).toPrecision(4)} FS</strong>
+                    ) : (
+                      <>
+                        <strong>{formatEngineering(k * step, scope ? 's' : 'Hz', 6)}</strong>
+                        {labels.map(
+                          (l, j) =>
+                            shown(j) && (
+                              <span key={j}>
+                                {l} {readout(j, k)} {unit}
+                              </span>
+                            ),
+                        )}
+                        {measured && tap === 'both' && <span>Out − In {delta(measured[0][k], measured[1][k])}</span>}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+              <div>
+                <strong>B − A</strong>
+                {horizontal ? (
+                  ((markers[1] - markers[0]) * 2 * plot.scale).toPrecision(4) + ' FS'
+                ) : (
+                  <>
+                    {formatEngineering((b - a) * step, scope ? 's' : 'Hz', 6)}
+                    {!scope && a !== b && (
+                      <button
+                        className="button secondary"
+                        onClick={() => {
+                          setMin(Math.min(a, b) * step);
+                          setMax(Math.max(a, b) * step);
+                          setMarkers([0, 1]);
+                        }}
+                      >
+                        Zoom A/B
+                      </button>
+                    )}
+                    {scope && b !== a && <span>1/Δt · {formatEngineering(1 / Math.abs((b - a) * step), 'Hz')}</span>}
+                    {measured &&
+                      labels.map(
+                        (l, j) =>
+                          shown(j) && (
+                            <span key={j}>
+                              {l} {delta(measured[j][a], measured[j][b])}
+                            </span>
+                          ),
+                      )}
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+          {scope ? (
+            <div className="sim-tools">
+              <label>
+                {t('Zeitfenster', 'Time span')}
+                <select disabled={trackPeriod} value={duration} onChange={(e) => setDuration(+e.target.value)}>
+                  {[64, 128, 256, 512, 1024, 2048, 4096, 8192].map((n) => (
+                    <option key={n} value={n}>
+                      {formatEngineering((n - 1) / rate, 's')} · {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!!markers.length && (
+                <button aria-pressed={amplitude} onClick={() => setAmplitude(!amplitude)}>
+                  {t('Amplitude messen', 'Measure amplitude')}
+                </button>
+              )}
+              {sweepReady && (
+                <button aria-pressed={autoTime} onClick={() => setAutoTime(!autoTime)}>
+                  Auto T
+                </button>
+              )}
+              <button aria-pressed={auto} onClick={() => setAuto(!auto)}>
+                Auto Y
+              </button>
+              {!auto && (
+                <label>
+                  ± {scale} FS
+                  <input
+                    type="range"
+                    min="-3"
+                    max="0.3"
+                    step=".01"
+                    value={Math.log10(scale)}
+                    onChange={(e) => setScale(+(10 ** +e.target.value).toPrecision(3))}
+                  />
+                </label>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="sim-tools sim-fft">
+                <label>
+                  {sweep ? 'Samples' : 'FFT'}
+                  <select value={config.size} onChange={(e) => fft({ size: +e.target.value })}>
+                    {[512, 1024, 2048, 4096, 8192, 16384, 32768, 65536].map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+                {!sweep && (
+                  <>
+                    <label>
+                      {t('Fenster', 'Window')}
+                      <select
+                        value={config.window}
+                        onChange={(e) => fft({ window: e.target.value as WindowName, parameter: undefined })}
+                      >
+                        {windows.map((w) => (
+                          <option key={w}>{w}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <span>Δf {formatEngineering(step, 'Hz', 5)}</span>
+                  </>
+                )}
+                <button aria-pressed={recording} disabled={!running} onClick={() => setRecording(!recording)}>
+                  ● Peak Hold
+                </button>
+                <button disabled={!peaks.current} aria-pressed={held} onClick={() => setHeld(!held)}>
+                  {t('Maxima messen', 'Measure peaks')}
+                </button>
+                <button
+                  disabled={!sweep && !peaks.current && !recording}
+                  aria-label={t('Maxima löschen', 'Clear peaks')}
+                  onClick={clearHold}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+              <details>
+                <summary>
+                  {sweep
+                    ? t('Frequenzbereich', 'Frequency range')
+                    : t('Frequenzbereich und FFT-Einstellungen', 'Frequency range and FFT settings')}
+                </summary>
+                <div className="sim-tools">
+                  <label>
+                    Min
+                    <PositiveInput label="Min" value={min} min={0} max={max - step} unit="Hz" onChange={setMin} />
+                  </label>
+                  <label>
+                    Max
+                    <PositiveInput
+                      label="Max"
+                      value={max}
+                      min={min + step}
+                      max={rate / 2}
+                      unit="Hz"
+                      onChange={setMax}
+                    />
+                  </label>
+                  <button
+                    onClick={() => {
+                      setMin(0);
+                      setMax(rate / 2);
+                    }}
+                  >
+                    {t('Vollband', 'Full band')}
+                  </button>
+                  {!linear && (
+                    <select
+                      aria-label={t('Untergrenze', 'Floor')}
+                      value={floor}
+                      onChange={(e) => setFloor(+e.target.value)}
+                    >
+                      {[-60, -90, -120, -150, -180].map((f) => (
+                        <option key={f} value={f}>
+                          {f} dBFS
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                {!sweep && (
+                  <div className="sim-tools">
+                    <label>
+                      FFT Zoom
+                      <select value={factor} onChange={(e) => setZoom(+e.target.value)}>
+                        {[1, 2, 4, 8, 16]
+                          .filter((n) => n * config.size * config.padding <= 131072)
+                          .map((n) => (
+                            <option key={n} value={n}>
+                              {n}×
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <span>
+                      {transform.size} Samples · {formatEngineering(transform.size / rate, 's')}
+                    </span>
+                    <label>
+                      Zero Padding
+                      <select value={config.padding} onChange={(e) => fft({ padding: +e.target.value })}>
+                        {[1, 2, 4, 8]
+                          .filter((n) => n * config.size <= 65536)
+                          .map((n) => (
+                            <option key={n} value={n}>
+                              {n}×
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <label>
+                      {t('Überlappung', 'Overlap')}
+                      <select value={config.overlap} onChange={(e) => fft({ overlap: +e.target.value })}>
+                        {[0, 25, 50, 75, 87.5].map((n) => (
+                          <option key={n} value={n}>
+                            {n} %
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button aria-pressed={config.removeDC} onClick={() => fft({ removeDC: !config.removeDC })}>
+                      {t('DC entfernen', 'Remove DC')}
+                    </button>
+                    {fftParameter && (
+                      <label>
+                        {fftParameter[0]}
+                        <PositiveInput
+                          label={fftParameter[0]}
+                          value={config.parameter ?? fftParameter[1]}
+                          min={fftParameter[2]}
+                          max={fftParameter[3]}
+                          unit=""
+                          onChange={(parameter) => fft({ parameter })}
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+              </details>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

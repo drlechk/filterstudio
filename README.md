@@ -278,6 +278,36 @@ All views share the original project's component values, connections, layout, WD
 
 Keep the original studio window open. Reloading a detached window reconnects while the original project remains open. Closing/reloading the studio or closing the original project disconnects its detached views, which retain their last displayed state as read-only and offer **Save project copy**. Detached URLs are temporary session links, not saved projects or share links. Concurrent edits are revision-checked so a stale view cannot overwrite a newer change.
 
+## Composer and Simulator
+
+**Composer** is the circuit editor. Generate a filter or connect a custom ladder, then open **Simulator** in the top navigation. Each project tab uses its own circuit and mixer. Pending generator changes take effect after generation. Switching projects or returning to Composer stops playback, releases microphone tracks and preserves the mixer controls for the session. Project JSON stores the circuit and its WDF settings. The simulator's source files, URLs, live measurements and temporary rate selection stay in the current browser session.
+
+For a first listening experiment, generate a 2 kHz low-pass in Composer, open Simulator, choose **White noise** and press **Start**. Unmute at low volume and switch between **Input** and **Output · WDF**. The orange spectrum should fall above the cutoff while the blue spectrum continues. Use headphones with the microphone.
+
+### Clock and audio
+
+The default clock follows the WDF settings in Composer, including the root and optional prewarping. The simulator can temporarily select a standard audio rate from 8 to 192 kHz, subject to browser support. This rebuilds the WDF using the actual component values at that sample rate. The prewarp frequency must be below Nyquist. Changing rates stops the session. If the previous tone would exceed Nyquist, check the replacement frequency in the source controls.
+
+For non-audio rates such as the initial 20 MHz model, playback and external audio inputs are disabled. The simulation advances at 48,000 model samples per wall-clock second. Spectrum frequencies and scope times use model units. Generator cycle durations use wall-clock seconds. A MHz cutoff can be well outside the audible range even after choosing an audio sample rate.
+
+Live processing uses an AudioWorklet on HTTPS or localhost. Each stereo channel runs an independent native WDF tree, with an upward and downward pass per sample. The measured output applies the same power-wave normalization as the Composer S₂₁ plot, multiplying the load voltage by 2√(R₁/R₂). Monitoring and volume follow the two digital measurement taps. The optional reference curve uses the existing bilinear WDF response calculation. High circuit orders, sample rates and FFT settings increase CPU demand.
+
+### Sources and layers
+
+- **Add source** adds an operand to the layer. **Add layer** starts a new group. Choose +, − or × between operands. The mixer evaluates each layer from top to bottom and combines the layer results in the same order. For example, place S1 and S2 in Layer 1 with × and add Layer 2 with S3 to obtain (S1 × S2) + S3.
+- Use the arrows to reorder sources or layers. With multiple layers the assignment menu moves a source between them. The mixer skips disabled sources and empty layers. The first enabled operand sets the starting value at each level. Watch the expression and stereo RMS meters. Lower source levels if the mix clips.
+- Choose sine, triangle, square, sawtooth, white/pink/brown noise, a repeating linear or logarithmic sweep, impulse or step. A stopped generator mix has an 8192-sample preview. Press **Start** for continuous data and longer analysis windows.
+- Local audio files loop in the browser. Stream presets and custom direct MP3/AAC URLs use the browser's media decoder. The station must allow cross-origin audio access (CORS). Availability, codec support and HTTPS restrictions vary. Only starting an enabled stream contacts its provider. There is no audio proxy or file upload.
+- Microphone input requires browser permission. Start with the microphone enabled or enable it during playback. Stop or disable the input to release it. Changing media connections can require restarting playback.
+
+### Measuring signals
+
+Select the left or right stereo channel and input, output or both. Spectrum, bars, waveform and sweep levels support overlay, side-by-side and stacked views. Spectrograms use two separate panels when both signals are selected. **Freeze display** pauses the graph independently of the audio. **A/B** measures bin or sample positions, including differences between signals. Click a plot to place the nearest cursor. **CSV** exports the selected channel's two traces in linear full-scale units.
+
+The FFT reports one-sided peak amplitude with window gain correction. Choose a window, DC removal, overlap, frequency span and linear or logarithmic axes. **FFT Zoom** increases the actual number of full-rate samples observed, up to 131072 transform points including padding. **Zero Padding** only refines the frequency grid. **Peak Hold** collects per-bin maxima. Select **Measure peaks** to inspect them. Spectrogram cursor levels refer to the current spectrum or the held maxima.
+
+Use **Sweep levels** with a single enabled sweep for a sinusoidal amplitude estimate from √2 times RMS over complete input periods. Slower sweeps reduce transient effects. Increase the sample count for low frequencies. Gaps indicate missing measurements. In waveform view use **Auto T** for sweeps and **Auto Y** or a manual scale. A/B cursors can also measure horizontal amplitude levels.
+
 ## Wave digital filters
 
 Select **WDF** next to **Circuit / Live** to convert the current connected analog ladder into a wave digital filter. R, L, C, both LC resonator types, the resistive voltage source R1, and the load R2 are included. The **sample rate** accepts Hz, kHz, MHz, or GHz; its initial value is the larger of 48 kHz and twenty times the analog upper band edge/reference frequency.
@@ -294,7 +324,7 @@ Inside each signal-flow adaptor, the independent coefficients are named $\gamma_
 
 Every sign inversion has its own labelled **−1 multiplier**, including series-port polarity conversions and the inductor's sign change. Multipliers are labelled circles; summing junctions contain **+**. Capacitors use a square $z^{-1}$ delay element, and inductors use the same delay followed by a separate −1 multiplier. In the signal-flow graph, matched resistive sources and resistors use the same semicircular termination symbol for their wave connections. In the adaptor-block view, their reflection-free connections use the same T marking as adapted adaptor ports, in both ladder and tree layouts; this includes the source and load. The source emits $V_s[n]$ and absorbs the returning wave; matched resistors reflect zero. The load's incident wave is multiplied by ½ to obtain $V_{\mathrm{out}}[n]$.
 
-The voltage-wave convention is $a=v+Ri$, $b=v-Ri$. Capacitors use $R=\frac{1}{2f_sC}$ and reflection $z^{-1}$; inductors use $R=2f_sL$ and reflection $-z^{-1}$. Series adaptors retain their voltage orientations when rerooted (the port marked `−` has $\sigma=-1$). The two-pass sample processor in `src/lib/wdf.ts` takes source voltage and returns load voltage. By default this is a bilinear discretization **without prewarping**: analog components are preserved, and analog frequency $f_a$ maps to $f_d=\frac{f_s}{\pi}\arctan\!\left(\frac{\pi f_a}{f_s}\right)$. The analysis tabs below the diagram continue to describe the analog filter.
+The voltage-wave convention is $a=v+Ri$, $b=v-Ri$. Capacitors use $R=\frac{1}{2f_sC}$ and reflection $z^{-1}$; inductors use $R=2f_sL$ and reflection $-z^{-1}$. Series adaptors retain their voltage orientations when rerooted (the port marked `−` has $\sigma=-1$). The two-pass sample processor in `src/lib/wdf-processor.ts` takes source voltage and returns load voltage. By default this is a bilinear discretization **without prewarping**: analog components are preserved, and analog frequency $f_a$ maps to $f_d=\frac{f_s}{\pi}\arctan\!\left(\frac{\pi f_a}{f_s}\right)$. The analysis tabs below the diagram continue to describe the analog filter.
 
 Enable **Prewarping** in the WDF controls to compensate at a selectable **Match frequency** $f_p$, with $0<f_p<f_s/2$. It initially uses the analog reference frequency if below Nyquist, otherwise $f_s/4$. All inductors and capacitors, including both parts of LC resonators, are scaled for the WDF realization by
 
@@ -547,7 +577,9 @@ The process follows the [Vite guide to static deployment](https://vite.dev/guide
 - `src/lib/frequency.ts`: band edges, center frequency, and actual filter order.
 - `src/lib/tolerance.ts`: tolerance masks, analog order selection, and design parameters.
 - `src/lib/network.ts`: complex arithmetic, rational polynomials, ABCD matrices, and S-parameters.
-- `src/lib/wdf.ts`: analog-to-WDF conversion, port resistances, scattering matrices, root adaptation, two-pass sample processing, and WDF JSON export.
+- `src/lib/wdf.ts`: analog-to-WDF conversion, port resistances, scattering matrices, root adaptation, and WDF JSON export.
+- `src/lib/wdf-processor.ts` runs the two-pass native WDF tree shared by the preview and live audio.
+- `src/simulator/` contains the layer mixer, browser audio session, AudioWorklet, signal generators, FFT, sweep measurements and interactive plots.
 - `src/lib/wdf-signal-flow.ts`: independent gamma numbering, compact adaptor operations, and the executable signal-flow graph.
 - `src/lib/wdf-layout.ts`: physical WDF ladder placement, including resonator branches, independent of the selected root.
 - `src/lib/wdf-signal-template.ts`, `src/lib/wdf-signal-layout.ts`, and `src/lib/signal-routing.ts`: reference adaptor structures, internal signal layout, wire routing, junctions, and crossing bridges.

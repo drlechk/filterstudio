@@ -146,34 +146,7 @@ export function buildWdf(project: Pick<Project, 'nodes' | 'wires' | 'settings' |
     ...(prewarpFrequency !== undefined ? { prewarpFrequency } : {}), adaptors, elements };
 }
 
-/** Two tree passes per sample, with no delay-free loop. Input: source voltage;
- * output: voltage across the physical load R₂ (not power-normalized S₂₁).
- */
-export function createWdfProcessor(model: WdfModel): { process: (input: number) => number; reset: () => void } {
-  const nodes = new Map<string, WdfAdaptor | WdfElement>([...model.adaptors, ...model.elements].map(n => [n.id, n]));
-  type Step = { node: WdfAdaptor | WdfElement; children: (Step | null)[]; a: number[]; state: number };
-  function compile(id: string): Step {
-    const node = nodes.get(id)!;
-    return { node, state: 0, a: node.type === 'adaptor' ? node.ports.map(() => 0) : [], children: node.type === 'adaptor'
-      ? node.ports.map((p, i) => i === node.adaptedPort ? null : compile(p.neighborId)) : [] };
-  }
-  const root = compile(model.rootId);
-  const dot = (row: number[], a: number[]) => row.reduce((sum, coefficient, j) => sum + coefficient * a[j], 0);
-  function up(step: Step, input: number): number {
-    const node = step.node;
-    if (node.type === 'element') return node.kind === 'source' ? input : node.kind === 'C' ? step.state : node.kind === 'L' ? -step.state : 0;
-    step.children.forEach((child, i) => { step.a[i] = child ? up(child, input) : 0; });
-    return node.adaptedPort === null ? 0 : dot(node.matrix[node.adaptedPort], step.a);
-  }
-  function down(step: Step, incident: number): number {
-    const node = step.node;
-    if (node.type === 'element') { step.state = incident; return node.id === 'load' ? incident / 2 : 0; }
-    if (node.adaptedPort !== null) step.a[node.adaptedPort] = incident;
-    return step.children.reduce((output, child, i) => output + (child ? down(child, dot(node.matrix[i], step.a)) : 0), 0);
-  }
-  function reset(step: Step) { step.state = 0; step.children.forEach(child => { if (child) reset(child); }); }
-  return { process(input) { up(root, input); return down(root, 0); }, reset: () => reset(root) };
-}
+export { createWdfProcessor } from './wdf-processor';
 
 export function exportWdf(model: WdfModel): string {
   return JSON.stringify({ format: 'filterstudio-wdf', version: 1, waveConvention: 'a = v + R*i; b = v - R*i',

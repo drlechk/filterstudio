@@ -1,0 +1,517 @@
+.sim {
+  margin-bottom: 30px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.sim strong,
+.sim h2 {
+  color: var(--text);
+  font-weight: 650;
+}
+.sim-main,
+.sim-sources section {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+.sim-main {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+}
+.sim-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  min-width: 0;
+  overflow: hidden;
+}
+.sim h2,
+.sim-row,
+.sim-transport,
+.sim-monitor,
+.sim-tabs,
+.sim-legend,
+.sim-tools,
+.sim-tools label,
+.sim-markers label,
+.sim-markers > div,
+.sim-legend span,
+.sim-tools button,
+.sim-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sim h2 {
+  padding: 16px 17px;
+  font:
+    680 14px 'Manrope Variable',
+    sans-serif;
+  letter-spacing: -0.3px;
+}
+.sim h2 svg {
+  color: var(--accent-text);
+}
+.sim-row {
+  justify-content: space-between;
+}
+.sim select,
+.sim input[type='url'],
+.sim input[type='file'] {
+  font-size: 12px;
+  padding: 6px 9px;
+  min-height: 32px;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.sim .number-field {
+  height: 32px;
+  width: 126px;
+}
+.sim .number-field input {
+  font-size: 12px;
+}
+.sim input[type='range'] {
+  margin: 0;
+  height: 16px;
+  accent-color: var(--accent-solid);
+  min-width: 0;
+  cursor: pointer;
+}
+.sim input[type='file']::file-selector-button {
+  background: var(--surface-subtle);
+  color: var(--text);
+  border: 0;
+  cursor: pointer;
+}
+.sim small {
+  font-size: 11px;
+  line-height: 1.5;
+}
+.sim-sources section {
+  padding: 15px 17px 19px;
+  border-top: 1px solid var(--border);
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sim-sources label input {
+  flex: 1;
+}
+.sim-sources output {
+  text-align: right;
+  width: 36px;
+}
+.sim-switch,
+.sim-tools button,
+.sim-tabs button {
+  font-weight: 550;
+  padding: 7px 10px;
+  border-radius: 5px;
+  min-height: 31px;
+  justify-content: center;
+}
+.sim-switch,
+.sim-tools button {
+  background: var(--surface-subtle);
+}
+.sim button[aria-pressed]:hover {
+  background: var(--surface-hover);
+}
+.sim button[aria-pressed='true'] {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.sim button.sim-switch[aria-pressed='true'],
+.sim .sim-live {
+  color: var(--success-text);
+  background: var(--success-soft);
+  border-radius: 5px;
+  padding: 6px 10px;
+}
+.sim .sim-reference[aria-pressed='true'],
+.sim .sim-legend .sim-curve {
+  color: var(--trace-s22);
+  background: var(--surface-subtle);
+}
+.sim-transport,
+.sim-tools,
+.sim-legend,
+.sim-markers > div {
+  flex-wrap: wrap;
+}
+.sim-transport {
+  padding: 13px 19px;
+  gap: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.sim-transport .primary {
+  min-width: 96px;
+}
+.sim-monitor {
+  margin-left: auto;
+}
+.sim-monitor output {
+  width: 44px;
+}
+.sim-levels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6%;
+  padding: 13px 20px 16px;
+}
+.sim-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 10px;
+}
+.sim-meter > span {
+  flex: 1;
+  background: var(--surface-hover);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.sim-meter i {
+  display: block;
+  height: 5px;
+  background: var(--trace-s11);
+}
+.sim-meter output {
+  width: 35px;
+  text-align: right;
+}
+.sim-clip {
+  color: var(--danger);
+  font-weight: 750;
+}
+.sim-levels > :last-child i {
+  background: var(--trace-s21);
+}
+.sim-tabs {
+  gap: 4px;
+  padding: 9px 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+}
+.sim-tabs button {
+  padding: 9px 14px;
+}
+.sim-plot {
+  position: relative;
+  margin: 0 10px;
+}
+.sim-plot canvas {
+  display: block;
+  width: 100%;
+  height: clamp(275px, 35vh, 470px);
+  cursor: crosshair;
+}
+.sim-plot > span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--surface);
+  padding: 8px;
+  pointer-events: none;
+}
+.sim-legend {
+  padding: 9px 18px 16px;
+  gap: 12px 24px;
+}
+.sim-legend b {
+  color: var(--trace-s11);
+}
+.sim-legend .sim-out b {
+  color: var(--trace-s21);
+}
+.sim-legend b:before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 18px;
+  height: 2px;
+  background: currentColor;
+  margin-right: 6px;
+}
+.sim-legend .sim-curve {
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+.sim-legend i {
+  width: 100px;
+  height: 9px;
+}
+.sim-tools {
+  padding: 12px 18px;
+}
+.sim-tools label {
+  gap: 6px;
+}
+.sim-tools > span {
+  padding: 0 5px;
+}
+.sim-fft,
+.sim-markers,
+.sim details {
+  border-top: 1px solid var(--border);
+}
+.sim details summary {
+  padding: 13px 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sim-markers {
+  padding: 10px 18px;
+  background: var(--surface-subtle);
+}
+.sim-markers > div {
+  gap: 8px 18px;
+  padding: 5px 0;
+}
+.sim-markers label {
+  font-weight: bold;
+  color: var(--trace-s12);
+}
+.sim-markers > div:nth-child(2) label {
+  color: var(--trace-s22);
+}
+.sim-markers input[type='range'] {
+  accent-color: currentColor;
+  color: inherit;
+}
+.sim-info {
+  padding: 14px 18px;
+}
+.sim-info .sim-row {
+  flex-wrap: wrap;
+}
+.sim-info p {
+  margin-top: 6px;
+  line-height: 1.6;
+}
+.sim-note {
+  padding: 12px 18px;
+  color: var(--warning-text);
+  background: var(--warning-soft);
+}
+.sim > .sim-note {
+  margin: 0 2vw 15px;
+  border-radius: 6px;
+}
+@media (max-width: 1020px) {
+  .sim-monitor {
+    margin-left: 0;
+  }
+  .sim-tabs button {
+    padding: 8px 9px;
+  }
+}
+@media (max-width: 800px) {
+  .sim .studio-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .sim-sources {
+    width: 100%;
+  }
+
+  .sim-sources section {
+    align-content: start;
+  }
+  .sim-sources section + section {
+    border-left: 1px solid var(--border);
+  }
+}
+@media (max-width: 500px) {
+  .sim-sources section {
+    padding: 12px;
+  }
+  .sim-sources .sim-row {
+    flex-wrap: wrap;
+  }
+  .sim-sources .number-field {
+    width: 100%;
+  }
+
+  .sim-transport,
+  .sim-tools,
+  .sim-tabs,
+  .sim-levels {
+    padding: 10px;
+  }
+  .sim-monitor {
+    width: 100%;
+    gap: 4px;
+  }
+  .sim-monitor input {
+    flex: 1;
+  }
+  .sim-plot {
+    margin: 0;
+  }
+  .sim-legend {
+    gap: 8px;
+  }
+}
+.sim-formula,
+.sim-layer-head {
+  padding: 10px 15px;
+  background: var(--surface-subtle);
+  border-top: 1px solid var(--border);
+}
+.sim-formula {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding-block: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.sim-formula strong {
+  color: var(--accent-text);
+  font: 600 12px/1.6 var(--font-mono);
+}
+.sim-move {
+  padding: 3px;
+}
+.sim-layer-head strong,
+.sim-explain summary,
+.sim-add {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sim-operator {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  padding: 2px;
+}
+.sim-operator button {
+  font-size: 15px;
+  font-weight: 600;
+  width: 30px;
+  height: 24px;
+  border-radius: 4px;
+}
+.sim-layer-head {
+  flex-wrap: wrap;
+}
+.sim-layer .sim-switch {
+  margin-left: auto;
+}
+.sim-layer small {
+  overflow-wrap: anywhere;
+}
+.sim-remove {
+  padding: 3px;
+}
+.sim-remove:hover {
+  color: var(--danger);
+}
+.sim-add {
+  justify-content: center;
+  font-weight: 600;
+  color: var(--accent-text);
+  border: 1px dashed var(--accent-border);
+  border-radius: 6px;
+  width: calc(100% - 30px);
+  margin: 0 15px 15px;
+  min-height: 34px;
+}
+.sim-add:hover {
+  background: var(--accent-soft);
+}
+.sim-add-layer {
+  color: var(--text);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+.sim-explain {
+  padding: 0 15px 10px;
+  line-height: 1.6;
+}
+.sim .sim-explain summary {
+  padding: 9px 0;
+}
+@media (max-width: 800px) {
+  .sim-layer-items {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  }
+  .sim-tabs {
+    justify-content: center;
+  }
+}
+.sim-plots {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-x: auto;
+}
+.sim-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sim-rows canvas {
+  height: clamp(210px, 26vh, 360px);
+}
+.sim-plot strong {
+  display: block;
+  padding: 5px 8px;
+  color: var(--trace-s11);
+}
+.sim-plot + .sim-plot strong {
+  color: var(--trace-s21);
+}
+.sim-columns .sim-plot + .sim-plot {
+  border-left: 1px solid var(--border);
+}
+.sim-rows .sim-plot + .sim-plot {
+  border-top: 1px solid var(--border);
+  margin-top: 7px;
+}
+.sim-tools .sim-operator button {
+  padding: 0;
+  background: none;
+  min-height: 26px;
+}
+.sim-tools .sim-operator button[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+.sim-note {
+  line-height: 1.55;
+}
+.sim input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (min-width: 801px) {
+  .sim-sources {
+    max-height: max(540px, calc(100dvh - 40px));
+    overflow-y: auto;
+    scrollbar-width: thin;
+    position: sticky;
+    top: 16px;
+  }
+  .sim-formula {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}
+@media (max-width: 540px) {
+  .sim-columns .sim-plot {
+    margin: 0;
+  }
+  .sim-columns canvas {
+    height: 236px;
+  }
+}
