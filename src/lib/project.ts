@@ -1,3 +1,5 @@
+import {validateDigital} from './digital';
+import type { DigitalDesign } from './types';
 import type { CircuitNode, CircuitWire, FilterSettings, Project, Section } from './types';
 import { bandEdges, isBandResponse, MIN_RELATIVE_BANDWIDTH } from './frequency';
 import { parseTolerance } from './tolerance';
@@ -124,7 +126,27 @@ export function parseProject(raw: unknown): Project {
       wdf.prewarpFrequency = raw.wdf.prewarpFrequency;
     }
   }
-  return { version: 1, name: raw.name, settings, nodes, wires, z2: raw.z2, ...(tolerance ? { tolerance } : {}), ...(raw.componentPrecision !== undefined ? { componentPrecision: raw.componentPrecision } : {}), ...(wdf ? { wdf } : {}), sweep: { min: sweep.min, max: sweep.max, points: sweep.points } };
+  let digital: DigitalDesign | undefined;
+  if (raw.digital !== undefined) {
+    if (!object(raw.digital)) throw Error('Ungültiger Digitalfilter.');
+    const { kind, response, sampleRate, cutoff, upper, order, taps, window } = raw.digital;
+    digital = { kind, response, sampleRate, cutoff, upper, order, taps, window } as DigitalDesign;
+    validateDigital(digital);
+  }
+  let bank: Project['bank'];
+  if (raw.bank !== undefined) {
+    const invalid = 'Ungültige Filterbank.';
+    if (!object(raw.bank) || !range(raw.bank.sampleRate, 1, 1e15) || !Array.isArray(raw.bank.branches) || !raw.bank.branches.length || raw.bank.branches.length > 32) throw Error(invalid);
+    let count = 0;
+    bank = { sampleRate: raw.bank.sampleRate, branches: raw.bank.branches.map(branch => {
+      if (!object(branch) || !range(branch.gain, -4, 4) || !Array.isArray(branch.blocks) || !branch.blocks.length || (count += branch.blocks.length) > 32) throw Error(invalid);
+      return {gain: branch.gain, blocks: branch.blocks.map(block => {
+        if (!object(block) || block.bank !== undefined) throw Error(invalid);
+        return parseProject(block);
+      })};
+    }) };
+  }
+  return { ...(digital ? {digital} : {}), ...(bank ? {bank} : {}), version: 1, name: raw.name, settings, nodes, wires, z2: raw.z2, ...(tolerance ? { tolerance } : {}), ...(raw.componentPrecision !== undefined ? { componentPrecision: raw.componentPrecision } : {}), ...(wdf ? { wdf } : {}), sweep: { min: sweep.min, max: sweep.max, points: sweep.points } };
 }
 export function downloadFile(name: string, content: string | Blob, type = 'text/plain') {
   const url = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type }));

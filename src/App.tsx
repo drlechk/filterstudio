@@ -26,6 +26,7 @@ import {
   FileJson,
   FolderOpen,
   Grip,
+  GitFork,
   Info,
   Maximize,
   Minus,
@@ -116,6 +117,11 @@ import type {
   ToleranceSpec,
 } from "./lib/types";
 
+import { defaultDigital } from "./lib/digital";
+
+const DetachedAnalyzer = lazy(() => import("./simulator/DetachedAnalyzer"));
+const FilterDesigner = lazy(() => import("./components/FilterDesigner"));
+type StudioMode = "composer" | "bank" | "simulator";
 const Simulator = lazy(() => import("./simulator/Simulator"));
 const AcknowledgementsPage = lazy(() => import("./components/AcknowledgementsPage"));
 const CircuitExportDialog = lazy(() => import("./components/CircuitExportDialog"));
@@ -250,6 +256,8 @@ function dbReadout(db: number, language: "de" | "en") {
 
 export default function App() {
   const [detached] = useState(() => detachedCanvasRoute(window.location.hash));
+  const [analyzer] = useState(() => /^#analyzer\/([a-f0-9-]+)$/.exec(window.location.hash)?.[1]);
+  if (analyzer) return <Suspense fallback={null}><DetachedAnalyzer id={analyzer} /></Suspense>;
   return detached ? <DetachedCanvasApp {...detached} /> : <StudioApp />;
 }
 
@@ -272,7 +280,7 @@ function DetachedCanvasApp({ id, view }: { id: string; view: DetachedView }) {
 
 function StudioApp() {
   const { t } = usePreferences();
-  const [simulating, setSimulating] = useState(false);
+  const [mode, setMode] = useState<StudioMode>("composer");
   const [showAcknowledgements, setShowAcknowledgements] = useState(isAcknowledgementsPage);
   const acknowledgementsReturnFocus = useRef<HTMLElement | null>(null);
   const openAcknowledgements = useCallback(() => {
@@ -307,6 +315,9 @@ function StudioApp() {
   const nextNumber = useRef(2);
   const [windowId] = useState(() => crypto.randomUUID());
   const controllers = useRef(new Map<string, RemoteController>());
+  const openFilters = useCallback((except: string) => Array.from(controllers.current.entries())
+    .filter(([id]) => id !== except)
+    .map(([, controller]) => controller.snapshot().project), []);
   const registerRemote = useCallback((id: string, controller: RemoteController | null) => {
     if (controller) controllers.current.set(id, controller);
     else controllers.current.delete(id);
@@ -336,6 +347,7 @@ function StudioApp() {
     });
   const openProject = useCallback((project: Project) => {
     dispatch({ type: "open", tab: createFilterTab(project) });
+    setMode(project.bank ? "bank" : "composer");
   }, []);
   const updateTab = useCallback((id: string, name: string, dirty: boolean) => {
     dispatch({ type: "update", id, name, dirty });
@@ -378,8 +390,7 @@ function StudioApp() {
       key={tab.id}
       tabId={tab.id}
       active={!showAcknowledgements && tab.id === workspace.activeId}
-      simulating={simulating}
-      setSimulating={setSimulating}
+      mode={mode} setMode={setMode} openFilters={openFilters}
       startingProject={tab.initialProject}
       startingDirty={tab.dirty}
       registerRemote={registerRemote}
@@ -419,8 +430,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
   onOpenAcknowledgements,
   onFocusTab,
   detached,
-  simulating = false,
-  setSimulating,
+  mode = "composer", setMode, openFilters,
   initialView = "circuit",
   navigation,
 }: {
@@ -436,8 +446,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
   onOpenAcknowledgements: () => void;
   onFocusTab: () => void;
   detached?: DetachedState;
-  simulating?: boolean;
-  setSimulating?: (value: boolean) => void;
+  mode?: StudioMode; setMode?: (value: StudioMode) => void; openFilters?: (except: string) => Project[];
   initialView?: DetachedView;
   navigation: ReactNode;
 }) {
@@ -456,12 +465,22 @@ const FilterWorkspace = memo(function FilterWorkspace({
         };
   const formatEngineering = (value: number, unit = "", digits = 4) =>
     engineering(value, unit, digits, language === "de" ? "de-DE" : "en-US");
+  const simulating = mode === "simulator";
+  const building = mode === "bank";
+  const [runBank, setRunBank] = useState(false);
   const [visitedSimulator, setVisitedSimulator] = useState(false);
   useEffect(() => {
     if (simulating && active) setVisitedSimulator(true);
   }, [simulating, active]);
   const [localProject, setProject] = useState<Project>(startingProject);
   const project = detached?.snapshot.project ?? localProject;
+  const previousDigital = useRef(startingProject.digital);
+  const analogVisible = mode === "composer" && !project.digital;
+  const bankVisible = building || (simulating && runBank && !!project.bank);
+  function simulate(bank: boolean) {
+    setRunBank(bank && !!project.bank);
+    setMode?.("simulator");
+  }
   const [localSettings, setSettings] = useState<FilterSettings>(
     startingProject.settings,
   );
@@ -600,7 +619,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
       if (view === 'wdf' || view === 'wdf-signal') setWdfRepresentation(view === 'wdf-signal' ? 'signal' : 'adaptors');
       if (view === 'response' || view === 'tolerance') setResultTab(view);
       if (view === 'tolerance') setDesignMode('tolerance');
-      setSimulating?.(false);
+      setMode?.("composer");
       onFocusTab();
       requestAnimationFrame(() => document.getElementById(`${tabId}-${view === 'wdf-response' ? 'wdf-plots' : view === 'response' || view === 'tolerance' ? 'plots' : 'canvas'}`)?.scrollIntoView({ block: 'start' }));
     },
@@ -977,7 +996,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
   async function importFile(file?: File) {
     if (!file) return;
     try {
-      if (file.size > 1e6) throw new Error("Die Datei ist größer als 1 MB.");
+      if (file.size > 16e6) throw new Error("Die Datei ist größer als 16 MB.");
       const next = parseProject(JSON.parse(await file.text()));
       onOpenProject(next);
     } catch (e) {
@@ -1208,7 +1227,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
               <div className="canvas-inner">
                 <CircuitEditor
                   id={tabId}
-                  active={active && !simulating}
+                  active={active && analogVisible}
                   precision={componentPrecision}
                   nodes={project.nodes}
                   wires={project.wires}
@@ -2047,10 +2066,13 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </span>
         </a>
         <nav aria-label={t("Hauptnavigation", "Main navigation")}>
-          <button className={`nav-item${!simulating ? " active" : ""}`} aria-pressed={!simulating} onClick={() => setSimulating?.(false)}>
+          <button className={`nav-item${mode === "composer" ? " active" : ""}`} aria-pressed={mode === "composer"} onClick={() => setMode?.("composer")}>
             <SlidersHorizontal size={15} /> Composer
           </button>
-          <button className={`nav-item${simulating ? " active" : ""}`} aria-pressed={simulating} onClick={() => setSimulating?.(true)}>
+          <button className={`nav-item${building ? " active" : ""}`} aria-pressed={building} onClick={() => setMode?.("bank")}>
+            <GitFork size={16}/> {t("Filterbank","Filter bank")}
+          </button>
+          <button className={`nav-item${simulating ? " active" : ""}`} aria-pressed={simulating} onClick={() => simulate(bankVisible)}>
             <Waves size={16} /> Simulator
           </button>
           <button className="nav-item" onClick={() => setShowHelp(true)}>
@@ -2127,6 +2149,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                     </small>
                   </span>
                 </button>
+                {!bankVisible && !project.digital && <>
                 <button onClick={exportLatex} disabled={!analysis}>
                   <Code2 size={17} />
                   <span>
@@ -2155,6 +2178,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                     </small>
                   </span>
                 </button>
+                </>}
               </div>
             )}
           </div>
@@ -2198,6 +2222,10 @@ const FilterWorkspace = memo(function FilterWorkspace({
               />
             )}
           </div>
+          {bankVisible || project.digital ? <div className="project-title">
+            <h1>{bankVisible ? t("Filterbank", "Filter bank") : project.digital!.kind + " · " + responseLabels[project.digital!.response]}</h1>
+            <span className="order-badge">{bankVisible ? t(`${project.bank?.branches.length ?? 0} Zweige`,`${project.bank?.branches.length ?? 0} branches`) : formatEngineering(project.digital!.sampleRate,"Hz",6)}</span>
+          </div> : <>
           <div className="project-title">
             <h1>
               {matchesPrototype
@@ -2213,8 +2241,23 @@ const FilterWorkspace = memo(function FilterWorkspace({
                 : t("RLC-Kaskade", "RLC cascade")}
             </span>
           </div>
+          </>}
         </div>
-        <div className="project-summary">
+        {mode === "composer" && <div className="segmented filter-kind" role="group" aria-label={t("Filtertechnik", "Filter technology")}>
+          {(["WDF","IIR","FIR"] as const).map(kind => {
+            const selected = (project.digital?.kind ?? "WDF") === kind;
+            return <button key={kind} aria-pressed={selected} className={selected ? "active" : ""}
+              disabled={generating}
+              onClick={() => {
+                if (selected) return;
+                if (project.digital) previousDigital.current = project.digital;
+                const preset = previousDigital.current ?? defaultDigital;
+                commit({ ...project, digital: kind === "WDF" ? undefined : { ...preset, kind } });
+              }}>
+              {kind === "WDF" ? "Analog · WDF" : kind}</button>;
+          })}
+        </div>}
+        {!bankVisible && !project.digital && <div className="project-summary">
           <span>
             <b>{formatEngineering(project.settings.cutoff, "Hz")}</b>{" "}
             {projectBand
@@ -2229,15 +2272,19 @@ const FilterWorkspace = memo(function FilterWorkspace({
             <b>{project.nodes.filter((n) => n.section).length}</b>{" "}
             {t("Zweitore", "Two-port sections")}
           </span>
-        </div>
+        </div>}
       </div>
+      {active && (building || (!simulating && project.digital)) && <Suspense fallback={<div aria-busy="true"/>}>
+        <FilterDesigner project={project} bank={building} openFilters={() => openFilters?.(tabId) ?? []} commit={commit} simulate={() => simulate(building)}
+          undo={history.length ? undo : undefined} redo={future.length ? redo : undefined}/>
+      </Suspense>}
       {(visitedSimulator || (simulating && active)) && (
         <Suspense fallback={<div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div>}>
-          <Simulator active={simulating && active} project={project} analysis={analysis} pending={generatorDirty}
-            onComposer={() => setSimulating?.(false)} />
+          <Simulator active={simulating && active} project={project} bank={runBank && !!project.bank} setBank={setRunBank} pending={generatorDirty}
+            onComposer={() => setMode?.("composer")} />
         </Suspense>
       )}
-      <main className="studio-layout" inert={simulating} aria-hidden={simulating}>
+      <main className="studio-layout" inert={!analogVisible} aria-hidden={!analogVisible}>
         <aside className="sidebar">
           <div className="sidebar-tabs">
             <button

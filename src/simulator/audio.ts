@@ -1,6 +1,4 @@
-import { createWdfProcessor } from '../lib/wdf-processor';
-import type { WdfModel } from '../lib/wdf';
-
+import {processor,type FilterModel} from './processor';
 export const audioRates = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, 176400, 192000];
 export const canListen = (rate: number) => audioRates.includes(rate);
 // Outside audio rates only the wall clock is slowed down. The WDF, phase
@@ -103,16 +101,13 @@ export function groupSignals(signals: Signal[]) {
 
 const combine = (a: number, b: number, op: Operation) => (op === '+' ? a + b : op === '−' ? a - b : a * b);
 
-export type AudioSetup = { model: WdfModel; signals: Signal[] };
+export type AudioSetup = { model: FilterModel; signals: Signal[] };
 export type Frame = Float32Array[]; // in L, in R, out L, out R
 export const frame = (size: number): Frame => Array.from({ length: 4 }, () => new Float32Array(size));
 
 /** Identical WDF and generator paths for the stopped preview and the AudioWorklet. */
 export function audioEngine({ model, signals }: AudioSetup) {
-  const filters = [createWdfProcessor(model), createWdfProcessor(model)];
-  const source = model.elements.find((e) => e.id === 'source')!;
-  const load = model.elements.find((e) => e.id === 'load')!;
-  const normalization = 2 * Math.sqrt(source.resistance / load.resistance);
+  const filters = [processor(model),processor(model)];
   let groups = groupSignals(signals);
   let generators = signals.map(() => generator(model.sampleRate));
   return {
@@ -154,9 +149,9 @@ export function audioEngine({ model, signals }: AudioSetup) {
         const j = offset + i;
         block[0][j] = l;
         block[1][j] = r;
-        block[2][j] = filters[0].process(l) * normalization;
-        block[3][j] = filters[1].process(r) * normalization;
-        if (!Number.isFinite(block[2][j]) || !Number.isFinite(block[3][j])) throw new Error('WDF overflow');
+        block[2][j] = filters[0](l);
+        block[3][j] = filters[1](r);
+        if (!Number.isFinite(block[2][j]) || !Number.isFinite(block[3][j])) throw new Error('Filter overflow');
       }
     },
   };

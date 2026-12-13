@@ -1,22 +1,33 @@
 import workletUrl from './wdf.worklet.ts?worker&url';
 import { canListen, clockRate, external, type Frame, type Source, type Signal } from './audio';
-import type { WdfModel } from '../lib/wdf';
+import type { FilterModel } from './processor';
 import type { Translator } from '../lib/preferences';
 
 export function signals(sources: Source[]): Signal[] {
   return sources.map(({ file: _file, url: _url, ...signal }) => signal);
 }
 
+export const requestMicrophone = () =>
+  navigator.mediaDevices.getUserMedia({
+    audio: {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      channelCount: 2,
+    },
+  });
+
 type Connection = { source: Source; close: () => void };
 export type Controls = { sources: Source[]; dry: boolean; volume: number };
 
 export function startSession(
-  model: WdfModel,
+  model: FilterModel,
   controls: Controls,
   receive: (b: Frame) => void,
   fail: (message: string) => void,
   ready: () => void,
   t: Translator,
+  prepared?: { id: number; stream: MediaStream },
 ) {
   const audible = canListen(model.sampleRate);
   const context = new AudioContext({ sampleRate: clockRate(model.sampleRate) });
@@ -53,14 +64,8 @@ export function startSession(
             );
     try {
       if (source.kind === 'mic') {
-        const media = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: false,
-            channelCount: 2,
-          },
-        });
+        const media = prepared?.id === source.id ? prepared.stream : await requestMicrophone();
+        if (prepared?.id === source.id) prepared = undefined;
         const stop = () => media.getTracks().forEach((track) => track.stop());
         if (!valid()) return stop();
         connection.close = stop;
@@ -112,6 +117,8 @@ export function startSession(
     clearTimeout(timeout);
     connections.forEach((c) => c.close());
     connections.clear();
+    prepared?.stream.getTracks().forEach((track) => track.stop());
+    prepared = undefined;
     node?.port.close();
     node?.disconnect();
     void context.close();
@@ -136,7 +143,7 @@ export function startSession(
         processorOptions: { model, signals: signals(controls.sources) },
       });
       node.onprocessorerror = () => {
-        if (!closed) fail(t('WDF-Verarbeitung abgebrochen.', 'WDF processing stopped.'));
+        if (!closed) fail(t('Signalverarbeitung abgebrochen.', 'Signal processing stopped.'));
       };
       node.port.onmessage = (event) => {
         if (!closed) receive(event.data);

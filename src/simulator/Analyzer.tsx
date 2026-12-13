@@ -1,11 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { Columns2, Copy, Download, Pause, Play, Rows2, Ruler, Trash2 } from 'lucide-react';
-import { formatEngineering, magnitude, type NetworkAnalysis } from '../lib/network';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Columns2, Copy, Download, Pause, Play, Plus, Rows2, Ruler, Trash2, X } from 'lucide-react';
+import { formatEngineering, magnitude } from '../lib/network';
+import { addMarker, markerColor, markerName, moveNearest, zoomMarkers } from './markers';
+import { frequencyUnits } from '../lib/frequency-units';
 import { usePreferences } from '../lib/preferences';
-import { wdfTransfer } from '../lib/wdf-response';
 import { downloadFile } from '../lib/project';
+import { DetachCanvasButton } from '../components/DetachCanvasButton';
+import type { AnalyzerFeed, Snapshot, ViewSettings, Layout } from './feed';
 import { PositiveInput } from '../components/PositiveInput';
-import { clockRate, type Frame } from './audio';
+import { clockRate } from './audio';
 import {
   collector,
   db,
@@ -31,19 +34,7 @@ import {
   type View,
 } from './plot';
 
-type Layout = 'overlay' | 'columns' | 'rows';
-
-type Props = {
-  analysis: NetworkAnalysis | null;
-  rate: number;
-  prewarp?: number;
-  transient: boolean;
-  sweepReady: boolean;
-  sourceKey: string;
-  preview?: Frame;
-  running: boolean;
-  receive: RefObject<(block: Frame) => void>;
-};
+type Props = Snapshot & { feed: AnalyzerFeed; initial?: ViewSettings };
 
 const gain = (v: number, linear: boolean) => (linear ? v.toPrecision(4) : v > 0 ? db(v).toFixed(2) : '−∞');
 const strongest = (values: Float32Array, min: number, max: number) => {
@@ -54,42 +45,45 @@ const strongest = (values: Float32Array, min: number, max: number) => {
 
 export function Analyzer({
   analysis,
-  prewarp,
   rate,
   preview,
   running,
-  receive,
+  feed,
+  name,
+  initial,
   sweepReady,
   sourceKey,
   transient,
 }: Props) {
   const { t, theme } = usePreferences();
-  const [view, setView] = useState<View>('line');
-  const [tap, setTap] = useState<Tap>('both');
-  const [channel, setChannel] = useState(0);
-  const [config, setConfig] = useState(defaultFft);
-  const [zoom, setZoom] = useState(1);
-  const [log, setLog] = useState(false);
-  const [linear, setLinear] = useState(false);
-  const [floor, setFloor] = useState(-120);
-  const [auto, setAuto] = useState(true);
-  const [scale, setScale] = useState(1);
-  const [autoTime, setAutoTime] = useState(false);
-  const [duration, setDuration] = useState(512);
-  const [min, setMin] = useState(0);
-  const [max, setMax] = useState(rate / 2);
-  const [reference, setReference] = useState(true);
-  const [amplitude, setAmplitude] = useState(false);
+  const [view, setView] = useState<View>(initial?.view ?? 'line');
+  const [tap, setTap] = useState<Tap>(initial?.tap ?? 'both');
+  const [channel, setChannel] = useState(initial?.channel ?? 0);
+  const [config, setConfig] = useState(initial?.config ?? defaultFft);
+  const [zoom, setZoom] = useState(initial?.zoom ?? 1);
+  const [log, setLog] = useState(initial?.log ?? false);
+  const [linear, setLinear] = useState(initial?.linear ?? false);
+  const [floor, setFloor] = useState(initial?.floor ?? -120);
+  const [auto, setAuto] = useState(initial?.auto ?? true);
+  const [scale, setScale] = useState(initial?.scale ?? 1);
+  const [autoTime, setAutoTime] = useState(initial?.autoTime ?? false);
+  const [duration, setDuration] = useState(initial?.duration ?? 512);
+  const [min, setMin] = useState(initial?.min ?? 0);
+  const [max, setMax] = useState(initial?.max ?? rate / 2);
+  const [reference, setReference] = useState(initial?.reference ?? true);
+  const [amplitude, setAmplitude] = useState(initial?.amplitude ?? false);
   const [reset, setReset] = useState(0);
-  const [markers, setMarkers] = useState<number[]>([]);
+  const [[from, to], setPair] = useState(initial?.pair ?? [0, 1]);
+  const [markers, setMarkers] = useState<number[]>(initial?.markers ?? []);
   const [paused, setPaused] = useState(false);
   const [recording, setRecording] = useState(false);
   const [held, setHeld] = useState(false);
   const [data, setData] = useState<Pair>();
+  const [legendData, setLegendData] = useState<Pair>();
   const peaks = useRef<Pair | undefined>(undefined);
   const history = useRef<History>([]);
   const charts = useRef<HTMLDivElement>(null);
-  const [layouts, setLayouts] = useState<Partial<Record<View, Layout>>>({ waterfall: 'columns' });
+  const [layouts, setLayouts] = useState<Partial<Record<View, Layout>>>(initial?.layouts ?? { waterfall: 'columns' });
   const layout = tap === 'both' ? (layouts[view] ?? 'overlay') : 'overlay';
   const panes: Tap[] = layout === 'overlay' ? [tap] : ['in', 'out'];
   const choices = [
@@ -119,6 +113,43 @@ export function Analyzer({
     ['sweep', t('Sweep-Pegel', 'Sweep levels')],
     ['off', t('Aus', 'Off')],
   ];
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    if (initial) document.title = name + ' · ' + modes.find(([id]) => id === view)?.[1] + ' · Filterstudio';
+  }, [initial, name, view, t]);
+  const previousRate = useRef(rate);
+  useLayoutEffect(() => {
+    if (max > rate / 2 || min >= rate / 2) {
+      setMin(0);
+      setMax(rate / 2);
+    } else if (max === previousRate.current / 2) setMax(rate / 2);
+    previousRate.current = rate;
+  }, [rate, min, max]);
+  function detach(destination: 'window' | 'tab') {
+    setBlocked(
+      !feed.open(destination, {
+        view,
+        tap,
+        channel,
+        config,
+        zoom,
+        log,
+        linear,
+        floor,
+        auto,
+        scale,
+        autoTime,
+        duration,
+        min,
+        max,
+        reference,
+        amplitude,
+        pair: [from, to],
+        markers,
+        layouts,
+      }),
+    );
+  }
   function fft(patch: Partial<FftConfig>) {
     const next = { ...config, ...patch };
     next.padding = Math.min(next.padding, 65536 / next.size);
@@ -151,12 +182,12 @@ export function Analyzer({
     return { ...base, scale: peak ? peak * 1.1 : 1 };
   }, [base, data, scope, auto]);
   const curve = useMemo(() => {
-    if (!analysis || !reference || scope || waterfall || off) return;
-    const transfer = wdfTransfer(analysis, rate, prewarp);
+    if (!reference || scope || waterfall || off) return;
+
     return Float32Array.from({ length: 1025 }, (_, i) =>
-      magnitude(transfer(Math.min(rate / 2, frequency(base, i / 1024)))),
+      magnitude(analysis(Math.min(rate / 2, frequency(base, i / 1024)))),
     );
-  }, [analysis, rate, prewarp, reference, scope, waterfall, off, low, max, log]);
+  }, [analysis, rate, reference, scope, waterfall, off, low, max, log]);
   const options = useRef({ paused, recording, plot });
   useLayoutEffect(() => {
     options.current = { paused, recording, plot };
@@ -171,20 +202,27 @@ export function Analyzer({
     peaks.current = undefined;
     setHeld(false);
     setRecording(false);
-  }, [transform, channel, scope, sweep, duration, low, max, log, off, analysis, sourceKey, prewarp]);
+  }, [transform, channel, scope, sweep, duration, low, max, log, off, analysis, sourceKey]);
   useLayoutEffect(() => {
     history.current = [];
     setData(undefined);
+    setLegendData(undefined);
     setPaused(false);
     if (!running) setRecording(false);
     if (off || (sweep && !sweepReady)) return;
-    let last = -Infinity;
+    let last = -Infinity,
+      lastReading = -Infinity;
     const emit = (rows: Pair, end: number) => {
       const o = options.current;
       if (running && o.paused) return;
       if (running && o.recording && !scope) peaks.current = hold(peaks.current, rows);
       if (running && end - last < clockRate(rate) / (waterfall ? 20 : 30)) return;
       last = end;
+      // Keep the traces fluid and give readers time to read each pair of peaks.
+      if (!scope && (!running || end - lastReading >= clockRate(rate) / 4)) {
+        lastReading = end;
+        setLegendData(rows);
+      }
       if (waterfall) {
         const values: Pair = [reduceBins(o.plot, rows[0], 512), reduceBins(o.plot, rows[1], 512)];
         history.current.push({ values, end });
@@ -205,17 +243,15 @@ export function Analyzer({
     const capture = sweep
       ? sweepCollector(config.size, channel, emit)
       : collector(scope ? { ...config, size: trackPeriod ? 4096 : duration } : transform, channel, scope, emit);
-    receive.current = capture;
+
     if (preview) {
       if (scope && transient) setData([preview[channel].slice(0, duration), preview[channel + 2].slice(0, duration)]);
       else if (scope && duration * 2 > preview[0].length) setData([preview[channel], preview[channel + 2]]);
       else capture(preview);
     }
-    return () => {
-      receive.current = () => {};
-    };
+    return feed.listen(capture);
   }, [
-    receive,
+    feed,
     running,
     preview,
     config,
@@ -250,6 +286,17 @@ export function Analyzer({
   }, [off, theme, layout]);
 
   const measured = held && !scope ? peaks.current : data;
+  const readings = useMemo(() => {
+    const rows = held ? peaks.current : paused ? data : legendData;
+    if (scope || !rows) return [];
+    return rows.map((values) => {
+      const k = strongest(values, Math.ceil(low / step), Math.floor(max / step));
+      return values[k] > 0 && k * step <= max ? { frequency: k * step, amplitude: values[k] } : null;
+    });
+  }, [scope, held, paused, paused ? data : legendData, low, max, step, reset]);
+  // Use one frequency unit for the entire selected span, even across 1 kHz.
+  const frequencyUnit = frequencyUnits.filter((u) => u.scale <= max).at(-1) ?? frequencyUnits[0];
+  const decimals = Math.max(0, Math.min(6, Math.ceil(Math.log10(frequencyUnit.scale / step)) + 2));
   function csv() {
     if (!measured) return;
     const rows = Array.from(measured[0], (v, i) =>
@@ -271,7 +318,25 @@ export function Analyzer({
         : a > 0 && b > 0
           ? db(b / a).toFixed(2) + ' dB'
           : '—';
-  const [a, b] = markers.map((x) => bin(plot, x));
+  const a = bin(plot, markers[from]),
+    b = bin(plot, markers[to]);
+  const pickMarker = (first: boolean) => (
+    <select
+      aria-label={first ? t('Bezugspunkt', 'Reference point') : t('Vergleichspunkt', 'Comparison point')}
+      value={first ? from : to}
+      onChange={(e) => {
+        const index = +e.target.value;
+        if (index === (first ? to : from)) setPair([to, from]);
+        else setPair(first ? [index, to] : [from, index]);
+      }}
+    >
+      {markers.map((_, i) => (
+        <option key={i} value={i}>
+          {markerName(i)}
+        </option>
+      ))}
+    </select>
+  );
   return (
     <section className="sim-card sim-analysis">
       <div className="sim-tabs">
@@ -280,7 +345,13 @@ export function Analyzer({
             {name}
           </button>
         ))}
+        {!initial && <DetachCanvasButton onOpen={detach} plots />}
       </div>
+      {blocked && (
+        <p className="sim-note" role="alert">
+          {t('Bitte Pop-ups für Filterstudio erlauben.', 'Allow pop-ups for Filterstudio.')}
+        </p>
+      )}
       {!off && (
         <>
           <div className="sim-tools">
@@ -319,14 +390,20 @@ export function Analyzer({
                 <button aria-pressed={linear} onClick={() => setLinear(!linear)}>
                   {linear ? 'FS' : 'dBFS'}
                 </button>
-                {!waterfall && analysis && (
+                {!waterfall && (
                   <button aria-pressed={reference} className="sim-reference" onClick={() => setReference(!reference)}>
                     Filter |S₂₁|
                   </button>
                 )}
               </>
             )}
-            <button aria-pressed={!!markers.length} onClick={() => setMarkers(markers.length ? [] : [0.25, 0.75])}>
+            <button
+              aria-pressed={!!markers.length}
+              onClick={() => {
+                setPair([0, 1]);
+                setMarkers(markers.length ? [] : [0.25, 0.75]);
+              }}
+            >
               <Ruler size={14} /> A/B
             </button>
             <button
@@ -378,9 +455,7 @@ export function Analyzer({
                           : (e.nativeEvent.offsetX - left) / width,
                       ),
                     );
-                    const next = markers.length ? markers.slice() : [x, x > 0.5 ? 0.25 : 0.75];
-                    next[Math.abs(x - next[0]) <= Math.abs(x - next[1]) ? 0 : 1] = x;
-                    setMarkers(next);
+                    setMarkers(moveNearest(markers, x));
                   }}
                 />
                 {!data && !peaks.current && (!sweep || sweepReady) && (
@@ -396,19 +471,24 @@ export function Analyzer({
           <div className="sim-legend">
             {labels.map((label, i) => {
               if (!shown(i)) return null;
-              const k = measured && !scope ? strongest(measured[i], Math.ceil(low / step), Math.floor(max / step)) : -1;
+              const reading = readings[i];
               return (
-                <span key={i} className={i ? 'sim-out' : ''}>
-                  <b>{label}</b>{' '}
-                  {k >= 0 && measured?.[i][k] && k * step <= max
-                    ? `${formatEngineering(k * step, 'Hz', 5)} · ${readout(i, k)} ${unit}`
-                    : null}
-                </span>
+                <div key={i} className={i ? 'sim-reading sim-out' : 'sim-reading'}>
+                  <b>{label}</b>
+                  {!scope && (
+                    <>
+                      <output>{reading ? (reading.frequency / frequencyUnit.scale).toFixed(decimals) : '—'}</output>
+                      <span>{frequencyUnit.symbol}</span>
+                      <output>{reading ? gain(reading.amplitude, linear) : '—'}</output>
+                      <span>{unit}</span>
+                    </>
+                  )}
+                </div>
               );
             })}
             {curve && <span className="sim-curve">|S₂₁| · {linear ? '×' : 'dB'}</span>}
             {waterfall && (
-              <span>
+              <span className="sim-scale">
                 {linear ? '0' : floor}
                 <i style={{ background: gradient }} />
                 {linear ? 1 : 0} {unit}
@@ -420,9 +500,9 @@ export function Analyzer({
               {markers.map((x, i) => {
                 const k = bin(plot, x);
                 return (
-                  <div key={i}>
-                    <label>
-                      {i ? 'B' : 'A'}
+                  <div className="sim-marker" key={i}>
+                    <label style={{ color: 'var(--' + markerColor(i) + ')' }}>
+                      {markerName(i)}
                       <input
                         type="range"
                         min="0"
@@ -432,6 +512,18 @@ export function Analyzer({
                         onChange={(e) => setMarkers(markers.map((v, j) => (i === j ? +e.target.value : v)))}
                       />
                     </label>
+                    {markers.length > 2 && (
+                      <button
+                        className="sim-remove"
+                        aria-label={t('Messpunkt entfernen', 'Remove marker') + ' ' + markerName(i)}
+                        onClick={() => {
+                          setMarkers(markers.filter((_, j) => i !== j));
+                          setPair(i === from || i === to ? [0, 1] : [from > i ? from - 1 : from, to > i ? to - 1 : to]);
+                        }}
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
                     {horizontal ? (
                       <strong>{((2 * x - 1) * plot.scale).toPrecision(4)} FS</strong>
                     ) : (
@@ -452,9 +544,15 @@ export function Analyzer({
                 );
               })}
               <div>
-                <strong>B − A</strong>
+                <button className="button secondary" onClick={() => setMarkers(addMarker(markers))}>
+                  <Plus size={14} />
+                  {t('Messpunkt', 'Marker')}
+                </button>
+                <strong className="sim-pair">
+                  {pickMarker(false)} − {pickMarker(true)}
+                </strong>
                 {horizontal ? (
-                  ((markers[1] - markers[0]) * 2 * plot.scale).toPrecision(4) + ' FS'
+                  ((markers[to] - markers[from]) * 2 * plot.scale).toPrecision(4) + ' FS'
                 ) : (
                   <>
                     {formatEngineering((b - a) * step, scope ? 's' : 'Hz', 6)}
@@ -464,10 +562,10 @@ export function Analyzer({
                         onClick={() => {
                           setMin(Math.min(a, b) * step);
                           setMax(Math.max(a, b) * step);
-                          setMarkers([0, 1]);
+                          setMarkers(zoomMarkers(markers, markers[from], markers[to]));
                         }}
                       >
-                        Zoom A/B
+                        Zoom {markerName(from)}/{markerName(to)}
                       </button>
                     )}
                     {scope && b !== a && <span>1/Δt · {formatEngineering(1 / Math.abs((b - a) * step), 'Hz')}</span>}

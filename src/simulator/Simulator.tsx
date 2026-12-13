@@ -1,54 +1,91 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Play, Square, Volume2, VolumeX } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
 import type { Project } from '../lib/types';
-import { formatEngineering, type NetworkAnalysis } from '../lib/network';
-import { buildWdf, defaultWdfSampleRate, type WdfModel } from '../lib/wdf';
-import { Sources, newSource } from './Sources';
-import { audioEngine, audioRates, canListen, external, frame, sweep, type Frame, type Source } from './audio';
-import { signals, startSession } from './session';
+import { formatEngineering } from '../lib/network';
+import { blockRate, blockEdge, compileFilter, branchesFor, type Compiled } from '../lib/filter-bank';
+import { fileInfo, radioInfo, type MediaInfo } from './media-info';
+import { Sources, newSource, type LayerNames } from './Sources';
+import { audioEngine, audioRates, canListen, external, frame, sweep, type Source } from './audio';
+import { signals, startSession, requestMicrophone } from './session';
 import { db, level } from './analysis';
+import { AnalyzerFeed } from './feed';
 import { Analyzer } from './Analyzer';
 import './Simulator.css';
 
 type Props = {
   project: Project;
-  analysis: NetworkAnalysis | null;
+  bank: boolean;
+  setBank: (value: boolean) => void;
   pending: boolean;
   onComposer: () => void;
   active: boolean;
 };
 
-export default function Simulator({ project, pending, analysis, onComposer, active }: Props) {
+export default function Simulator({ project, pending, bank, setBank, onComposer, active }: Props) {
   const { t, translate } = usePreferences();
-  const projectRate = project.wdf?.sampleRate ?? defaultWdfSampleRate(project.settings);
+  const projectRate = bank ? project.bank!.sampleRate : blockRate(project);
+  const target = bank ? t('Filterbank', 'Filter bank') : (project.digital?.kind ?? 'WDF');
+  const [feed] = useState(() => new AnalyzerFeed());
+  useEffect(() => {
+    const poll = window.setInterval(() => feed.prune(), 2000);
+    return () => {
+      clearInterval(poll);
+      feed.prune(true);
+    };
+  }, [feed]);
   const [override, setOverride] = useState(0);
-  const prewarp = project.wdf?.prewarpFrequency ?? 0;
-  const rate = override > 2 * prewarp ? override : projectRate;
+  const prewarp = Math.max(...branchesFor(project, bank).flatMap((b) => b.blocks.map(blockEdge)));
+  const auto = override === -1 && prewarp < 96000;
+  const rate = auto
+    ? audioRates.find((r) => r >= 48000 && r > 2 * prewarp)!
+    : override > 2 * prewarp
+      ? override
+      : projectRate;
   const [settings, setSettings] = useState(() => ({ rate, sources: [newSource(rate)] }));
+  const [layerNames, setLayerNames] = useState<LayerNames>({});
   if (settings.rate !== rate) {
     // Preserve selected streams and local files. Keep tones at their physical
     // frequency where possible, falling back to an in-band tone otherwise.
 
     setSettings({
       rate,
-      sources: settings.sources.map((s) => ({
-        ...s,
-        frequency: s.frequency < rate / 2 ? s.frequency : sweep(s.kind) ? rate / 2400 : newSource(rate, s.id).frequency,
-        end: s.end < rate / 2 ? s.end : rate * 0.4,
-      })),
+      sources: fitSources(settings.sources, rate),
     });
   }
   const result = useMemo(() => {
     try {
-      return { model: buildWdf(project, rate, project.wdf?.rootId) };
+      return { compiled: compileFilter(project, bank, rate) };
     } catch (e) {
       return { error: (e as Error).message };
     }
-  }, [project.nodes, project.wires, project.settings, project.z2, project.wdf, rate]);
+  }, [
+    project.nodes,
+    project.wires,
+    project.settings,
+    project.z2,
+    project.wdf,
+    project.digital,
+    project.bank,
+    bank,
+    rate,
+  ]);
   return (
     <main className="sim" hidden={!active}>
-      {pending && (
+      {project.bank && (
+        <div className="sim-target">
+          <label>
+            {t('Simulation von', 'Simulate')}{' '}
+            <select value={bank ? 'bank' : 'filter'} onChange={(e) => setBank(e.target.value === 'bank')}>
+              <option value="filter">Composer · {project.digital?.kind ?? 'WDF'}</option>
+              <option value="bank">
+                {t('Filterbank', 'Filter bank')} · {project.bank.branches.length} Σ
+              </option>
+            </select>
+          </label>
+        </div>
+      )}
+      {pending && !bank && !project.digital && (
         <p className="sim-note">
           {t(
             'Der Simulator verwendet die zuletzt erzeugte Schaltung. Übernimm offene Änderungen im Composer.',
@@ -56,22 +93,42 @@ export default function Simulator({ project, pending, analysis, onComposer, acti
           )}
         </p>
       )}
-      {result.model ? (
+      {result.compiled ? (
         <Runner
-          key={rate}
-          model={result.model}
-          analysis={analysis}
+          key={String(bank) + ':' + rate + ':' + auto}
+          base={result.compiled}
+          bank={bank}
+          auto={auto}
+          target={target}
+          feed={feed}
+          project={project}
           active={active}
-          cutoff={project.settings.cutoff}
+          cutoff={bank ? 0 : (project.digital?.cutoff ?? project.settings.cutoff)}
           sources={settings.sources}
-          setSources={(sources) => setSettings({ rate, sources })}
+          layerNames={layerNames}
+          renameLayer={(id, name) => setLayerNames({ ...layerNames, [id]: name })}
+          setSources={(sources) => {
+            setSettings({ rate, sources });
+            // A newly added layer may reuse a deleted layer's numeric ID.
+            if (sources.length <= settings.sources.length && Object.keys(layerNames).length) {
+              const ids = new Set(sources.map((s) => s.layer));
+              if (Object.keys(layerNames).some((id) => !ids.has(+id))) {
+                setLayerNames(Object.fromEntries(Object.entries(layerNames).filter(([id]) => ids.has(+id))));
+              }
+            }
+          }}
           rateControl={
             <select
               aria-label={t('Abtastrate', 'Sample rate')}
-              value={rate === projectRate ? 0 : rate}
+              value={auto ? -1 : rate === projectRate ? 0 : rate}
               onChange={(e) => setOverride(+e.target.value)}
             >
-              <option value={0}>Composer · {formatEngineering(projectRate, 'Hz', 6)}</option>
+              <option value={0}>
+                {bank ? target : 'Composer'} · {formatEngineering(projectRate, 'Hz', 6)}
+              </option>
+              <option value={-1} disabled={prewarp >= 96000}>
+                Audio · {t('Auto (Eingang)', 'Auto (input)')}
+              </option>
               {audioRates
                 .filter((r) => r !== projectRate)
                 .map((r) => (
@@ -97,24 +154,55 @@ export default function Simulator({ project, pending, analysis, onComposer, acti
 const incomplete = (s: Source) =>
   (s.kind === 'file' && !s.file) || (s.kind === 'stream' && !/^https?:\/\//i.test(s.url));
 
+function fitSources(sources: Source[], rate: number) {
+  return sources.map((s) => ({
+    ...s,
+    frequency: s.frequency < rate / 2 ? s.frequency : sweep(s.kind) ? rate / 2400 : newSource(rate, s.id).frequency,
+    end: s.end < rate / 2 ? s.end : rate * 0.4,
+  }));
+}
+
+function clockInput(sources: Source[]) {
+  return sources.find((s) => s.enabled && s.kind === 'mic') ?? sources.find((s) => s.enabled && external(s.kind));
+}
+
 function Runner({
-  model,
-  analysis,
+  feed,
+  project,
+  base,
+  auto,
+  bank,
+  target,
   rateControl,
   active,
   sources,
   setSources,
+  layerNames,
+  renameLayer,
   cutoff,
 }: {
+  feed: AnalyzerFeed;
+  project: Project;
   cutoff: number;
   sources: Source[];
   setSources: (sources: Source[]) => void;
-  model: WdfModel;
-  analysis: Props['analysis'];
+  layerNames: LayerNames;
+  renameLayer: (id: number, name: string) => void;
+  base: Compiled;
+  auto: boolean;
+  bank: boolean;
+  target: string;
   rateControl: React.ReactNode;
   active: boolean;
 }) {
   const { t } = usePreferences();
+  const [detected, setDetected] = useState<{
+    compiled: Compiled;
+    label: string;
+    radio?: { id: number; info: MediaInfo };
+  }>();
+  const { model, transfer: analysis } = detected?.compiled ?? base;
+  const preparing = useRef<AbortController | null>(null);
   const rate = model.sampleRate;
   const audible = canListen(rate);
   const [dry, setDry] = useState(false);
@@ -123,7 +211,7 @@ function Runner({
   const [status, setStatus] = useState<'stopped' | 'starting' | 'live'>('stopped');
   const [error, setError] = useState('');
   const session = useRef<ReturnType<typeof startSession> | null>(null);
-  const receive = useRef<(block: Frame) => void>(() => {});
+
   const [levels, setLevels] = useState<ReturnType<typeof level>[]>([]);
   const controls = useMemo(() => ({ sources, dry, volume: muted ? 0 : volume }), [sources, dry, muted, volume]);
   const running = status !== 'stopped';
@@ -131,18 +219,21 @@ function Runner({
   const unavailable = !audible && enabled.some((s) => external(s.kind));
   const missing = enabled.some(incomplete);
   const stop = useCallback(() => {
+    preparing.current?.abort();
+    preparing.current = null;
     session.current?.stop();
     session.current = null;
     setStatus('stopped');
     setLevels([]);
   }, []);
   useEffect(() => {
+    setDetected(undefined);
     window.addEventListener('pagehide', stop);
     return () => {
       window.removeEventListener('pagehide', stop);
       stop();
     };
-  }, [stop, model, active]);
+  }, [stop, base, active]);
   useEffect(() => {
     session.current?.update(controls);
   }, [controls]);
@@ -161,7 +252,25 @@ function Runner({
   }, [active, running, model, sources]);
   const previewLevels = useMemo(() => preview?.map(level), [preview]);
 
-  function start() {
+  const snapshot = useMemo(() => {
+    const selected = sources.filter((s) => s.enabled);
+    return {
+      name: project.name + ' · ' + target,
+      rate,
+      analysis,
+      preview,
+      running,
+      transient: selected.some((s) => s.kind === 'impulse' || s.kind === 'step'),
+      sweepReady: selected.length === 1 && sweep(selected[0].kind),
+      sourceKey: selected.map((s) => [s.id, s.kind, s.layer, s.layerOp, s.op].join('.')).join(','),
+    };
+  }, [project.name, target, rate, analysis, model, preview, running, sources]);
+  useLayoutEffect(() => {
+    feed.publish(snapshot);
+  }, [feed, snapshot]);
+  useLayoutEffect(() => () => feed.publish(null), [feed]);
+
+  async function start() {
     setError('');
     setStatus('starting');
     let last = 0;
@@ -169,12 +278,50 @@ function Runner({
       stop();
       setError(message);
     };
+    const controller = new AbortController();
+    preparing.current = controller;
+    let prepared: { id: number; stream: MediaStream } | undefined;
+    const source = clockInput(sources);
     try {
+      let compiled = base,
+        adjusted = sources;
+      if (auto) {
+        let inputRate: number | undefined;
+        let radio: { id: number; info: MediaInfo } | undefined;
+        if (source?.kind === 'mic') {
+          const stream = await requestMicrophone();
+          prepared = { id: source.id, stream };
+          inputRate = stream.getAudioTracks()[0]?.getSettings().sampleRate;
+        } else if (source?.kind === 'file') inputRate = (await fileInfo(source.file!)).rate;
+        else if (source?.kind === 'stream') {
+          const info = await radioInfo(source.url, controller.signal).catch(() => undefined);
+          if (info) radio = { id: source.id, info };
+          inputRate = info?.rate;
+        }
+        if (controller.signal.aborted) return;
+        const label = source ? 'S' + source.id + ' · ' : '';
+        let note = label;
+        if (!inputRate) {
+          const probe = new AudioContext();
+          inputRate = probe.sampleRate;
+          void probe.close();
+          note += 'Browser · ';
+        }
+        try {
+          if (!canListen(inputRate)) throw Error();
+          compiled = compileFilter(project, bank, inputRate);
+        } catch {
+          note += formatEngineering(inputRate, 'Hz', 6) + t(' nicht nutzbar → ', ' unavailable → ');
+        }
+        setDetected({ compiled, label: note, radio });
+        adjusted = fitSources(sources, compiled.model.sampleRate);
+        setSources(adjusted);
+      }
       session.current = startSession(
-        model,
-        controls,
+        compiled.model,
+        { ...controls, sources: adjusted },
         (block) => {
-          receive.current(block);
+          feed.emit(block);
           const now = performance.now();
           if (now - last >= 80) {
             last = now;
@@ -184,16 +331,27 @@ function Runner({
         fail,
         () => setStatus('live'),
         t,
+        prepared,
       );
+      prepared = undefined;
     } catch (e) {
+      if (controller.signal.aborted) return;
       fail(
-        t(
-          'Die Audioausgabe konnte nicht gestartet werden. Wähle eine andere Abtastrate.',
-          'Audio could not start. Try another sample rate.',
-        ) +
-          ' ' +
-          String(e),
+        source?.kind === 'mic' && !prepared
+          ? t(
+              'Kein Mikrofonzugriff. Prüfe Gerät und Berechtigung.',
+              'Microphone unavailable. Check device and permission.',
+            )
+          : t(
+              'Die Audioausgabe konnte nicht gestartet werden. Wähle eine andere Abtastrate.',
+              'Audio could not start. Try another sample rate.',
+            ) +
+              ' ' +
+              String(e),
       );
+    } finally {
+      prepared?.stream.getTracks().forEach((track) => track.stop());
+      if (preparing.current === controller) preparing.current = null;
     }
   }
   function change(next: Source[]) {
@@ -205,7 +363,11 @@ function Runner({
         (old && external(old.kind) && old.kind !== s.kind)
       );
     });
+    const clockChanged = auto && (rewire || clockInput(next)?.id !== clockInput(sources)?.id);
+    if (clockChanged) setDetected(undefined);
     if (
+      preparing.current ||
+      clockChanged ||
       rewire ||
       (sources.length !== next.length && sources.some((s) => external(s.kind))) ||
       !next.some((s) => s.enabled) ||
@@ -220,7 +382,7 @@ function Runner({
     )
       setMuted(true);
     setError('');
-    setSources(next);
+    setSources(clockChanged ? fitSources(next, base.model.sampleRate) : next);
   }
   const input = t('Eingang', 'Input'),
     output = t('Ausgang', 'Output');
@@ -234,7 +396,15 @@ function Runner({
       : t('Gestoppt', 'Stopped');
   return (
     <div className="studio-layout">
-      <Sources sources={sources} change={change} rate={rate} />
+      <Sources
+        radio={detected?.radio}
+        live={status === 'live'}
+        sources={sources}
+        change={change}
+        rate={rate}
+        layerNames={layerNames}
+        renameLayer={renameLayer}
+      />
       <div className="sim-main">
         <section className="sim-card">
           <div className="sim-transport">
@@ -256,6 +426,12 @@ function Runner({
             </button>
             <strong className={running ? 'sim-live' : ''}>{state}</strong>
             {rateControl}
+            {auto && (
+              <span>
+                {detected?.label ?? t('Beim Start · ', 'On start · ')}
+                {formatEngineering(rate, 'Hz', 6)}
+              </span>
+            )}
             <div className="sim-monitor">
               <select
                 disabled={!audible}
@@ -263,7 +439,9 @@ function Runner({
                 value={dry ? 'in' : 'out'}
                 onChange={(e) => setDry(e.target.value === 'in')}
               >
-                <option value="out">{output} · WDF</option>
+                <option value="out">
+                  {output} · {target}
+                </option>
                 <option value="in">
                   {input} · {t('Direkt', 'Dry')}
                 </option>
@@ -294,10 +472,10 @@ function Runner({
           {!audible && (
             <p className="sim-note">
               {t(
-                `Bei ${formatEngineering(rate, 'Hz')} läuft nur die Simulation. Für Ton, Dateien, Streams und Mikrofon eine Audio-Abtastrate wählen. Der WDF wird dafür neu berechnet.`,
-                `Simulation only at ${formatEngineering(rate, 'Hz')}. Choose an audio sample rate for playback, files, streams or microphone. The WDF will be recalculated.`,
+                `Bei ${formatEngineering(rate, 'Hz')} läuft nur die Simulation. Für Ton, Dateien, Streams und Mikrofon eine Audio-Abtastrate wählen. Der Filter wird dafür neu berechnet.`,
+                `Simulation only at ${formatEngineering(rate, 'Hz')}. Choose an audio sample rate for playback, files, streams or microphone. The filter will be recalculated.`,
               )}
-              {(model.prewarpFrequency ?? 0) >= 24000 &&
+              {('prewarpFrequency' in model ? (model.prewarpFrequency ?? 0) : 0) >= 24000 &&
                 t(
                   ' Die Vorverzerrung muss unter der halben Abtastrate liegen.',
                   ' The prewarp frequency must be below half the sample rate.',
@@ -346,28 +524,25 @@ function Runner({
             ))}
           </div>
         </section>
-        <Analyzer
-          rate={rate}
-          transient={enabled.some((s) => s.kind === 'impulse' || s.kind === 'step')}
-          sweepReady={enabled.length === 1 && sweep(enabled[0].kind)}
-          sourceKey={sources
-            .map((s) => (s.enabled ? [s.id, s.kind, s.layer, s.layerOp, s.op].join('.') : '-'))
-            .join(',')}
-          analysis={analysis}
-          prewarp={model.prewarpFrequency}
-          preview={preview}
-          receive={receive}
-          running={running}
-        />
+        <Analyzer {...snapshot} feed={feed} />
         <section className="sim-card sim-info">
           <div className="sim-row">
-            <strong>{t('Wellen-Digitalfilter', 'Wave digital filter')} · S₂₁</strong>
+            <strong>{target} · S₂₁</strong>
             {formatEngineering(rate, 'Hz', 6)}
           </div>
           <p>
-            {t('Wurzel', 'Root')} {model.adaptors.find((a) => a.id === model.rootId)?.label} · {model.adaptors.length}{' '}
-            {t('Adaptoren', 'adaptors')} · Prewarp{' '}
-            {model.prewarpFrequency ? formatEngineering(model.prewarpFrequency, 'Hz') : t('aus', 'off')} · Stereo
+            {'adaptors' in model ? (
+              <>
+                {t('Wurzel', 'Root')} {model.adaptors.find((a) => a.id === model.rootId)?.label} ·{' '}
+                {model.adaptors.length} {t('Adaptoren', 'adaptors')} · Prewarp{' '}
+                {model.prewarpFrequency ? formatEngineering(model.prewarpFrequency, 'Hz') : t('aus', 'off')}
+              </>
+            ) : (
+              model.branches
+                .map((b) => b.blocks.map((m) => ('elements' in m ? 'WDF' : 'taps' in m ? 'FIR' : 'IIR')).join(' → '))
+                .join(' | ')
+            )}{' '}
+            · Stereo
           </p>
         </section>
       </div>

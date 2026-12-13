@@ -2,6 +2,14 @@ import type { Language } from "./preference-storage";
 
 /** Engine messages stay canonical German so open diagnostics can change language. */
 const english: Record<string, string> = {
+  "Die Datei ist größer als 16 MB.": "The file is larger than 16 MB.",
+  "Ungültiger Digitalfilter.": "Invalid digital filter.",
+  "Ungültige Filterbank.": "Invalid filter bank.",
+  "Ungültige digitale Filterparameter.": "Invalid digital filter settings.",
+  "Grenzfrequenzen müssen aufsteigend unter der halben Abtastrate liegen.": "Edges must be in ascending order below half the sample rate.",
+  "Für diesen Frequenzbereich werden mehr FIR-Koeffizienten benötigt.": "This frequency range requires more FIR taps.",
+  "Abtastrate und Grenzfrequenzen liegen zu weit auseinander.": "Sample rate and cutoff frequencies are too far apart.",
+  "Die Filterbank ist leer.": "The filter bank is empty.",
   "Unbekannte Cauer-Variante.": "Unknown elliptic class.",
   "Cauer gerader Ordnung: Typ B mit ungleichen Prototypabschlüssen und doppelter Übertragungsnullstelle im Unendlichen.":
     "Even-order Cauer: class B with unequal prototype terminations and a double transmission zero at infinity.",

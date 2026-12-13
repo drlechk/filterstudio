@@ -3246,3 +3246,20 @@ textarea::placeholder {
 @media (max-width: 380px) {
   .app-header .nav-item { gap: 4px; font-size: 11px; }
 }
+
+.project-header { flex-wrap: wrap; }
+.filter-kind button { white-space: nowrap; }
+@media (max-width: 1440px) {
+  .app-header .local-status { display: none; }
+  .app-header nav { gap: 18px; }
+}
+@media (max-width: 1160px) {
+  .app-header nav .nav-item:last-child { display: none; }
+}
+@media (max-width: 1000px) {
+  .app-header { gap: 9px; }
+  .app-header nav { gap: 10px; }
+}
+@media (max-width: 600px) {
+  .filter-kind { width: 100%; }
+}

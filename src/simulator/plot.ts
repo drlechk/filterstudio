@@ -1,3 +1,4 @@
+import { markerName, markerColor } from './markers';
 import { formatEngineering } from '../lib/network';
 import { db, type Pair } from './analysis';
 
@@ -201,15 +202,15 @@ export function draw(
   ctx.restore();
   plot.markers.forEach((m, j) => {
     const x = left + width * m;
-    ctx.fillStyle = color(j ? 'trace-s22' : 'trace-s12');
+    ctx.fillStyle = color(markerColor(j));
     ctx.textAlign = 'center';
     ctx.setLineDash([4, 3]);
     if (plot.horizontal) {
       const pos = top + height * (1 - m);
       line(left, pos, left + width, pos, ctx.fillStyle);
-      ctx.fillText(j ? 'B' : 'A', left + width + 10, pos + 3);
+      ctx.fillText(markerName(j), left + width + 10, pos + 3);
     } else {
-      ctx.fillText(j ? 'B' : 'A', x, top - 9);
+      ctx.fillText(markerName(j), x, top - 9);
       line(x, top, x, top + height, ctx.fillStyle);
     }
   });

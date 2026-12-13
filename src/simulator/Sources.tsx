@@ -1,4 +1,7 @@
-import { AudioLines, ArrowUp, ChevronDown, Layers, Plus, Power, X } from 'lucide-react';
+import { fileInfo, radioInfo, type MediaInfo } from './media-info';
+import { useEffect, useState } from 'react';
+import { db } from './analysis';
+import { AudioLines, ArrowUp, ChevronDown, Layers, Pencil, Plus, Power, X } from 'lucide-react';
 import { PositiveInput } from '../components/PositiveInput';
 import { usePreferences } from '../lib/preferences';
 import {
@@ -13,6 +16,51 @@ import {
   type Kind,
   type Source,
 } from './audio';
+
+export type LayerNames = Partial<Record<number, string>>;
+
+function LevelField({
+  label,
+  unit,
+  value,
+  set,
+}: {
+  label: string;
+  unit: '%' | 'dB';
+  value: number;
+  set: (level: number) => void;
+}) {
+  const { number, t } = usePreferences();
+  const [draft, setDraft] = useState<string | null>(null);
+  const decibels = unit === 'dB';
+  const display = decibels ? (value ? number(+db(value).toFixed(2), 6) : '−∞') : number(value * 100, 5);
+  const text = draft?.trim().replace(',', '.').replace('−', '-');
+  const input = Number(text);
+  const valid = !!text && Number.isFinite(input) && (decibels ? input <= 0 : input >= 0 && input <= 100);
+  return (
+    <label className="number-field">
+      <input
+        aria-label={label + ' · ' + unit}
+        type="text"
+        inputMode={decibels ? 'text' : 'decimal'}
+        value={draft ?? display}
+        aria-invalid={draft !== null && !valid}
+        title={decibels ? t('Höchstens 0 dB', 'Up to 0 dB') : '0 – 100 %'}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          if (valid) set(decibels ? 10 ** (input / 20) : input / 100);
+          setDraft(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+          if (e.key === 'Escape') setDraft(null);
+        }}
+      />
+      <span>{unit}</span>
+    </label>
+  );
+}
 
 const stations = [
   ['Jazz24', 'https://knkx-live-a.edge.audiocdn.com/6285_128k'],
@@ -79,16 +127,65 @@ function expression(sources: Source[]) {
   );
 }
 
+function MediaDetails({ source, live, initial }: { source: Source; live: boolean; initial?: MediaInfo }) {
+  const { file, url, kind, enabled } = source;
+  const [info, setInfo] = useState<MediaInfo>({});
+  useEffect(() => {
+    setInfo({});
+    const controller = new AbortController();
+    const update = (data: MediaInfo) => {
+      if (!controller.signal.aborted) setInfo(data);
+    };
+    let timer: number | undefined;
+    if (kind === 'file' && file) void fileInfo(file).then(update);
+    if (kind === 'stream' && live && enabled && url) {
+      const probe = () =>
+        void radioInfo(url, controller.signal)
+          .then(update)
+          .catch(() => {});
+      if (initial) update(initial);
+      else probe();
+      timer = window.setInterval(probe, 30000);
+    }
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [kind, file, url, enabled, live, initial]);
+  const station =
+    kind === 'stream' &&
+    (info.station || stations.find(([, value]) => value === url)?.[0] || (URL.canParse(url) && new URL(url).hostname));
+  const title = [info.artist, info.title].filter(Boolean).join(' — ');
+  const details = [station, info.genre, info.album, info.codec, info.rate && info.rate + ' Hz']
+    .filter(Boolean)
+    .join(' · ');
+  return title || details ? (
+    <div className="sim-tags">
+      {title && <strong>{title}</strong>}
+      {details && <small>{details}</small>}
+    </div>
+  ) : null;
+}
+
 export function Sources({
+  radio,
+  live,
   sources,
   rate,
   change,
+  layerNames,
+  renameLayer,
 }: {
+  radio?: { id: number; info: MediaInfo };
+  live: boolean;
+  layerNames: LayerNames;
+  renameLayer: (id: number, name: string) => void;
   sources: Source[];
   rate: number;
   change: (next: Source[]) => void;
 }) {
   const { t } = usePreferences();
+  const layerName = (id: number) => layerNames[id]?.trim() || 'Layer ' + id;
   const layers = [...new Set(sources.map((s) => s.layer))];
   const nextId = Math.max(...sources.map((s) => s.id)) + 1;
   const moveUp = (index: number) => {
@@ -132,7 +229,7 @@ export function Sources({
       {layers.map((layer, group) => {
         const members = sources.filter((s) => s.layer === layer);
         const first = sources.indexOf(members[0]);
-        const name = 'Layer ' + layer;
+        const name = layerName(layer);
         function moveLayerUp() {
           const previous = sources.filter((s) => s.layer === layers[group - 1]);
           const next = sources.slice();
@@ -152,10 +249,25 @@ export function Sources({
         return (
           <div key={layer} className="sim-layer">
             <div className="sim-row sim-layer-head">
-              <strong>
+              <label className="sim-layer-name">
                 <Layers size={14} />
-                {name}
-              </strong>
+                <input
+                  aria-label={t('Name von Layer ', 'Name of layer ') + layer}
+                  placeholder={'Layer ' + layer}
+                  title={name}
+                  maxLength={60}
+                  value={layerNames[layer] ?? name}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => renameLayer(layer, e.target.value)}
+                  onBlur={(e) => {
+                    if (e.target.value !== name) renameLayer(layer, name);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.currentTarget.blur();
+                  }}
+                />
+                <Pencil size={12} />
+              </label>
               {group > 0 && (
                 <button
                   className="sim-move"
@@ -177,6 +289,7 @@ export function Sources({
               {members.map((s, index) => {
                 const title = t('Quelle ', 'Source ') + s.id;
                 const set = (patch: Partial<Source>) => change(sources.map((x) => (x === s ? { ...x, ...patch } : x)));
+                const levelLabel = title + ' · ' + t('Pegel', 'Level');
                 const freq = t('Frequenz', 'Frequency');
                 const period = canListen(rate) ? t('Periode', 'Period') : t('Laufzeit pro Zyklus', 'Cycle duration');
                 return (
@@ -327,17 +440,25 @@ export function Sources({
                         </small>
                       </>
                     )}
-                    <label className="sim-row">
-                      {t('Pegel', 'Level')}
-                      <input
-                        type="range"
-                        min="0"
-                        max="100"
-                        value={Math.round(s.level * 100)}
-                        onChange={(e) => set({ level: +e.target.value / 100 })}
-                      />
-                      <output>{Math.round(s.level * 100)} %</output>
-                    </label>
+                    {(s.kind === 'file' || s.kind === 'stream') && (
+                      <MediaDetails source={s} live={live} initial={radio?.id === s.id ? radio.info : undefined} />
+                    )}
+                    <div className="sim-source-level">
+                      <label className="sim-row">
+                        {t('Pegel', 'Level')}
+                        <input
+                          type="range"
+                          aria-label={levelLabel}
+                          min="0"
+                          max="100"
+                          step="0.1"
+                          value={s.level * 100}
+                          onChange={(e) => set({ level: +e.target.value / 100 })}
+                        />
+                      </label>
+                      <LevelField label={levelLabel} unit="%" value={s.level} set={(level) => set({ level })} />
+                      <LevelField label={levelLabel} unit="dB" value={s.level} set={(level) => set({ level })} />
+                    </div>
                     {layers.length > 1 && (
                       <label className="sim-row">
                         {t('Zuordnung', 'Assign to')}
@@ -348,7 +469,7 @@ export function Sources({
                         >
                           {layers.map((id) => (
                             <option key={id} value={id}>
-                              Layer {id}
+                              {layerName(id)}
                             </option>
                           ))}
                         </select>

@@ -36,7 +36,7 @@
 .sim-tools label,
 .sim-markers label,
 .sim-markers > div,
-.sim-legend span,
+.sim-scale,
 .sim-tools button,
 .sim-switch {
   display: flex;
@@ -102,9 +102,27 @@
 .sim-sources label input {
   flex: 1;
 }
-.sim-sources output {
+.sim-source-level {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.sim-source-level .sim-row {
+  grid-column: 1 / -1;
+}
+.sim-source-level .number-field {
+  width: 100%;
+}
+.sim-source-level input[aria-invalid='true'] {
+  color: var(--danger);
+}
+.sim-source-level .number-field input {
   text-align: right;
-  width: 36px;
+  padding-inline: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.sim-source-level .number-field > span {
+  padding: 0 8px 0 2px;
 }
 .sim-switch,
 .sim-tools button,
@@ -225,6 +243,40 @@
   padding: 9px 18px 16px;
   gap: 12px 24px;
 }
+.sim-analysis {
+  container-type: inline-size;
+}
+.sim-reading {
+  display: grid;
+  grid-template-columns: 6.25em 6.5em 2.6em 6em 2.8em;
+  align-items: baseline;
+  column-gap: 4px;
+  white-space: nowrap;
+}
+.sim-reading output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.sim-reading span {
+  font-size: 11px;
+}
+.sim-reading:has(b:only-child) {
+  grid-template-columns: auto;
+}
+@container (max-width: 355px) {
+  .sim-legend {
+    padding-inline: 8px;
+  }
+  .sim-reading {
+    font-size: 11px;
+    column-gap: 2px;
+    grid-template-columns: 5.6em 6.1em 2.5em 5.6em 2.7em;
+  }
+  .sim-legend .sim-reading b:before {
+    width: 9px;
+  }
+}
 .sim-legend b {
   color: var(--trace-s11);
 }
@@ -277,10 +329,20 @@
 }
 .sim-markers label {
   font-weight: bold;
-  color: var(--trace-s12);
 }
-.sim-markers > div:nth-child(2) label {
-  color: var(--trace-s22);
+.sim-marker strong {
+  width: 102px;
+}
+.sim-marker span {
+  width: 152px;
+}
+.sim-marker label {
+  width: 150px;
+}
+.sim-pair {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .sim-markers input[type='range'] {
   accent-color: currentColor;
@@ -381,7 +443,7 @@
 .sim-move {
   padding: 3px;
 }
-.sim-layer-head strong,
+.sim-layer-name,
 .sim-explain summary,
 .sim-add {
   display: flex;
@@ -404,6 +466,29 @@
 }
 .sim-layer-head {
   flex-wrap: wrap;
+}
+.sim-layer-name {
+  flex: 1 1 100%;
+  min-width: 0;
+  cursor: text;
+}
+.sim-layer-name input {
+  min-width: 0;
+  color: var(--text);
+  font-weight: 650;
+  border: 0;
+  background: transparent;
+  text-overflow: ellipsis;
+  padding: 4px;
+  border-radius: 4px;
+}
+.sim-layer-name:hover input,
+.sim-layer-name input:focus {
+  background: var(--input-bg);
+}
+.sim-sources .sim-row select {
+  min-width: 0;
+  flex: 0 1 auto;
 }
 .sim-layer .sim-switch {
   margin-left: auto;
@@ -514,4 +599,29 @@
   .sim-columns canvas {
     height: 236px;
   }
+}
+.sim-tabs .detach-canvas-control {
+  margin-left: auto;
+}
+.sim-analysis:has(.detach-canvas-menu) {
+  overflow: visible;
+}
+.sim-detached .sim-plot canvas {
+  height: max(250px, calc(100dvh - 382px));
+}
+.sim-detached .sim-rows canvas {
+  height: max(200px, calc(50dvh - 210px));
+}
+.sim-tags {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+  border-left: 2px solid var(--trace-s21);
+  padding: 3px 9px;
+}
+.sim-target {
+  margin: 0 3% 12px;
+}
+.sim-target select {
+  margin-left: 8px;
 }

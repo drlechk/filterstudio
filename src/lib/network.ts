@@ -406,8 +406,9 @@ export function evaluateNetwork(sections: Section[], frequency: number, z1: numb
   return analyzeNetwork(sections, { fRef: frequency > 0 ? frequency : 1, z1, z2 }).evaluate(frequency);
 }
 
-export function sweepNetwork(analysis: NetworkAnalysis, min: number, max: number, points = 401, scale: FrequencyScale = 'log'): (NumericNetwork & { frequency: number })[] {
-  positive(min, 'Startfrequenz'); positive(max, 'Endfrequenz');
+export function sweepNetwork<T extends Scattering<Complex>>(analysis: {evaluate:(frequency:number)=>T}, min: number, max: number, points = 401, scale: FrequencyScale = 'log'): (T & { frequency: number })[] {
+  if (scale !== 'linear' || min !== 0) positive(min, 'Startfrequenz');
+  positive(max, 'Endfrequenz');
   if (max <= min || !Number.isInteger(points) || points < 2 || points > 10001) throw new Error('Ungültiger Frequenzbereich oder ungültige Anzahl von Stützstellen (2–10001).');
   return Array.from({ length: points }, (_, index) => {
     const frequency = frequencyAt(index / (points - 1), min, max, scale);

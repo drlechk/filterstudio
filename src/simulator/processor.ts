@@ -1,0 +1,59 @@
+import { createWdfProcessor } from '../lib/wdf-processor';
+import type { WdfModel } from '../lib/wdf';
+import type { DigitalModel } from '../lib/digital';
+
+export type BlockModel = WdfModel | DigitalModel;
+export type FilterModel = WdfModel | { sampleRate: number; branches: { gain: number; blocks: BlockModel[] }[] };
+
+function blockProcessor(model: BlockModel) {
+  if ('elements' in model) {
+    const filter = createWdfProcessor(model);
+    const source = model.elements.find((e) => e.id === 'source')!;
+    const load = model.elements.find((e) => e.id === 'load')!;
+    const normalization = 2 * Math.sqrt(source.resistance / load.resistance);
+    return (x: number) => filter.process(x) * normalization;
+  }
+  if ('taps' in model) {
+    const { taps } = model;
+    const line = new Float64Array(taps.length);
+    let pos = 0;
+    return (x: number) => {
+      line[pos] = x;
+      let y = 0,
+        j = pos;
+      for (let i = 0; i < taps.length; i++) {
+        y += line[j] * taps[i];
+        if (--j < 0) j = line.length - 1;
+      }
+      if (++pos === line.length) pos = 0;
+      return y;
+    };
+  }
+  const state = new Float64Array(model.sections.length * 2);
+  return (x: number) => {
+    for (let i = 0; i < model.sections.length; i++) {
+      const c = model.sections[i],
+        j = i * 2;
+      const y = c[0] * x + state[j];
+      state[j] = c[1] * x - c[3] * y + state[j + 1];
+      state[j + 1] = c[2] * x - c[4] * y;
+      x = y;
+    }
+    return x;
+  };
+}
+
+export function processor(model: FilterModel) {
+  if ('elements' in model) return blockProcessor(model);
+  const paths = model.branches.map(({ gain, blocks }) => ({ gain, chain: blocks.map(blockProcessor) }));
+  return (x: number) => {
+    let sum = 0;
+    for (let i = 0; i < paths.length; i++) {
+      let y = x;
+      const { gain, chain } = paths[i];
+      for (let j = 0; j < chain.length; j++) y = chain[j](y);
+      sum += gain * y;
+    }
+    return sum;
+  };
+}

@@ -1,6 +1,6 @@
 import { validPhase, phaseValues, phaseAxis } from "../lib/phase";
 import { useId, useMemo, useState } from "react";
-import type { NetworkAnalysis } from "../lib/network";
+import type { Scattering, Complex } from "../lib/network";
 import {
   sweepNetwork,
   decibels,
@@ -21,6 +21,7 @@ const traces: { key: Key; label: string; color: string; dashed?: boolean }[] = [
 ];
 export function ResponsePlot({
   analysis,
+  signal = false,
   min,
   max,
   points,
@@ -32,7 +33,8 @@ export function ResponsePlot({
   onDbRangeChange: setDbRange,
   ...scales
 }: {
-  analysis: NetworkAnalysis;
+  analysis: { evaluate: (f: number) => Scattering<Complex> };
+  signal?: boolean;
   min: number;
   max: number;
   points: number;
@@ -49,7 +51,7 @@ export function ResponsePlot({
   const formatEngineering = (value: number, unit = "") =>
     engineering(value, unit, 4, language === "de" ? "de-DE" : "en-US");
   const [enabled, setEnabled] = useState<Key[]>(() =>
-    mode === "phase" ? traces.map((trace) => trace.key) : ["s11", "s12"],
+    signal ? ["s21"] : mode === "phase" ? traces.map((trace) => trace.key) : ["s11", "s12"],
   );
   const [hover, setHover] = useState<number | null>(null);
   const sweep = useMemo(() => {
@@ -107,17 +109,22 @@ export function ResponsePlot({
   const value = (i: number, key: Key) =>
     mode === "phase" ? phases[key][i] ?? NaN
       : magnitudeScale === "db" ? decibels(data[i][key]) : magnitude(data[i][key]);
+  const peak = signal ? Math.max(1, ...data.map(d => magnitude(d.s21))) : 1;
+  const top = peak > 1.00001 ? Math.ceil(20*Math.log10(peak)) : 0;
+  const linearTop = top ? Math.ceil(peak * 10) / 10 : 1;
   const y = (v: number) =>
     margin.top +
     (mode === "magnitude"
-      ? magnitudeScale === "db" ? -Math.min(0, Math.max(-dbRange, v)) / dbRange : 1 - Math.max(0, Math.min(1, v))
+      ? magnitudeScale === "db" ? (top - Math.min(top, Math.max(-dbRange, v))) / (dbRange + top) : 1 - Math.max(0, Math.min(1, v / linearTop))
       : (axis.upper - v) / (axis.upper - axis.lower)) *
       ph;
   const yTicks =
     mode === "magnitude"
-      ? magnitudeScale === "linear" ? [1, .8, .6, .4, .2, 0] : dbRange === 3
-        ? [0, -0.5, -1, -1.5, -2, -2.5, -3]
-        : Array.from({ length: 6 }, (_, i) => (-dbRange * i) / 5)
+      ? magnitudeScale === "linear"
+        ? [1, .8, .6, .4, .2, 0].map(t => +(t * linearTop).toFixed(3))
+        : !top && dbRange === 3
+          ? [0, -0.5, -1, -1.5, -2, -2.5, -3]
+          : Array.from({ length: 6 }, (_, i) => +(top - (dbRange + top) * i / 5).toFixed(2))
       : axis.ticks;
   const xticks = frequencyTicks(min, max, frequencyScale);
   const paths = Object.fromEntries(
@@ -190,20 +197,20 @@ export function ResponsePlot({
               onChange={(e) => setDbRange(Number(e.target.value))}
             >
               <option value={100}>
-                {t("Betrag · 0 bis −100 dB", "Magnitude · 0 to −100 dB")}
+                {t(`Betrag · ${top} bis −100 dB`, `Magnitude · ${top} to −100 dB`)}
               </option>
               <option value={60}>
-                {t("Betrag · 0 bis −60 dB", "Magnitude · 0 to −60 dB")}
+                {t(`Betrag · ${top} bis −60 dB`, `Magnitude · ${top} to −60 dB`)}
               </option>
               <option value={20}>
-                {t("Betrag · 0 bis −20 dB", "Magnitude · 0 to −20 dB")}
+                {t(`Betrag · ${top} bis −20 dB`, `Magnitude · ${top} to −20 dB`)}
               </option>
               <option value={3}>
-                {t("Durchlass · 0 bis −3 dB", "Passband · 0 to −3 dB")}
+                {t(`Durchlass · ${top} bis −3 dB`, `Passband · ${top} to −3 dB`)}
               </option>
             </select>
           ) : (
-            mode === "phase" ? "Phase / °" : "|S| · 0–1"
+            mode === "phase" ? "Phase / °" : `|S| · 0–${linearTop}`
           )}
         </span>
         <div>

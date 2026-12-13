@@ -48,7 +48,22 @@ export type WdfSettings = {
   /** Single match frequency in Hz, strictly below Nyquist; omitted disables prewarping. */
   prewarpFrequency?: number;
 };
+export type DigitalDesign = {
+  kind: "IIR" | "FIR";
+  response: FilterResponse;
+  sampleRate: number;
+  cutoff: number;
+  upper: number;
+  order: number;
+  taps: number;
+  window: "Hann" | "Hamming" | "Blackman";
+};
+export type FilterBlock = Omit<Project, 'bank'>;
+export type Branch = { gain: number; blocks: FilterBlock[] };
+export type FilterBank = { sampleRate: number; branches: Branch[] };
 export type Project = {
+  digital?: DigitalDesign;
+  bank?: FilterBank;
   version: 1;
   name: string;
   settings: FilterSettings;
