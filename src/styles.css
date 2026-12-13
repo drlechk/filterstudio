@@ -2307,86 +2307,6 @@ td:last-child {
   padding: 2px;
   margin-left: 5px;
 }
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--backdrop);
-  backdrop-filter: blur(5px);
-  z-index: 50;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 25px;
-}
-.help-modal {
-  position: relative;
-  background: var(--surface-raised);
-  padding: 36px;
-  max-width: 790px;
-  width: 100%;
-  max-height: 90vh;
-  overflow: auto;
-  border-radius: 13px;
-  box-shadow: 0 20px 80px var(--shadow-modal);
-}
-.modal-close {
-  position: absolute;
-  right: 15px;
-  top: 15px;
-}
-.help-modal h2 {
-  font-family:
-    Manrope Variable,
-    sans-serif;
-  font-size: 25px;
-  font-weight: 550;
-  letter-spacing: -0.8px;
-  margin: 13px 0 11px;
-  color: var(--text);
-}
-.help-lead {
-  font-size: 12px;
-  line-height: 1.9;
-  color: var(--text-muted);
-  max-width: 610px;
-}
-.help-steps {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
-  margin: 30px 0;
-}
-.help-steps article > span {
-  font-family:
-    Manrope Variable,
-    sans-serif;
-  font-size: 25px;
-  color: var(--text-muted);
-  display: block;
-  margin-bottom: 12px;
-}
-.help-modal h3 {
-  font-size: 12px;
-  font-weight: 550;
-  color: var(--text);
-}
-.help-steps p {
-  font-size: 12px;
-  line-height: 1.9;
-  color: var(--text-muted);
-  margin-top: 9px;
-}
-.help-methods {
-  border-top: 1px solid var(--border);
-  padding-top: 22px;
-  margin-bottom: 24px;
-}
-.help-methods p {
-  font-size: 12px;
-  line-height: 1.85;
-  color: var(--text-muted);
-  margin-top: 10px;
-}
 @media (min-width: 1600px) {
   .studio-layout {
     grid-template-columns: 286px minmax(0, 1fr);
@@ -2822,40 +2742,6 @@ td:last-child {
   .palette-item small {
     font-size: 11px;
   }
-  .modal-backdrop {
-    padding: 12px;
-  }
-  .help-modal {
-    padding: 30px 23px;
-    max-height: 94vh;
-  }
-  .help-modal h2 {
-    font-size: 23px;
-    line-height: 1.4;
-  }
-  .help-lead {
-    font-size: 12px;
-  }
-  .help-steps {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-  .help-steps article {
-    position: relative;
-    padding-left: 43px;
-  }
-  .help-steps article > span {
-    position: absolute;
-    left: 0;
-    top: -6px;
-    font-size: 22px;
-  }
-  .help-steps p {
-    font-size: 12px;
-  }
-  .help-methods p {
-    font-size: 12px;
-  }
   .toast {
     bottom: 16px;
     font-size: 12px;
@@ -3056,9 +2942,6 @@ textarea::placeholder {
 .toast > svg,
 .toast button {
   color: var(--toast-icon);
-}
-.help-modal {
-  border: 1px solid var(--border);
 }
 .latex-code {
   color: var(--text);
@@ -3265,4 +3148,14 @@ textarea::placeholder {
 @media (max-width: 1000px) {
   .app-header { gap: 9px; }
   .app-header nav { gap: 10px; }
+}
+
+/* Keep the manual directly accessible when the full navigation is condensed. */
+@media (max-width: 650px) {
+  .app-header .help-button {
+    display: inline-flex;
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: end;
+  }
 }

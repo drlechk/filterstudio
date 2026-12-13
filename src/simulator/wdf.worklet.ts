@@ -1,5 +1,7 @@
 import { audioEngine, frame, type AudioSetup, type Signal } from './audio';
 
+type Update = { signals: Signal[]; dry: boolean } | { model: AudioSetup['model'] };
+
 declare class AudioWorkletProcessor {
   port: MessagePort;
 }
@@ -14,7 +16,11 @@ class WdfWorklet extends AudioWorkletProcessor {
   constructor(options: { processorOptions: AudioSetup }) {
     super();
     this.engine = audioEngine(options.processorOptions);
-    this.port.onmessage = ({ data }: MessageEvent<{ signals: Signal[]; dry: boolean }>) => {
+    this.port.onmessage = ({ data }: MessageEvent<Update>) => {
+      if ('model' in data) {
+        this.engine.replaceFilter(data.model);
+        return;
+      }
       this.engine.configure(data.signals);
       this.dry = data.dry;
     };

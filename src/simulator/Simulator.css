@@ -625,3 +625,59 @@
 .sim-target select {
   margin-left: 8px;
 }
+.composer-transport {
+  display: grid;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.composer-transport:empty {
+  display: none;
+}
+.composer-transport small {
+  max-width: 290px;
+  color: var(--warning-text);
+  font-size: 11px;
+}
+.composer-playback {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.composer-playback > div {
+  display: grid;
+  gap: 2px;
+  min-width: 100px;
+}
+.composer-playback strong {
+  color: var(--text);
+}
+.composer-playback .sim-live {
+  color: var(--success-text);
+}
+.composer-playback .sim-live::before {
+  content: '';
+  display: inline-block;
+  background: currentColor;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+}
+.composer-playback .button {
+  min-width: 88px;
+}
+@media (max-width: 980px) {
+  .composer-transport + .project-summary {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  .composer-transport {
+    width: 100%;
+  }
+  .composer-playback > div {
+    margin-right: auto;
+  }
+}

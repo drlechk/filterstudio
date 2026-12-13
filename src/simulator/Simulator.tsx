@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Play, Square, Volume2, VolumeX } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
@@ -20,12 +21,37 @@ type Props = {
   pending: boolean;
   onComposer: () => void;
   active: boolean;
+  visible: boolean;
+  transport: HTMLDivElement | null;
+  onPlaying: (bank: boolean | null) => void;
 };
 
-export default function Simulator({ project, pending, bank, setBank, onComposer, active }: Props) {
+// The live audio clock belongs to the session. A draft can change the next
+// project's clock or temporarily disconnect the circuit while audio continues.
+type Playback = { bank: boolean; auto: boolean; projectRate: number; compiled: Compiled };
+
+export default function Simulator({
+  project,
+  pending,
+  bank: requestedBank,
+  setBank,
+  onComposer,
+  active,
+  visible,
+  transport,
+  onPlaying,
+}: Props) {
   const { t, translate } = usePreferences();
-  const projectRate = bank ? project.bank!.sampleRate : blockRate(project);
+  const [playback, setPlayback] = useState<Playback>();
+  const bank = playback?.bank ?? requestedBank;
+  const nextRate = bank && project.bank ? project.bank.sampleRate : blockRate(project);
+  const projectRate = playback?.projectRate ?? nextRate;
+  useLayoutEffect(() => onPlaying(playback?.bank ?? null), [playback?.bank, onPlaying]);
   const target = bank ? t('Filterbank', 'Filter bank') : (project.digital?.kind ?? 'WDF');
+  const [visited, setVisited] = useState(visible);
+  useEffect(() => {
+    if (visible && active) setVisited(true);
+  }, [visible, active]);
   const [feed] = useState(() => new AnalyzerFeed());
   useEffect(() => {
     const poll = window.setInterval(() => feed.prune(), 2000);
@@ -35,13 +61,11 @@ export default function Simulator({ project, pending, bank, setBank, onComposer,
     };
   }, [feed]);
   const [override, setOverride] = useState(0);
-  const prewarp = Math.max(...branchesFor(project, bank).flatMap((b) => b.blocks.map(blockEdge)));
-  const auto = override === -1 && prewarp < 96000;
-  const rate = auto
-    ? audioRates.find((r) => r >= 48000 && r > 2 * prewarp)!
-    : override > 2 * prewarp
-      ? override
-      : projectRate;
+  const prewarp = Math.max(0, ...branchesFor(project, bank).flatMap((b) => b.blocks.map(blockEdge)));
+  const auto = playback?.auto ?? (override === -1 && prewarp < 96000);
+  const rate =
+    playback?.compiled.model.sampleRate ??
+    (auto ? audioRates.find((r) => r >= 48000 && r > 2 * prewarp)! : override > 2 * prewarp ? override : projectRate);
   const [settings, setSettings] = useState(() => ({ rate, sources: [newSource(rate)] }));
   const [layerNames, setLayerNames] = useState<LayerNames>({});
   if (settings.rate !== rate) {
@@ -70,13 +94,30 @@ export default function Simulator({ project, pending, bank, setBank, onComposer,
     bank,
     rate,
   ]);
+  const compiled = result.compiled ?? playback?.compiled;
+  useLayoutEffect(() => {
+    if (playback && result.compiled && result.compiled !== playback.compiled)
+      setPlayback({ ...playback, compiled: result.compiled });
+  }, [playback, result.compiled]);
+  const notice =
+    playback && result.error
+      ? t('Letzter gültiger Filter läuft. ', 'Last valid filter is running. ') + translate(result.error)
+      : playback && !override && nextRate !== projectRate
+        ? t('Neue Abtastrate ab dem nächsten Start.', 'New sample rate applies on next start.')
+        : '';
   return (
-    <main className="sim" hidden={!active}>
+    <main className="sim" hidden={!visible || !active}>
       {project.bank && (
         <div className="sim-target">
           <label>
             {t('Simulation von', 'Simulate')}{' '}
-            <select value={bank ? 'bank' : 'filter'} onChange={(e) => setBank(e.target.value === 'bank')}>
+            <select
+              value={bank ? 'bank' : 'filter'}
+              onChange={(e) => {
+                setPlayback(undefined);
+                setBank(e.target.value === 'bank');
+              }}
+            >
               <option value="filter">Composer · {project.digital?.kind ?? 'WDF'}</option>
               <option value="bank">
                 {t('Filterbank', 'Filter bank')} · {project.bank.branches.length} Σ
@@ -93,10 +134,21 @@ export default function Simulator({ project, pending, bank, setBank, onComposer,
           )}
         </p>
       )}
-      {result.compiled ? (
+      {notice && (
+        <p className="sim-note" role="status">
+          {notice}
+        </p>
+      )}
+      {compiled ? (
         <Runner
-          key={String(bank) + ':' + rate + ':' + auto}
-          base={result.compiled}
+          key={String(bank) + ':' + override}
+          base={compiled}
+          visited={visited}
+          visible={visible}
+          projectRate={projectRate}
+          setPlayback={setPlayback}
+          notice={notice}
+          transport={transport}
           bank={bank}
           auto={auto}
           target={target}
@@ -121,7 +173,10 @@ export default function Simulator({ project, pending, bank, setBank, onComposer,
             <select
               aria-label={t('Abtastrate', 'Sample rate')}
               value={auto ? -1 : rate === projectRate ? 0 : rate}
-              onChange={(e) => setOverride(+e.target.value)}
+              onChange={(e) => {
+                setPlayback(undefined);
+                setOverride(+e.target.value);
+              }}
             >
               <option value={0}>
                 {bank ? target : 'Composer'} · {formatEngineering(projectRate, 'Hz', 6)}
@@ -140,12 +195,25 @@ export default function Simulator({ project, pending, bank, setBank, onComposer,
           }
         />
       ) : (
-        <div className="sim-note" role="alert">
-          {translate(result.error!)}{' '}
-          <button className="button secondary" onClick={onComposer}>
-            Composer
-          </button>
-        </div>
+        <>
+          {active &&
+            transport &&
+            createPortal(
+              <>
+                <button className="button primary" disabled>
+                  <Play size={14} /> Start
+                </button>
+                <small role="status">{translate(result.error!)}</small>
+              </>,
+              transport,
+            )}
+          <div className="sim-note" role="alert">
+            {translate(result.error!)}{' '}
+            <button className="button secondary" onClick={onComposer}>
+              Composer
+            </button>
+          </div>
+        </>
       )}
     </main>
   );
@@ -167,6 +235,12 @@ function clockInput(sources: Source[]) {
 }
 
 function Runner({
+  setPlayback,
+  projectRate,
+  visible,
+  transport,
+  notice,
+  visited,
   feed,
   project,
   base,
@@ -181,6 +255,12 @@ function Runner({
   renameLayer,
   cutoff,
 }: {
+  setPlayback: (playback?: Playback) => void;
+  projectRate: number;
+  visible: boolean;
+  visited: boolean;
+  transport: Props['transport'];
+  notice: string;
   feed: AnalyzerFeed;
   project: Project;
   cutoff: number;
@@ -197,11 +277,10 @@ function Runner({
 }) {
   const { t } = usePreferences();
   const [detected, setDetected] = useState<{
-    compiled: Compiled;
     label: string;
     radio?: { id: number; info: MediaInfo };
   }>();
-  const { model, transfer: analysis } = detected?.compiled ?? base;
+  const { model, transfer: analysis } = base;
   const preparing = useRef<AbortController | null>(null);
   const rate = model.sampleRate;
   const audible = canListen(rate);
@@ -224,22 +303,33 @@ function Runner({
     session.current?.stop();
     session.current = null;
     setStatus('stopped');
-    setLevels([]);
-  }, []);
-  useEffect(() => {
     setDetected(undefined);
+    setPlayback(undefined);
+    setLevels([]);
+  }, [setPlayback]);
+  useEffect(() => {
+    if (!active) return;
     window.addEventListener('pagehide', stop);
     return () => {
       window.removeEventListener('pagehide', stop);
       stop();
     };
-  }, [stop, base, active]);
+  }, [stop, active]);
+  useEffect(() => {
+    session.current?.replaceFilter(model);
+  }, [model, status]);
   useEffect(() => {
     session.current?.update(controls);
   }, [controls]);
 
   const preview = useMemo(() => {
-    if (!active || running || !sources.some((s) => s.enabled) || sources.some((s) => s.enabled && external(s.kind)))
+    if (
+      !active ||
+      (!visited && !visible) ||
+      running ||
+      !sources.some((s) => s.enabled) ||
+      sources.some((s) => s.enabled && external(s.kind))
+    )
       return;
     const block = frame(8192);
     const engine = audioEngine({ model, signals: signals(sources) });
@@ -249,7 +339,7 @@ function Runner({
     } catch {
       return;
     }
-  }, [active, running, model, sources]);
+  }, [active, visited, visible, running, model, sources]);
   const previewLevels = useMemo(() => preview?.map(level), [preview]);
 
   const snapshot = useMemo(() => {
@@ -273,6 +363,7 @@ function Runner({
   async function start() {
     setError('');
     setStatus('starting');
+    setPlayback({ bank, auto, projectRate, compiled: base });
     let last = 0;
     const fail = (message: string) => {
       stop();
@@ -313,7 +404,8 @@ function Runner({
         } catch {
           note += formatEngineering(inputRate, 'Hz', 6) + t(' nicht nutzbar → ', ' unavailable → ');
         }
-        setDetected({ compiled, label: note, radio });
+        setDetected({ label: note, radio });
+        setPlayback({ bank, auto, projectRate, compiled });
         adjusted = fitSources(sources, compiled.model.sampleRate);
         setSources(adjusted);
       }
@@ -394,8 +486,68 @@ function Runner({
     : preview
       ? t('Vorschau', 'Preview')
       : t('Gestoppt', 'Stopped');
+  const toggle = (
+    <button
+      className="button primary"
+      disabled={!running && (!enabled.length || missing || unavailable)}
+      onClick={running ? stop : start}
+    >
+      {running ? (
+        <>
+          <Square size={13} fill="currentColor" />
+          {t('Stopp', 'Stop')}
+        </>
+      ) : (
+        <>
+          <Play size={14} fill="currentColor" /> Start
+        </>
+      )}
+    </button>
+  );
+  const mute = (
+    <button
+      disabled={!audible}
+      className="icon-button"
+      aria-label={muted ? t('Ton einschalten', 'Unmute') : t('Stummschalten', 'Mute')}
+      onClick={() => setMuted(!muted)}
+    >
+      {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+    </button>
+  );
+  const hint =
+    error ||
+    notice ||
+    (missing
+      ? t('Datei oder Stream im Simulator wählen.', 'Select a file or stream in Simulator.')
+      : unavailable
+        ? t('Audio-Abtastrate im Simulator wählen.', 'Choose an audio rate in Simulator.')
+        : !enabled.length
+          ? t('Quelle im Simulator aktivieren.', 'Enable a source in Simulator.')
+          : !audible
+            ? t('Nur Simulation', 'Simulation only')
+            : '');
   return (
     <div className="studio-layout">
+      {active &&
+        !visible &&
+        transport &&
+        createPortal(
+          <>
+            <div className="composer-playback">
+              <div aria-live="polite">
+                <strong className={running ? 'sim-live' : ''}>{running ? state : 'Simulator'}</strong>
+                <span>
+                  {target} · {formatEngineering(rate, 'Hz', 6)}
+                  {running && enabled.some((s) => s.kind === 'mic') ? ' · Mic' : ''}
+                </span>
+              </div>
+              {audible && mute}
+              {toggle}
+            </div>
+            {hint && <small role="status">{hint}</small>}
+          </>,
+          transport,
+        )}
       <Sources
         radio={detected?.radio}
         live={status === 'live'}
@@ -408,22 +560,7 @@ function Runner({
       <div className="sim-main">
         <section className="sim-card">
           <div className="sim-transport">
-            <button
-              className="button primary"
-              disabled={!running && (!enabled.length || missing || unavailable)}
-              onClick={running ? stop : start}
-            >
-              {running ? (
-                <>
-                  <Square size={13} fill="currentColor" />
-                  {t('Stopp', 'Stop')}
-                </>
-              ) : (
-                <>
-                  <Play size={14} fill="currentColor" /> Start
-                </>
-              )}
-            </button>
+            {toggle}
             <strong className={running ? 'sim-live' : ''}>{state}</strong>
             {rateControl}
             {auto && (
@@ -446,14 +583,7 @@ function Runner({
                   {input} · {t('Direkt', 'Dry')}
                 </option>
               </select>
-              <button
-                disabled={!audible}
-                className="icon-button"
-                aria-label={muted ? t('Ton einschalten', 'Unmute') : t('Stummschalten', 'Mute')}
-                onClick={() => setMuted(!muted)}
-              >
-                {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-              </button>
+              {mute}
               <input
                 disabled={!audible}
                 aria-label={t('Lautstärke', 'Volume')}
@@ -524,7 +654,7 @@ function Runner({
             ))}
           </div>
         </section>
-        <Analyzer {...snapshot} feed={feed} />
+        {(visited || visible) && <Analyzer {...snapshot} feed={feed} visible={visible && active} />}
         <section className="sim-card sim-info">
           <div className="sim-row">
             <strong>{target} · S₂₁</strong>

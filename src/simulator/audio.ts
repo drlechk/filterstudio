@@ -1,4 +1,4 @@
-import {processor,type FilterModel} from './processor';
+import { processor, type FilterModel } from './processor';
 export const audioRates = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, 176400, 192000];
 export const canListen = (rate: number) => audioRates.includes(rate);
 // Outside audio rates only the wall clock is slowed down. The WDF, phase
@@ -107,10 +107,22 @@ export const frame = (size: number): Frame => Array.from({ length: 4 }, () => ne
 
 /** Identical WDF and generator paths for the stopped preview and the AudioWorklet. */
 export function audioEngine({ model, signals }: AudioSetup) {
-  const filters = [processor(model),processor(model)];
+  let filters = [processor(model), processor(model)];
+  let previous: typeof filters | undefined;
+  const fadeLength = Math.round(clockRate(model.sampleRate) * 0.01);
+  let fade = 0;
   let groups = groupSignals(signals);
   let generators = signals.map(() => generator(model.sampleRate));
   return {
+    // Keep source phases, sweeps and input connections running while the new
+    // filter settles. Blend both stereo paths over 10 ms of playback.
+    replaceFilter(next: FilterModel) {
+      if (next.sampleRate !== model.sampleRate) throw Error('Filter clock mismatch');
+      const replacement = [processor(next), processor(next)];
+      previous = filters;
+      filters = replacement;
+      fade = fadeLength;
+    },
     configure(next: Signal[]) {
       generators = next.map((s) => {
         const i = signals.findIndex((prev) => prev.id === s.id);
@@ -149,8 +161,16 @@ export function audioEngine({ model, signals }: AudioSetup) {
         const j = offset + i;
         block[0][j] = l;
         block[1][j] = r;
-        block[2][j] = filters[0](l);
-        block[3][j] = filters[1](r);
+        let left = filters[0](l),
+          right = filters[1](r);
+        if (previous) {
+          const mix = fade / fadeLength;
+          left += (previous[0](l) - left) * mix;
+          right += (previous[1](r) - right) * mix;
+          if (--fade === 0) previous = undefined;
+        }
+        block[2][j] = left;
+        block[3][j] = right;
         if (!Number.isFinite(block[2][j]) || !Number.isFinite(block[3][j])) throw new Error('Filter overflow');
       }
     },

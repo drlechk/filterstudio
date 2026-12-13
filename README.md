@@ -230,6 +230,10 @@ The interface opens in **English by default**. Use the language selector in the 
 
 The sun/moon button switches between **light and dark mode**, including plots, formulas, and the circuit diagram. On the first visit, the theme follows the system preference. The language and any manually selected theme are stored locally in the browser; save the circuit itself using the JSON download.
 
+## User manual
+
+**Fundamentals** opens the bilingual manual in a separate tab. Append `?manual` to the studio URL for a direct link. For example, `?manual#playback` opens the playback chapter. The manual works on a static deployment and includes a searchable contents list, a cutoff experiment and a print layout.
+
 ## Exploring a filter
 
 1. Choose the filter family, response type (low-pass, high-pass, band-pass, or band-stop), prototype order, reference frequency, and input impedance. Band filters also have a bandwidth setting. Chebyshev I and Cauer filters add passband ripple and an equivalent maximum reflection coefficient in percent; Chebyshev II and Cauer add stopband attenuation. Cauer also offers the modular angle in degrees, linked to stopband attenuation.
@@ -280,7 +284,7 @@ Keep the original studio window open. Reloading a detached window reconnects whi
 
 ## Composer, Filter bank and Simulator
 
-**Composer** offers analog circuits (WDF) and digital IIR and FIR designs. Generate a filter or connect a custom ladder, then open **Simulator** in the top navigation. Each project tab uses its own circuit and mixer. Pending generator changes take effect after generation. Switching projects or returning to Composer stops playback, releases microphone tracks and preserves the mixer controls for the session. Project JSON stores the circuit, WDF settings, active digital design and any filter bank. The simulator's source files, URLs, live measurements and temporary rate selection stay in the current browser session.
+**Composer** offers analog circuits (WDF) and digital IIR and FIR designs. Generate a filter or connect a custom ladder, then open **Simulator** in the top navigation. Each project tab uses its own circuit and mixer. Pending generator changes take effect after generation. Use **Start** or **Stop** in Composer or Simulator to control the same session. Moving between Composer, Filter bank and Simulator keeps playback and detached measurements running. Valid edits replace the filter with a short crossfade while retaining the source and its clock. An incomplete circuit keeps the last working filter playing until it is repaired. A changed project sample rate takes effect on the next start. Switching project tabs stops playback and releases microphone tracks while retaining mixer settings. Project JSON stores the circuit, WDF settings, active digital design and any filter bank. The simulator's source files, URLs, live measurements and temporary rate selection stay in the current browser session.
 
 New projects start with a fifth-order 1 kHz Butterworth low-pass and a 48 kHz WDF sample rate. For a first listening experiment, open Simulator, choose **White noise** and press **Start**. Unmute at low volume and switch between **Input** and **Output · WDF**. The orange spectrum should fall above the cutoff while the blue spectrum continues. Use headphones with the microphone.
 

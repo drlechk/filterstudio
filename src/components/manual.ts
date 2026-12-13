@@ -1,0 +1,530 @@
+import type { Translator } from '../lib/preferences';
+
+export type Chapter = { id: string; title: string; entries: [string, string][] };
+
+export function manual(t: Translator): Chapter[] {
+  return [
+    {
+      id: 'start',
+      title: t('Erster Hörtest', 'First listening test'),
+      entries: [
+        [
+          t('1. Starte im Composer', '1. Start in Composer'),
+          t(
+            'Ein neuer Tab enthält einen Butterworth-Tiefpass 5. Ordnung mit 1 kHz Grenzfrequenz und 50 Ω. Klicke neben dem Projektnamen auf Start. Die Simulation läuft mit 48 kHz. Die Tonausgabe ist zunächst stumm.',
+            'A new tab contains a fifth-order Butterworth low-pass with a 1 kHz cutoff and 50 Ω ports. Click Start next to the project name. The simulation runs at 48 kHz with the monitor initially muted.',
+          ),
+        ],
+        [
+          t('2. Vergleiche Eingang und Ausgang', '2. Compare input and output'),
+          t(
+            'Öffne Simulator. Der voreingestellte Sinus liegt bei 1 kHz und 50 %. Die RMS-Anzeigen sollten etwa −9 dBFS am Eingang und −12 dBFS am Ausgang zeigen. Schalte den Lautsprecher bei geringer Lautstärke ein. Wechsle zwischen Eingang und Ausgang.',
+            'Open Simulator. The default sine is set to 1 kHz at 50%. Expect about −9 dBFS input and −12 dBFS output on the RMS meters. Unmute at low volume. Switch between input and output.',
+          ),
+        ],
+        [
+          t('3. Höre eine Änderung', '3. Listen to a change'),
+          t(
+            'Wähle weißes Rauschen und höre den Ausgang ab. Kehre zum Composer zurück, ändere die Grenzfrequenz auf 500 Hz und generiere die Schaltung. Das Rauschen klingt jetzt dunkler. Stopp beendet die Wiedergabe in beiden Ansichten.',
+            'Choose white noise and monitor the output. Return to Composer, change the cutoff to 500 Hz and generate the circuit. The noise should sound darker. Stop ends playback in both views.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'projects',
+      title: t('Projekte und Navigation', 'Projects and navigation'),
+      entries: [
+        [
+          t('Arbeitsbereiche', 'Work areas'),
+          t(
+            'Composer entwirft einen Filter. Filterbank verbindet fertige Entwürfe. Simulator speist Signale ein und vergleicht Ein- und Ausgang. Der Schalter oben links im Composer wählt Analog · WDF, IIR oder FIR. Lege für unabhängige Varianten je einen eigenen Projekt-Tab an.',
+            'Composer designs one filter. Filter bank connects finished designs. Simulator supplies signals and compares input and output. Select Analog · WDF, IIR or FIR at the top left of Composer. Use separate project tabs to keep independent variants.',
+          ),
+        ],
+        [
+          t('Projekt-Tabs', 'Project tabs'),
+          t(
+            'Mit + Neuer Filter öffnest du ein Projekt. Klicke auf den Namen über dem Entwurf, um es umzubenennen. In der Tableiste wechseln Pfeiltasten, Pos1 und Ende den Tab. × oder Entf schließt ihn. Ein Punkt kennzeichnet ungesicherte Änderungen. Speichere vor einem Neuladen als JSON.',
+            'Use + New filter to open a project. Click the name above the design to rename it. In the tab bar use the arrow keys, Home and End to switch projects. Use × or Delete to close one. A dot marks unsaved changes. Save as JSON before reloading.',
+          ),
+        ],
+        [
+          t('Sprache und Darstellung', 'Language and appearance'),
+          t(
+            'Die Kopfzeile schaltet zwischen Deutsch und Englisch sowie hellem und dunklem Design um. Anzeigeeinheiten ändern den dargestellten Zahlenwert. Die Datei enthält Frequenzen in Hz und Bauteilwerte in Ω, H und F. Bestätige eine Eingabe mit Enter oder verlasse das Feld.',
+            'Use the header to switch between German and English and light and dark themes. Display units change the number you see. Files store frequencies in Hz and components in Ω, H and F. Press Enter or leave a field to apply an edit.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'composer',
+      title: t('Analogen Filter entwerfen', 'Design an analog filter'),
+      entries: [
+        [
+          t('Generator', 'Generator'),
+          t(
+            'Wähle Charakteristik und Filtertyp. Tiefpass und Hochpass lassen Frequenzen unterhalb bzw. oberhalb der Grenze passieren. Beim Bandpass liegt der Durchlass zwischen den Bandgrenzen, bei der Bandsperre außen. Stelle Ordnung, Frequenzen, Impedanz und bei Bedarf Welligkeit oder Sperrdämpfung ein.',
+            'Choose a family and response. Low-pass and high-pass pass frequencies below and above the edge respectively. Band-pass passes the band between two edges, band-stop passes the surrounding bands. Set order, frequencies, impedance and, where applicable, ripple or stopband attenuation.',
+          ),
+        ],
+        [
+          t('Leiterbeginn und Abschluss', 'Ladder start and termination'),
+          t(
+            'Serie zuerst beginnt im Signalpfad, Parallel zuerst mit einem Querzweig zur Masse. Übernimm zuerst den vorgeschlagenen Lastwiderstand. Bei manchen geraden Ordnungen unterscheiden sich die Abschlusswiderstände. Eine andere Last verändert den Frequenzgang.',
+            'Series first starts in the signal path. Shunt first starts with a branch to ground. Begin with the suggested load resistance. Some even orders require unequal terminations. A different load changes the response.',
+          ),
+        ],
+        [
+          t('Schaltung generieren', 'Generate circuit'),
+          t(
+            'Die Generatorfelder sind ein Entwurf. Schaltung generieren ersetzt die bestehende Leiter einschließlich manueller Änderungen. Rückgängig und Wiederholen wechseln zwischen den Bearbeitungsständen. Bei Bandfiltern gilt f₀ = √(f₁ · f₂) und B = f₂ − f₁. Die Ordnung verdoppelt sich gegenüber dem Prototyp. Die relative Bandbreite muss mindestens 0,1 % betragen.',
+            'Generator fields form a draft. Generate circuit replaces the ladder including manual edits. Use Undo and Redo to move between revisions. For band filters f₀ = √(f₁ · f₂) and B = f₂ − f₁. The order doubles relative to the prototype. Relative bandwidth must be at least 0.1%.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'families',
+      title: t('Filterfamilien und Ordnung', 'Filter families and order'),
+      entries: [
+        [
+          'Butterworth · 1–100',
+          t(
+            'Maximal flacher Durchlass. Die Bezugsfrequenz liegt bei −3,01 dB. Eine höhere Ordnung macht den Übergang steiler.',
+            'Maximally flat passband. The reference frequency is at −3.01 dB. Higher orders steepen the transition.',
+          ),
+        ],
+        [
+          'Bessel / Thomson · 1–20',
+          t(
+            'Flache Gruppenlaufzeit des Tiefpass-Prototyps. Für Impulsversuche geeignet. Die Normierung setzt die Grenze auf −3,01 dB.',
+            'Flat group delay of the low-pass prototype. Useful for pulse experiments. The edge is normalized to −3.01 dB.',
+          ),
+        ],
+        [
+          'Legendre / Papoulis · 1–20',
+          t(
+            'Monotoner Betrag mit optimierter Steigung an der Grenze bei −3,01 dB.',
+            'Monotonic magnitude with optimized slope at the −3.01 dB edge.',
+          ),
+        ],
+        [
+          'Chebyshev I · 1–100',
+          t(
+            'Mit der Durchlasswelligkeit Rₚ stellst du den Kompromiss zwischen flachem Durchlass und scharfem Übergang ein. f₀ bezeichnet die Durchlassgrenze.',
+            'Passband ripple Rₚ trades passband flatness against transition steepness. f₀ is the passband edge.',
+          ),
+        ],
+        [
+          'Chebyshev II · 1, 3, 5, 7, 9, 11',
+          t(
+            'Monotoner Durchlass mit Übertragungsnullstellen im Sperrband. f₀ ist die Sperrbandgrenze bei −Rₛ dB. Die Mindestdämpfung hängt von der Ordnung ab.',
+            'Monotonic passband with transmission zeros in the stopband. f₀ is the stopband edge at −Rₛ dB. Minimum attenuation depends on order.',
+          ),
+        ],
+        [
+          'Cauer · 2–19',
+          t(
+            'Welligkeit in beiden Bändern ermöglicht schmale Übergänge. Bei gerader Ordnung hat Typ B ungleiche und Typ C gleiche Prototypabschlüsse. Die Durchlassgrenze liegt bei −Rₚ dB.',
+            'Ripple in both bands permits narrow transitions. For even orders, class B has unequal and class C equal prototype terminations. The passband edge is at −Rₚ dB.',
+          ),
+        ],
+        [
+          'Linkwitz–Riley · 2, 4, …, 100',
+          t(
+            'Jeder Zweig hat am Übergang −6,02 dB. Für eine Frequenzweiche in der Filterbank kombiniere Tief- und Hochpass gleicher Ordnung und Frequenz. Bei Ordnung 4, 8, … addieren, bei 2, 6, … einen Zweig invertieren.',
+            'Each branch is at −6.02 dB at crossover. For a crossover in Filter bank, combine low-pass and high-pass of equal order and frequency. Add for orders 4, 8, … and invert one branch for 2, 6, … .',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'mask',
+      title: t('Toleranzmaske und Katalog', 'Tolerance mask and catalog'),
+      entries: [
+        [
+          t('Vorgaben setzen', 'Set requirements'),
+          t(
+            'Wähle im Generator Toleranzmaske. Gib die maximal erlaubte Dämpfung im Durchlass und die minimal geforderte Dämpfung im Sperrband als positive dB-Werte ein. Ziehe die Grenzen im Diagramm oder nutze die Zahlenfelder. Beim Tiefpass muss die Durchlassgrenze unter der Sperrgrenze liegen, beim Hochpass darüber.',
+            'Choose Tolerance mask in the generator. Enter maximum passband loss and minimum stopband attenuation as positive dB values. Drag the edges on the plot or use the numeric fields. The passband edge must be below the stopband edge for low-pass and above it for high-pass.',
+          ),
+        ],
+        [
+          t('Beispiel mit vier Grenzen', 'Four-edge example'),
+          t(
+            'Ein Bandpass soll von 800 bis 1200 Hz durchlassen. Setze die Sperrgrenzen beispielsweise auf 500 und 1800 Hz. Für eine Bandsperre liegen die beiden Sperrgrenzen innen. Die normierte Achse Ω zeigt die Frequenz relativ zur Referenz. Vergleiche die Vorschau mit der aktuellen Schaltung.',
+            'For a band-pass from 800 to 1200 Hz, try stopband edges at 500 and 1800 Hz. For band-stop the two stopband edges go inside the passband edges. The normalized Ω axis shows frequency relative to the reference. Compare the preview with the current circuit.',
+          ),
+        ],
+        [
+          t('Entwurf auswählen', 'Choose a design'),
+          t(
+            'Im Katalog siehst du die kleinsten unterstützten Ordnungen für dieselbe Maske. Wähle eine passende Familie und generiere die Schaltung. Bei unerreichbaren Vorgaben verbreitere den Übergang oder reduziere die geforderte Sperrdämpfung. Eine Katalognummer erscheint nur bei einem dokumentierten Treffer.',
+            'The catalog compares the smallest supported orders for the same mask. Choose a suitable family and generate the circuit. If requirements cannot be met, widen the transition or reduce required stopband attenuation. A catalog number appears only for documented matches.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'circuit',
+      title: t('Schaltung bearbeiten', 'Edit the circuit'),
+      entries: [
+        [
+          t('Bauelemente ergänzen', 'Add components'),
+          t(
+            'Öffne Bauelemente. Ein Klick fügt ein Element vor Tor 2 ein. Ziehen platziert es auf der Zeichenfläche. R, L, C und LC-Resonatoren können im Signalweg oder als Querzweig liegen. Beim LC-Block lässt sich zusätzlich die interne Serien- oder Parallelschaltung wählen.',
+            'Open Components. Click to insert before port 2 or drag onto the canvas. R, L, C and LC resonators can be in series or in a shunt branch. An LC block also has an internal series or parallel connection.',
+          ),
+        ],
+        [
+          t('Verbinden und trennen', 'Connect and disconnect'),
+          t(
+            'Markiere eine Leitung und drücke Entf. Ziehe vom rechten Signalanschluss zum linken Anschluss des nächsten Blocks. Die Verbindungen bestimmen die Reihenfolge. Von Tor 1 zu Tor 2 braucht es genau einen durchgehenden Pfad. Die untere Leitung ist gemeinsame Masse. Unabhängige Signalzweige erstellst du in der Filterbank.',
+            'Select a wire and press Delete. Drag from the right signal terminal to the next block’s left terminal. Connections determine the order. There must be exactly one continuous path from port 1 to port 2. The bottom rail is common ground. Create independent signal paths in Filter bank.',
+          ),
+        ],
+        [
+          t('Werte und Layout', 'Values and layout'),
+          t(
+            'Wähle ein Element, ändere den Wert und prüfe die Einheit. Wähle ein Tor, um seine Bezugsimpedanz zu ändern. Ausrichten ordnet die Blöcke entlang der Verbindungen. Zoome und verschiebe die Ansicht. IEC/ANSI und Quelle und Last ändern die Zeichnung, die Berechnung bleibt gleich.',
+            'Select a component, edit its value and check its unit. Select a port to edit its reference impedance in the inspector. Straighten circuit aligns the connected blocks. Pan and zoom as needed. IEC/ANSI and Source and load change the drawing while keeping the calculation unchanged.',
+          ),
+        ],
+        [
+          t('Rundung', 'Rounding'),
+          t(
+            'Die Anzeige verwendet 1–15 signifikante Stellen oder volle Genauigkeit. Erst das Anwenden der Rundung auf die Schaltung ändert die gespeicherten Werte. Prüfe danach erneut die Maske und nutze bei Bedarf Rückgängig.',
+            'Display precision uses 1–15 significant digits or full precision. Applying rounding to the circuit changes the stored values. Check the mask again and use Undo if needed.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'analysis',
+      title: t('S-Parameter, Phase und Matrizen', 'S-parameters, phase and matrices'),
+      entries: [
+        [
+          t('Kurven lesen', 'Read the curves'),
+          t(
+            'S₂₁ ist die Vorwärtsübertragung, S₁₂ die Rückübertragung. S₁₁ und S₂₂ beschreiben die Reflexion am Eingang und Ausgang. In der idealen reziproken RLC-Leiter gilt S₁₂ = S₂₁. Schalte Kurven in der Legende einzeln ein und bewege den Zeiger über das Diagramm, um Zahlenwerte abzulesen.',
+            'S₂₁ is forward transmission and S₁₂ is reverse transmission. S₁₁ and S₂₂ describe input and output reflection. The ideal reciprocal RLC ladder has S₁₂ = S₂₁. Toggle traces in the legend and hover over the plot for numeric values.',
+          ),
+        ],
+        [
+          t('Skalen und Phase', 'Scales and phase'),
+          t(
+            'Wähle den Frequenzausschnitt und eine lineare oder logarithmische Achse. Der Betrag in dB ist 20 log₁₀ |S|. Die Toleranzmaske zeigt die Dämpfung mit umgekehrtem Vorzeichen. Die entfaltete Phase verbindet volle Umdrehungen. An einer exakten Nullstelle ist die Phase undefiniert.',
+            'Choose a span and a linear or logarithmic axis. Magnitude in dB is 20 log₁₀ |S|. The tolerance mask uses the opposite sign for attenuation. Unwrapped phase tracks full turns. Phase is undefined at an exact zero.',
+          ),
+        ],
+        [
+          t('Rechenweg', 'Calculation'),
+          t(
+            'Die ABCD-Matrizen verbinden Spannung und Strom an den Toren. Die Gesamtmatrix ist das geordnete Produkt der Teilmatrizen. Die S-Matrix verwendet Leistungswellen. Die Polynome sind mit p = s/(2πf₀) normiert. Ψ = S₁₁/S₂₁ beschreibt die aktuelle Schaltung. Die Approximation bleibt die Referenz des zuletzt generierten Entwurfs.',
+            'ABCD matrices relate voltage and current at the ports. Multiply the section matrices in order to get the overall matrix. The S-matrix uses power waves. Polynomials use p = s/(2πf₀). Ψ = S₁₁/S₂₁ describes the current circuit. The approximation remains a reference to the last generated design.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'wdf',
+      title: t('Wellen-Digitalfilter', 'Wave digital filters'),
+      entries: [
+        [
+          t('Abtastrate und Vorverzerrung', 'Sample rate and prewarping'),
+          t(
+            'Wechsle über der Schaltung zu WDF. Die automatische Rate ist mindestens 48 kHz und sonst das Zwanzigfache der Bezugsfrequenz bzw. oberen Bandgrenze. Die bilineare Abbildung verschiebt hohe Frequenzen. Aktiviere Vorverzerrung, um Analog- und WDF-Antwort an einer Frequenz zwischen 0 und fₛ/2 zur Deckung zu bringen.',
+            'Choose WDF above the circuit. The default rate is 20 times the reference frequency or upper band edge, with a 48 kHz minimum. The bilinear mapping shifts high frequencies. Enable Prewarping to match the analog and WDF responses at a frequency between 0 and fₛ/2.',
+          ),
+        ],
+        [
+          t('Adaptoren und Signalfluss', 'Adaptors and signal flow'),
+          t(
+            'Wähle Leiter- oder Baumansicht. Ein Klick auf einen Adaptor zeigt Portwiderstände, Koeffizienten und Streumatrix. Per Doppelklick oder Auswahl änderst du die Wurzel und damit die Rechenreihenfolge. Der Signalfluss zeigt Summen, Multiplikatoren und Verzögerungen. Ein Punkt verbindet Leitungen, eine Brücke trennt sie.',
+            'Choose ladder or tree layout. Select an adaptor for port resistances, coefficients and scattering matrix. Double-click or select a new root to change processing order. The signal-flow graph shows sums, multipliers and delays. A dot joins wires and a bridge separates them.',
+          ),
+        ],
+        [
+          t('Differenzengleichung und Vergleich', 'Difference equation and comparison'),
+          t(
+            'Der native WDF berechnet für jedes Sample vorlaufende und rücklaufende Wellen. Kondensatoren speichern eine Verzögerung, Spulen kehren zusätzlich das Vorzeichen um. Die Gleichung zeigt Vout/Vₛ. Für S₂₁ wird dieses Verhältnis mit 2√(R₁/R₂) multipliziert. Vergleiche im Diagramm die durchgezogene WDF-Kurve mit der gestrichelten analogen Referenz.',
+            'The native WDF computes incident and reflected waves for each sample. Capacitors store one delay and inductors also invert the sign. The equation gives Vout/Vₛ. Multiply this ratio by 2√(R₁/R₂) for S₂₁. Compare the solid WDF trace with the dashed analog reference.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'digital',
+      title: t('IIR und FIR', 'IIR and FIR'),
+      entries: [
+        [
+          t('Digitale Grenzfrequenzen', 'Digital cutoff frequencies'),
+          t(
+            'Wähle IIR oder FIR, dann Abtastrate, Filtertyp und Grenzfrequenzen. Beide Bandgrenzen müssen aufsteigend unter fₛ/2 liegen. Bei 48 kHz ist die Obergrenze 24 kHz. Die Diagramme aktualisieren sich nach einer gültigen Eingabe. Unter Koeffizienten findest du die berechneten Zahlenwerte.',
+            'Choose IIR or FIR, then sample rate, response and edges. Band edges must increase and stay below fₛ/2. At 48 kHz the limit is 24 kHz. Plots update after a valid edit. Expand Coefficients to inspect the calculated values.',
+          ),
+        ],
+        [
+          'IIR',
+          t(
+            'Wähle eine gerade Ordnung von 2 bis 20. Tief- und Hochpass verwenden Butterworth-Abschnitte. Bandpass und Bandsperre verwenden kaskadierte Biquads mit angepasster Bandbreite. Jede Koeffizientenzeile enthält b₀, b₁, b₂, a₁ und a₂ bei a₀ = 1. Die Rückkopplung ermöglicht steile Übergänge mit wenigen Koeffizienten.',
+            'Choose an even order from 2 to 20. Low-pass and high-pass use Butterworth sections. Band-pass and band-stop use cascaded biquads with bandwidth compensation. Each row lists b₀, b₁, b₂, a₁ and a₂ with a₀ = 1. Feedback enables steep transitions with few coefficients.',
+          ),
+        ],
+        [
+          'FIR',
+          t(
+            'Wähle eine ungerade Anzahl von 3 bis 1025 Koeffizienten und ein Hann-, Hamming- oder Blackman-Fenster. Die Fenster verändern Übergangsbreite und Nebenkeulen. Mehr Koeffizienten schärfen meist den Übergang und erhöhen die Verzögerung. Bei 129 Taps beträgt die Gruppenlaufzeit (129 − 1)/2 = 64 Samples, also 1,33 ms bei 48 kHz.',
+            'Choose an odd tap count from 3 to 1025 and a Hann, Hamming or Blackman window. Windows trade transition width against sidelobes. More taps usually sharpen the transition and add delay. At 129 taps the group delay is (129 − 1)/2 = 64 samples, or 1.33 ms at 48 kHz.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'bank',
+      title: t('Filterbank und Kaskaden', 'Filter bank and cascades'),
+      entries: [
+        [
+          t('Blöcke zusammenstellen', 'Assemble blocks'),
+          t(
+            'Wähle einen geöffneten Entwurf oder lade gespeicherte Projekte mit Dateien laden. Erster Block legt einen Zweig an. Das + rechts im Zweig hängt den gewählten Filter in Reihe an. Mit Pfeilen verschiebst du Blöcke, mit × entfernst du sie. Jeder Block ist eine Kopie des Entwurfs. Für spätere Änderungen ersetze den Block.',
+            'Select an open design or use Load files for saved projects. First block creates a branch. The + on the right appends the chosen filter in series. Move blocks with the arrows and remove them with ×. Each block is a snapshot. Replace the block to use a revised design.',
+          ),
+        ],
+        [
+          t('Parallel verarbeiten', 'Process in parallel'),
+          t(
+            'Parallelzweig führt dasselbe Eingangssignal durch eine weitere Kette. Stelle je Zweig + oder − und 0 bis 400 % ein. In Reihe multiplizieren sich die komplexen Übertragungen. Parallel werden sie gewichtet und summiert. Zwei gleiche Zweige mit +100 % und −100 % löschen sich aus. Unterschiedliche Phasen oder Laufzeiten ändern die Summe.',
+            'Parallel branch sends the same input into another chain. Set + or − and 0 to 400% per branch. Complex transfers multiply in series. Parallel outputs are weighted and summed. Identical branches at +100% and −100% cancel. Different phases or delays change the sum.',
+          ),
+        ],
+        [
+          t('Prüfen und simulieren', 'Inspect and simulate'),
+          t(
+            'Bis zu 32 Blöcke teilen sich eine Abtastrate. Der erste Block gibt sie vor. Alle Entwürfe werden dafür neu berechnet. Wähle im Diagramm einen Zweig oder den Gesamtausgang. Das Modell hat entkoppelte, angepasste Anschlüsse mit S₁₁ = S₂₂ = S₁₂ = 0. Simulieren öffnet den Simulator. Dort lässt sich zwischen Filterbank und Einzelentwurf wechseln.',
+            'Up to 32 blocks share one rate, initially set by the first block. Designs are recalculated at that rate. Select a branch or the total output in the plots. The model uses isolated, matched ports with S₁₁ = S₂₂ = S₁₂ = 0. Simulate opens Simulator, where you can choose the bank or individual design.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'playback',
+      title: t('Start, Stopp und Abhören', 'Playback and monitoring'),
+      entries: [
+        [
+          t('Während der Wiedergabe entwerfen', 'Edit during playback'),
+          t(
+            'Composer und Simulator steuern denselben Lauf. Die Quellen laufen beim Wechsel weiter. Änderungen an Bauelementen und gültige digitale Einstellungen werden direkt übernommen. Generatorentwürfe hörst du nach Schaltung generieren. Bei einer offenen Verbindung läuft der letzte gültige Filter weiter. Eine im Composer geänderte Abtastrate gilt beim nächsten Start.',
+            'Composer and Simulator share one session. Sources keep playing when you switch views. Component edits and valid digital settings take effect live. Generator drafts take effect after Generate circuit. An open connection keeps the last valid filter running. A sample rate changed in Composer takes effect at the next start.',
+          ),
+        ],
+        [
+          t('Abhören oder messen', 'Monitor or measure'),
+          t(
+            'Die Vorschau zeigt intern erzeugte Signale im Stillstand. Start verarbeitet fortlaufend. Wähle Eingang für das direkte Signal oder Ausgang für das gefilterte Signal. Stumm und Lautstärke wirken nur auf das Abhören. CLIP bedeutet, dass mindestens ein Spitzenwert Vollaussteuerung erreicht. Senke die Quell- oder Zweigpegel.',
+            'Preview shows generated signals while stopped. Start processes continuously. Choose Input for the dry mix or Output for the filtered signal. Mute and volume only affect monitoring. CLIP means a peak has reached full scale. Reduce source or branch levels.',
+          ),
+        ],
+        [
+          t('Takt wählen', 'Choose a clock'),
+          t(
+            'Audio · Auto prüft beim Start zuerst das aktive Mikrofon, sonst die erste aktive externe Quelle und danach die Browserrate. Weitere Eingänge werden an den gemeinsamen Takt angepasst. Bei einer ungeeigneten Rate beachte die angezeigte Ersatzrate. Manuell stehen Audio-Raten von 8 bis 192 kHz je nach Gerät bereit.',
+            'Audio · Auto checks the active microphone at start, then the first enabled external source if there is no microphone, then the browser clock. Other inputs adapt to the selected rate. Check the displayed fallback if a rate is unavailable. Manual audio rates range from 8 to 192 kHz depending on device support.',
+          ),
+        ],
+        [
+          t('Hohe Abtastraten', 'High sample rates'),
+          t(
+            'Bei MHz-Raten arbeiten nur interne Generatoren und Messungen. Pro realer Sekunde verarbeitet die Simulation 48 000 Modellsamples. Für Ton, Mikrofon und Streams wähle eine Audio-Rate. Ein Wechsel der Simulatorrate oder der Medienanschlüsse kann einen neuen Start erfordern. Beim Wechsel des Projekt-Tabs endet der Lauf.',
+            'At MHz rates only internal generators and analysis are available. The simulation processes 48,000 model samples per wall-clock second. Select an audio rate for monitoring, microphone and streams. Changing the simulator rate or media connections may require another start. Switching project tabs ends the session.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'sources',
+      title: t('Quellen, Layer und Pegel', 'Sources, layers and levels'),
+      entries: [
+        [
+          t('Testsignal wählen', 'Choose a test signal'),
+          t(
+            'Sinus testet eine Frequenz. Rechteck, Dreieck und Sägezahn enthalten Oberwellen. Weißes, rosa und braunes Rauschen verteilen Energie unterschiedlich über die Frequenz. Impuls und Sprung zeigen das Einschwingverhalten. Lineare und logarithmische Sweeps durchlaufen Start- und Endfrequenz in der eingestellten Zeit.',
+            'Sine tests a single frequency. Square, triangle and sawtooth contain harmonics. White, pink and brown noise distribute energy differently across frequencies. Impulse and step reveal transients. Linear and logarithmic sweeps traverse the start and end frequencies over the selected duration.',
+          ),
+        ],
+        [
+          t('Mischung aufbauen', 'Build a mix'),
+          t(
+            'Mit + Quelle hinzufügen erweiterst du den Layer. Klicke auf seinen Namen zum Umbenennen. + Layer hinzufügen beginnt eine neue Gruppe. Nutze Zuordnung und Pfeile zum Verschieben. +, − und × werden innerhalb jedes Layers von oben nach unten ausgewertet, danach zwischen den Layern. Ausgeschaltete Quellen werden übersprungen.',
+            'Use + Add source to extend a layer. Click its name to rename it. + Add layer starts a group. Use Assign to and the arrows to move sources. The mixer evaluates +, − and × from top to bottom within each layer, then between layers. Disabled sources are skipped.',
+          ),
+        ],
+        [
+          t('Beispiel mit zwei Seitenbändern', 'Two-sideband example'),
+          t(
+            'Multipliziere in Layer 1 zwei Sinustöne mit 1000 und 100 Hz. Im Eingangsspektrum erscheinen 900 und 1100 Hz. Addiere in Layer 2 einen 1000-Hz-Ton als Träger. 100 % entsprechen 0 dB, 50 % etwa −6,02 dB und 0 % Stille. Beide Pegelfelder ändern dieselbe Amplitude.',
+            'Multiply 1000 Hz and 100 Hz sine waves in Layer 1. The input spectrum shows 900 and 1100 Hz. Add a 1000 Hz carrier in Layer 2. A level of 100% is 0 dB, 50% is about −6.02 dB and 0% is silence. Both level fields change the same amplitude.',
+          ),
+        ],
+        [
+          t('Datei, Radio und Mikrofon', 'File, radio and microphone'),
+          t(
+            'Audiodateien laufen lokal in Schleife. Verfügbare ID3-Felder erscheinen bei der Quelle. Wähle für Radio einen Sender oder gib eine direkte MP3-/AAC-URL ein. ICY-Informationen sind vom Sender und der CORS-Freigabe abhängig. Für das Mikrofon nutze HTTPS oder localhost und erlaube den Zugriff beim Start. Verwende Kopfhörer gegen Rückkopplung. Stopp gibt das Mikrofon frei.',
+            'Audio files loop locally. Available ID3 fields appear with the source. Pick a station or enter a direct MP3/AAC URL. ICY metadata depends on the station and its CORS permissions. For microphone input use HTTPS or localhost and grant access at start. Use headphones to prevent feedback. Stop releases the microphone.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'fft',
+      title: t('FFT und Messansichten', 'FFT and analyzer views'),
+      entries: [
+        [
+          t('Ansichten und Kanal', 'Views and channel'),
+          t(
+            'Wähle links oder rechts und als Abgriff Eingang, Ausgang oder beide. Spektrum zeigt Frequenzlinien, Balken gruppieren die Werte, das Spektrogramm zeigt den zeitlichen Verlauf als Farben. Vergleiche beide Signale zusammen, links/rechts oder oben/unten. Spektrogramme bleiben getrennt. Aus blendet die Darstellung aus.',
+            'Pick left or right and select input, output or both. Spectrum shows frequency lines, Bars group values and Spectrogram shows changes over time in color. Compare both signals overlaid, side by side or stacked. Spectrograms stay separate. Off hides the display.',
+          ),
+        ],
+        [
+          t('Auflösung einstellen', 'Adjust resolution'),
+          t(
+            'Öffne Frequenzbereich und FFT-Einstellungen. Bei 48 kHz und 4096 Samples beträgt der Linienabstand ohne Auffüllung 11,72 Hz. Mehr Samples oder FFT Zoom verlängern die Messzeit und trennen nahe Töne besser. Zero Padding verdichtet das Frequenzraster. Überlappung beeinflusst, wie häufig neue Fenster starten.',
+            'Expand Frequency range and FFT settings. At 48 kHz and 4096 samples the unpadded bin spacing is 11.72 Hz. More samples or FFT Zoom increase observation time and help separate nearby tones. Zero Padding refines the frequency grid. Overlap changes how frequently new windows begin.',
+          ),
+        ],
+        [
+          t('Fenster und Pegel', 'Windows and levels'),
+          t(
+            'Beginne mit Hann. Flat Top hilft beim Ablesen einzelner Tonpegel. DC entfernen unterdrückt den Mittelwert. Log Hz spreizt tiefe Frequenzen. Die FFT zeigt Spitzenamplituden in FS oder dBFS, die Stereoanzeigen zeigen Effektivwerte. Ein voll ausgesteuerter Sinus hat 0 dBFS Spitze und etwa −3 dBFS RMS. Filter |S₂₁| ist die berechnete Referenz.',
+            'Start with Hann. Flat Top helps measure an isolated tone. Remove DC suppresses the mean. Log Hz expands low frequencies. FFT shows peak amplitudes in FS or dBFS while stereo meters show RMS. A full-scale sine has a 0 dBFS peak and about −3 dBFS RMS. Filter |S₂₁| is the calculated reference.',
+          ),
+        ],
+        [
+          t('Wellenform und Sweep-Pegel', 'Waveform and sweep levels'),
+          t(
+            'Wellenform zeigt Samples über der Zeit. Wähle Zeitfenster und Auto Y oder eine feste Amplitude. Auto T folgt einem einzelnen Sweep. Für Sweep-Pegel aktiviere nur einen Sweep. Langsameres Durchlaufen verringert Einschwingfehler. Erhöhe bei Lücken im Tieftonbereich die Samplezahl.',
+            'Waveform shows samples over time. Set the time span and Auto Y or a fixed amplitude. Auto T tracks a single sweep. For Sweep levels enable only one sweep. Sweep more slowly to reduce transient errors. Increase sample count for gaps at low frequencies.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'measure',
+      title: t('Messpunkte und Fenster', 'Markers and windows'),
+      entries: [
+        [
+          t('A/B und weitere Punkte', 'A/B and more points'),
+          t(
+            'Aktiviere A/B. Ein Klick ins Diagramm verschiebt den nächsten Messpunkt. Nutze die Regler zur Feinpositionierung und + Messpunkt für C, D und weitere Punkte. Wähle Bezugs- und Vergleichspunkt für die Differenz. Zoom grenzt den Frequenzbereich auf das Paar ein. Vollband setzt die Grenzen zurück. In der Wellenform misst du auch horizontale Amplituden.',
+            'Enable A/B. Click the plot to move the nearest cursor. Fine-tune with the sliders and use + Marker for C, D and more points. Select a reference and comparison point for the difference. Zoom restricts the frequency span to this pair. Full band restores the range. Waveform also supports horizontal amplitude markers.',
+          ),
+        ],
+        [
+          t('Einfrieren und Maxima', 'Freeze and peaks'),
+          t(
+            'Anzeige einfrieren hält die aktuelle Darstellung bei laufendem Ton fest. Peak Hold sammelt Maxima pro Frequenzlinie. Maxima messen liest diese Spitzen aus. Lösche den Speicher vor einem neuen Versuch. CSV exportiert die Messreihen für Eingang und Ausgang des ausgewählten Kanals.',
+            'Freeze display holds the current view while playback continues. Peak Hold collects maxima per frequency bin. Measure peaks reads those values. Clear peaks before a new experiment. CSV exports the selected channel’s input and output traces.',
+          ),
+        ],
+        [
+          t('Mehrere Ansichten gleichzeitig', 'Multiple simultaneous views'),
+          t(
+            'Öffne über Plots abkoppeln ein neues Fenster oder einen neuen Tab. Im Simulator kann jedes Fenster eine eigene Ansicht mit eigenen FFT- und Messoptionen verwenden. Im Composer teilen abgekoppelte Schaltung und Diagramme das Projekt. Wieder andocken bringt dich zurück. Halte den ursprünglichen Studio-Tab geöffnet.',
+            'Use Detach plots to open a new window or tab. Each Simulator window can have its own view, FFT and measurements. In Composer the detached circuit and plots share the project. Dock back returns you to the workspace. Keep the original studio tab open.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'export',
+      title: t('Speichern und Export', 'Saving and export'),
+      entries: [
+        [
+          t('Weiterbearbeiten', 'Continue editing'),
+          t(
+            'Exportieren → Projekt speichern lädt eine JSON-Datei mit dem angewendeten Entwurf, der Schaltung, WDF-Einstellungen und der Filterbank herunter. Öffnen lädt die Datei in einen neuen Tab. Mixer, lokale Medien, Messdaten und unbestätigte Entwürfe bleiben außerhalb der Datei.',
+            'Export → Save project downloads JSON with the applied design, circuit, WDF settings and filter bank. Open loads the file in a new tab. Mixer settings, local media, measurements and unapplied drafts are excluded.',
+          ),
+        ],
+        [
+          t('Berechnungen und Zeichnungen', 'Calculations and drawings'),
+          t(
+            'CSV liefert Zahlenreihen aus den Diagrammen. Im analogen Entwurf exportiert Touchstone die S-Parameter als .s2p, LaTeX die Matrixformeln. Schaltung als TikZ / PDF zeigt eine Vorschau mit wählbaren Symbolen, Anschlüssen, Matrizen und Diagrammen. Export WDF liefert die Daten des digitalen Modells.',
+            'CSV provides numeric plot data. For analog designs Touchstone exports S-parameters as .s2p and LaTeX exports matrix formulas. Circuit as TikZ / PDF previews selectable symbols, terminations, matrices and plots. Export WDF provides the digital model data.',
+          ),
+        ],
+        [
+          t('Dokument vorbereiten', 'Prepare a document'),
+          t(
+            'Wähle für TikZ oder PDF die Schaltzeichen und die Sichtbarkeit von Quelle und Last. Matrizen lassen sich weglassen, als Formeln setzen oder als Kommentare in der TeX-Datei sichern. Ergänze bei Bedarf Betrag und Phase der S-Parameter sowie die Dämpfung und Phase von S₂₁. Die PDF-Datei wird lokal erzeugt.',
+            'Choose circuit symbols and source/load visibility for TikZ or PDF. Omit matrices, typeset them, or keep them as comments in the TeX file. Optionally add S-parameter magnitude and phase, S₂₁ attenuation and S₂₁ phase. The PDF is generated locally.',
+          ),
+        ],
+        [
+          t('Lokale Verarbeitung', 'Local processing'),
+          t(
+            'Entwurf, Messung und Dateiverarbeitung laufen im Browser. Ein aktivierter Stream verbindet sich direkt mit dem Sender und fragt verfügbare Metadaten ab. Die optionale lokale API ermöglicht zusätzliche Automatisierung. Der Status in der Kopfzeile zeigt die Verbindung an, sofern Platz vorhanden ist.',
+            'Designs, measurements and files are processed in the browser. An enabled stream connects directly to the station and requests available metadata. The optional local API supports automation. The header shows connection status when space permits.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'automation',
+      title: t('Optionale lokale API und MCP', 'Optional local API and MCP'),
+      entries: [
+        [
+          t('Lokale Installation', 'Local installation'),
+          t(
+            'Die Webversion funktioniert eigenständig. Für die zusätzliche REST- und MCP-Steuerung installiere die Abhängigkeiten im Projekt mit npm ci, erstelle die Anwendung mit npm run build und starte sie mit npm start. Öffne den lokalen Editor unter http://127.0.0.1:4310/ und die interaktive Schnittstellenbeschreibung unter /docs.',
+            'The web version works independently. For optional REST and MCP control, run npm ci in the project, build with npm run build and launch with npm start. Open the local editor at http://127.0.0.1:4310/ and the interactive API reference at /docs.',
+          ),
+        ],
+        [
+          t('Analogfilter erzeugen', 'Create an analog filter'),
+          t(
+            'POST /api/filters/synthesize mit einem leeren JSON-Objekt {} liefert den Standardentwurf. POST /api/filters oder das MCP-Werkzeug create_filter öffnet ihn im verbundenen Editor. Verwende bei mehreren Fenstern list_filter_windows und wähle die windowId. Frequenzangaben erfolgen in Hz.',
+            'POST /api/filters/synthesize with an empty JSON object {} returns the default design. POST /api/filters or the create_filter MCP tool opens it in a connected editor. With multiple windows use list_filter_windows to select a windowId. Frequencies are in Hz.',
+          ),
+        ],
+        [
+          t('Änderungen kontrollieren', 'Manage edits'),
+          t(
+            'Lies mit get_filter_tab den aktuellen Stand. Übergib die gelesene Revision als expectedRevision bei Änderungen. Bei Konflikten lies erneut, bevor du schreibst. Speichere das Ergebnis als JSON. Die lokale API archiviert keine Projekte.',
+            'Use get_filter_tab to read the current state. Pass its revision as expectedRevision when editing. If a conflict occurs, read the tab again before writing. Save the result as JSON. The local API does not archive projects.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'trouble',
+      title: t('Fehler beheben', 'Troubleshooting'),
+      entries: [
+        [
+          t('Kein Ton', 'No sound'),
+          t(
+            'Prüfe Start, Lautsprecher, Lautstärke und aktive Quellen. Höre zuerst den Eingang ab. Ist nur der Ausgang still, prüfe Grenzfrequenzen und die Vorzeichen der Parallelzweige. Bei einer leeren Anzeige wähle einen Generator und Spektrum. Bei Aussetzern reduziere FFT Zoom, FIR-Länge oder die Anzahl der Ansichten.',
+            'Check Start, speaker, volume and enabled sources. Listen to the input first. If only the output is silent, check cutoff frequencies and parallel branch signs. For an empty view choose a generator and Spectrum. For dropouts reduce FFT Zoom, FIR length or the number of views.',
+          ),
+        ],
+        [
+          t('Quelle oder Fenster blockiert', 'Source or window blocked'),
+          t(
+            'Erlaube Mikrofon bzw. Pop-ups für die Studio-Adresse. Teste bei einem Radioproblem einen anderen Sender und prüfe URL, HTTPS, Format und CORS. Fehlende Titelinformationen allein bedeuten keinen Audiofehler. Eine getrennte Ansicht öffnest du aus dem ursprünglichen Projekt neu.',
+            'Allow microphone access or popups for the studio site. For radio issues try another station and check the URL, HTTPS, format and CORS. Missing song information alone does not indicate an audio fault. Reopen disconnected views from the original project.',
+          ),
+        ],
+        [
+          t('Der Entwurf klingt unverändert', 'The design sounds unchanged'),
+          t(
+            'Wähle Ausgang und das richtige Simulationsziel. Generiere die Schaltung, schließe offene Verbindungen und prüfe die laufende Abtastrate. Eine Filterbank enthält Kopien. Tausche einen geänderten Entwurf dort aus. Für eine neue Projektrate stoppe und starte erneut.',
+            'Choose Output and the intended simulation target. Generate the circuit, reconnect loose wires and check the running sample rate. Filter banks contain snapshots. Replace revised designs in the bank. Stop and restart for a new project clock.',
+          ),
+        ],
+      ],
+    },
+  ];
+}

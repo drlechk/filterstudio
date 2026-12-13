@@ -123,6 +123,8 @@ const DetachedAnalyzer = lazy(() => import("./simulator/DetachedAnalyzer"));
 const FilterDesigner = lazy(() => import("./components/FilterDesigner"));
 type StudioMode = "composer" | "bank" | "simulator";
 const Simulator = lazy(() => import("./simulator/Simulator"));
+const ManualPage = lazy(() => import("./components/ManualPage"));
+const openManual = (section: string) => window.open(`?manual#${section}`, "_blank", "noopener");
 const AcknowledgementsPage = lazy(() => import("./components/AcknowledgementsPage"));
 const CircuitExportDialog = lazy(() => import("./components/CircuitExportDialog"));
 const isAcknowledgementsPage = () => window.location.hash.startsWith("#acknowledgements");
@@ -257,6 +259,7 @@ function dbReadout(db: number, language: "de" | "en") {
 export default function App() {
   const [detached] = useState(() => detachedCanvasRoute(window.location.hash));
   const [analyzer] = useState(() => /^#analyzer\/([a-f0-9-]+)$/.exec(window.location.hash)?.[1]);
+  if (new URLSearchParams(window.location.search).has("manual")) return <Suspense fallback={<main aria-busy="true" />}><ManualPage /></Suspense>;
   if (analyzer) return <Suspense fallback={null}><DetachedAnalyzer id={analyzer} /></Suspense>;
   return detached ? <DetachedCanvasApp {...detached} /> : <StudioApp />;
 }
@@ -468,17 +471,15 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const simulating = mode === "simulator";
   const building = mode === "bank";
   const [runBank, setRunBank] = useState(false);
-  const [visitedSimulator, setVisitedSimulator] = useState(false);
-  useEffect(() => {
-    if (simulating && active) setVisitedSimulator(true);
-  }, [simulating, active]);
+  const [playingBank, setPlayingBank] = useState<boolean | null>(null);
+  const [transport, setTransport] = useState<HTMLDivElement | null>(null);
   const [localProject, setProject] = useState<Project>(startingProject);
   const project = detached?.snapshot.project ?? localProject;
   const previousDigital = useRef(startingProject.digital);
   const analogVisible = mode === "composer" && !project.digital;
   const bankVisible = building || (simulating && runBank && !!project.bank);
   function simulate(bank: boolean) {
-    setRunBank(bank && !!project.bank);
+    setRunBank(playingBank ?? (bank && !!project.bank));
     setMode?.("simulator");
   }
   const [localSettings, setSettings] = useState<FilterSettings>(
@@ -534,7 +535,6 @@ const FilterWorkspace = memo(function FilterWorkspace({
   }, [!!detached, project.name, detachedView, detachedLabel, language, theme]);
   const [fitKey, setFitKey] = useState(0);
   const [toast, setToast] = useState("");
-  const [showHelp, setShowHelp] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [showCircuitExport, setShowCircuitExport] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
@@ -552,19 +552,17 @@ const FilterWorkspace = memo(function FilterWorkspace({
     }
   }, [toast]);
   useEffect(() => {
-    if (!active || (!showHelp && !showExport)) return;
+    if (!active || !showExport) return;
     const listener = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setShowHelp(false);
         setShowExport(false);
       }
     };
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
-  }, [active, showHelp, showExport]);
+  }, [active, showExport]);
   useEffect(() => {
     if (!active) {
-      setShowHelp(false);
       setShowExport(false);
       setShowCircuitExport(false);
     }
@@ -1563,7 +1561,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                   onClick={() =>
                     circuitIsEmpty
                       ? setPaletteTab("elements")
-                      : setShowHelp(true)
+                      : openManual("circuit")
                   }
                 >
                   {circuitIsEmpty
@@ -2101,9 +2099,9 @@ const FilterWorkspace = memo(function FilterWorkspace({
           <button className={`nav-item${simulating ? " active" : ""}`} aria-pressed={simulating} onClick={() => simulate(bankVisible)}>
             <Waves size={16} /> Simulator
           </button>
-          <button className="nav-item" onClick={() => setShowHelp(true)}>
+          <a className="nav-item" href="?manual" target="_blank" rel="noopener" title={t("Handbuch in neuem Tab öffnen", "Open manual in new tab")}>
             <BookOpen size={15} /> {t("Grundlagen", "Fundamentals")}
-          </button>
+          </a>
         </nav>
         <div className="header-right">
           <div className="preferences-controls">
@@ -2143,7 +2141,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
             className="icon-button help-button"
             title={t("Hilfe und Grundlagen", "Help and fundamentals")}
             aria-label={t("Hilfe und Grundlagen", "Help and fundamentals")}
-            onClick={() => setShowHelp(true)}
+            onClick={() => openManual("start")}
           >
             <CircleHelp size={19} />
           </button>
@@ -2269,6 +2267,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </div>
           </>}
         </div>
+        {!simulating && <div ref={setTransport} className="composer-transport" />}
         {!bankVisible && !project.digital && <div className="project-summary">
           <span>
             <b>{formatEngineering(project.settings.cutoff, "Hz")}</b>{" "}
@@ -2290,12 +2289,11 @@ const FilterWorkspace = memo(function FilterWorkspace({
         <FilterDesigner project={project} bank={building} filterSelector={filterSelector} openFilters={() => openFilters?.(tabId) ?? []} commit={commit} simulate={() => simulate(building)}
           undo={history.length ? undo : undefined} redo={future.length ? redo : undefined}/>
       </Suspense>}
-      {(visitedSimulator || (simulating && active)) && (
-        <Suspense fallback={<div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div>}>
-          <Simulator active={simulating && active} project={project} bank={runBank && !!project.bank} setBank={setRunBank} pending={generatorDirty}
-            onComposer={() => setMode?.("composer")} />
-        </Suspense>
-      )}
+      <Suspense fallback={simulating ? <div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div> : null}>
+        <Simulator active={active} visible={simulating} transport={transport} project={project}
+          bank={bankVisible && !!project.bank} setBank={setRunBank} onPlaying={setPlayingBank}
+          pending={generatorDirty} onComposer={() => setMode?.("composer")} />
+      </Suspense>
       <main className="studio-layout" inert={!analogVisible} aria-hidden={!analogVisible}>
         <aside className="sidebar">
           {analogVisible && filterSelector}
@@ -2760,7 +2758,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                   "Change a component and observe how the frequency response changes.",
                 )}
               </p>
-              <button onClick={() => setShowHelp(true)}>
+              <button onClick={() => openManual("start")}>
                 {t("So funktioniert’s", "How it works")}{" "}
                 <ArrowRight size={12} />
               </button>
@@ -2785,7 +2783,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                 "A tool for exploration and understanding.",
               )}
             </span>
-            <button onClick={() => setShowHelp(true)}>
+            <button onClick={() => openManual("analysis")}>
               {t("Modell & Methoden", "Model & methods")}{" "}
               <ArrowRight size={12} />
             </button>
@@ -2819,116 +2817,6 @@ const FilterWorkspace = memo(function FilterWorkspace({
                 normalized: toleranceNormalized, showActual: toleranceShowActual } } : {}),
             }} onClose={() => setShowCircuitExport(false)} />
         </Suspense>
-      )}
-      {active && showHelp && (
-        <div className="modal-backdrop" onClick={() => setShowHelp(false)}>
-          <section
-            className="help-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="help-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              className="modal-close icon-button"
-              aria-label={t("Hilfe schließen", "Close help")}
-              onClick={() => setShowHelp(false)}
-            >
-              <X size={20} />
-            </button>
-            <span className="section-eyebrow">
-              {t("DAS KLEINE FILTERLABOR", "YOUR ANALOG FILTER LAB")}
-            </span>
-            <h2 id="help-title">
-              {t(
-                "Ausprobieren. Beobachten. Verstehen.",
-                "Experiment. Observe. Understand.",
-              )}
-            </h2>
-            <p className="help-lead">
-              {t(
-                "Filterstudio verbindet eine editierbare Schaltung mit ihrer mathematischen Beschreibung. Alle Ergebnisse entstehen direkt in deinem Browser.",
-                "Filterstudio connects an editable circuit to its mathematical description. All results are computed directly in your browser.",
-              )}
-            </p>
-            <div className="help-steps">
-              <article>
-                <span>01</span>
-                <h3>{t("Entwirf einen Filter", "Design a filter")}</h3>
-                <p>
-                  {t(
-                    "Wähle die Charakteristik und die Parameter. „Schaltung generieren“ erstellt eine LC-Leiter und ersetzt die aktuelle Schaltung. Rückgängig bringt sie zurück.",
-                    "Choose the characteristic and parameters. Generate circuit creates an LC ladder and replaces the current circuit. Undo restores it.",
-                  )}
-                </p>
-              </article>
-              <article>
-                <span>02</span>
-                <h3>{t("Verändere die Schaltung", "Modify the circuit")}</h3>
-                <p>
-                  {t(
-                    "Klicke ein Bauelement an, um seinen Wert zu ändern. Ziehe neue Elemente auf die Fläche. Klicke eine Verbindung an und drücke Entf; ziehe danach von einem rechten Anschluss zum nächsten linken Anschluss. Ein Klick in der Palette fügt direkt vor Tor 2 ein.",
-                    "Select a component to change its value. Drag new elements onto the canvas. Select a connection and press Delete; then drag from a right-hand terminal to the next left-hand terminal. Clicking a palette item inserts it immediately before port 2.",
-                  )}
-                </p>
-              </article>
-              <article>
-                <span>03</span>
-                <h3>{t("Untersuche das Ergebnis", "Explore the result")}</h3>
-                <p>
-                  {t(
-                    "S₂₁ beschreibt die Transmission, S₁₁ die Eingangsreflexion. Die übrigen Parameter zeigen die Gegenrichtung. LaTeX und Koeffizienten stehen in den Ergebnistabs bereit.",
-                    "S₂₁ describes transmission and S₁₁ input reflection. The other parameters describe the reverse direction. LaTeX and coefficients are available in the results tabs.",
-                  )}
-                </p>
-              </article>
-            </div>
-            <div className="help-methods">
-              <h3>{t("Das verwendete Modell", "The underlying model")}</h3>
-              <p>{t(
-                "Linkwitz–Riley unterstützt gerade Prototypgrade 2–100 mit −6,0206 dB bei der Übernahmefrequenz beziehungsweise an beiden Bandgrenzen. Jeder Entwurf enthält einen einzelnen Filterzweig. Komplementäre Tief- und Hochpässe gleicher Ordnung und Übernahmefrequenz ergeben bei passender Polung eine Summe mit konstantem Betrag: gleichpolig für n = 4, 8, …; ein Zweig umgepolt für n = 2, 6, … . Die akustische Summe einer Lautsprecherweiche hängt zusätzlich von den Treibern und ihrer Anordnung ab.",
-                "Linkwitz–Riley supports even prototype orders 2–100 with −6.0206 dB at the crossover frequency or both band edges. Each design contains a single filter branch. Complementary low-pass and high-pass filters with matching order and crossover frequency sum to a constant magnitude with suitable polarity: same polarity for n = 4, 8, …; one branch inverted for n = 2, 6, … . The acoustic sum of a loudspeaker crossover also depends on the drivers and their placement.",
-              )}</p>
-              <p>
-                {t(
-                  "Serienimpedanzen und Queradmittanzen werden als Zweitore mit gemeinsamer Masse kaskadiert. Jedes Tor besitzt einen Signal- und einen Masseanschluss. Die durchgehende untere Masseleitung verbindet beide Tore und alle Querzweige. Die Signalverbindungen bestimmen die Reihenfolge. Freie Brückenschaltungen und Rückkopplungen sind nicht Teil dieses Editors.",
-                  "Series impedances and shunt admittances are cascaded as two-port networks with a common ground. Each port has a signal terminal and a return terminal. The continuous bottom return connects both ports and every shunt branch. Signal connections determine their order. Arbitrary bridge circuits and feedback loops are outside this editor’s scope.",
-                )}
-              </p>
-              <p>
-                {t(
-                  "Beim Tief- und Hochpass ist f₀ bei Butterworth/Bessel/Legendre die −3,01-dB-Grenze, bei Chebyshev I/Cauer die Durchlassgrenze und bei Chebyshev II die Sperrbandgrenze bei −Rₛ dB. Chebyshev I gerader Ordnung erhält automatisch die erforderliche Ausgangsimpedanz. Butterworth/Chebyshev I unterstützen n = 1–100, Bessel/Legendre n = 1–20, Chebyshev II ungerade Grade 1–11 und Cauer Grade 2–19 (gerade Grade als Typ B oder C). Die Mindest-Sperrdämpfung der jeweiligen LC-Leiter wird im Generator angezeigt. Die LC-Werte werden numerisch synthetisiert und geprüft.",
-                  "For low-pass and high-pass filters, f₀ is the −3.01 dB cutoff for Butterworth/Bessel/Legendre, the passband edge for Chebyshev I/elliptic, and the stopband edge at −Rₛ dB for Chebyshev II. Even-order Chebyshev I automatically receives the required output impedance. Butterworth/Chebyshev I support n = 1–100, Bessel/Legendre n = 1–20, Chebyshev II odd orders 1–11, and elliptic orders 2–19 (even orders use class B or C). The generator shows each ladder's minimum stopband attenuation. LC values are numerically synthesized and verified.",
-                )}
-              </p>
-              <p>
-                {t(
-                  "Bandpass und Bandsperre verwenden zwei Bandgrenzen f₁ und f₂. Es gilt f₀ = √(f₁ f₂) und B = f₂ − f₁. Die Grenzen liegen bei Butterworth/Bessel/Legendre bei −3,01 dB, bei Chebyshev I/Cauer bei −Rₚ dB und bei Chebyshev II bei −Rₛ dB. Beim Bandpass liegt der Durchlass zwischen den Grenzen, bei der Bandsperre außerhalb; bei Chebyshev II kommen die Übergangsbereiche bis zu den Sperrbandgrenzen hinzu. Die Filterordnung verdoppelt sich gegenüber dem Tiefpass-Prototyp auf 2n; die normierte Polynomvariable bleibt p = s/(2πf₀).",
-                  "Band-pass and band-stop filters use two band edges, f₁ and f₂, with f₀ = √(f₁ f₂) and B = f₂ − f₁. The edges are at −3.01 dB for Butterworth/Bessel/Legendre, −Rₚ dB for Chebyshev I/elliptic, and −Rₛ dB for Chebyshev II. Band-pass filters transmit between the edges; band-stop filters transmit outside them. Chebyshev II includes transition regions up to its stopband edges. The filter order doubles to 2n relative to the low-pass prototype; the normalized polynomial variable remains p = s/(2πf₀).",
-                )}
-              </p>
-              <p>
-                {t(
-                  "Die Kettenmatrix verknüpft [V₁, I₁] mit [V₂, −I₂]. Die S-Matrix verwendet Leistungswellen mit reellen positiven Bezugsimpedanzen. Für die idealen reziproken Bauelemente gilt S₁₂ = S₂₁. Die Polynome sind in p = s/(2πf₀) normiert.",
-                  "The ABCD matrix relates [V₁, I₁] to [V₂, −I₂]. The S-matrix uses power waves with real, positive reference impedances. The ideal reciprocal components satisfy S₁₂ = S₂₁. Polynomials are normalized using p = s/(2πf₀).",
-                )}
-              </p>
-              <p>
-                {t(
-                  "Die Anzeige ist eine Modellrechnung mit Gleitkommazahlen, kein Nachweis für reale Bauteile. Änderungen werden erst durch einen JSON-Download dauerhaft gesichert.",
-                  "This is a floating-point model calculation, not validation of physical components. Download a JSON project to save your circuit changes permanently.",
-                )}
-              </p>
-            </div>
-            <button
-              className="button primary"
-              onClick={() => setShowHelp(false)}
-            >
-              {t("Zurück ins Studio", "Back to the studio")}{" "}
-              <ArrowRight size={15} />
-            </button>
-          </section>
-        </div>
       )}
     </div>
   );

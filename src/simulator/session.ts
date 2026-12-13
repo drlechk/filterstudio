@@ -104,6 +104,14 @@ export function startSession(
     }
   }
 
+  function replaceFilter(next: FilterModel) {
+    // Moving a component or renaming a project must not reset filter state.
+    if (closed || next === model || JSON.stringify(next) === JSON.stringify(model)) return;
+    if (next.sampleRate !== model.sampleRate) throw Error('Filter clock mismatch');
+    model = next;
+    node?.port.postMessage({ model });
+  }
+
   function update(next: Controls) {
     controls = next;
     if (!node || closed) return;
@@ -165,5 +173,5 @@ export function startSession(
     }
   }
   void run();
-  return { stop, update };
+  return { stop, update, replaceFilter };
 }

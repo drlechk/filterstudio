@@ -34,7 +34,7 @@ import {
   type View,
 } from './plot';
 
-type Props = Snapshot & { feed: AnalyzerFeed; initial?: ViewSettings };
+type Props = Snapshot & { feed: AnalyzerFeed; initial?: ViewSettings; visible?: boolean };
 
 const gain = (v: number, linear: boolean) => (linear ? v.toPrecision(4) : v > 0 ? db(v).toFixed(2) : '−∞');
 const strongest = (values: Float32Array, min: number, max: number) => {
@@ -44,6 +44,7 @@ const strongest = (values: Float32Array, min: number, max: number) => {
 };
 
 export function Analyzer({
+  visible = true,
   analysis,
   rate,
   preview,
@@ -273,6 +274,7 @@ export function Analyzer({
     transient,
   ]);
   useLayoutEffect(() => {
+    if (!visible) return;
     charts.current?.querySelectorAll('canvas').forEach((canvas, i) => {
       draw(canvas, { ...plot, tap: panes[i] }, data, scope ? undefined : peaks.current, history.current, curve);
     });

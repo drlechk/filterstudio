@@ -45,6 +45,28 @@ describe('stereo simulation', () => {
     expect(data[3]).toEqual(data[2]);
   });
 
+  it('crossfades live edits without restarting a generator or changing its clock', () => {
+    const gain = (value: number) => ({
+      sampleRate: rate,
+      branches: [{ gain: value, blocks: [{ taps: [1] }] }],
+    });
+    const tone = { ...signal, frequency: 943 };
+    const engine = audioEngine({ model: gain(1), signals: [tone] });
+    const reference = generator(rate);
+    const block = frame(1024);
+    engine.render(block, 0, 170, []);
+    engine.replaceFilter(gain(-1));
+    engine.render(block, 170, 854, []);
+    for (let i = 0; i < 1024; i++) {
+      const expected = reference(tone) * tone.level;
+      const ratio = Math.min(1, Math.max(0, (i - 170) / 480));
+      expect(block[0][i]).toBeCloseTo(expected, 6);
+      expect(block[2][i]).toBeCloseTo(expected * (1 - 2 * ratio), 6);
+    }
+    expect(block[3]).toEqual(block[2]);
+    expect(() => engine.replaceFilter({ ...gain(1), sampleRate: 44100 })).toThrow(/clock/);
+  });
+
   it('keeps stereo memory independent and mixes a second mono source at its own level', () => {
     const external = { ...signal, kind: 'mic' as const };
     const engine = audioEngine({ model, signals: [external, { ...external, id: 2, enabled: false }] });
