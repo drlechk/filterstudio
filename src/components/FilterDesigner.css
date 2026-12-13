@@ -18,6 +18,10 @@
   border-radius: 9px;
   padding: 18px;
 }
+.filter-design .sidebar > .design-panel {
+  border: 0;
+  padding-top: 16px;
+}
 .design-panel h2 {
   font-size: 15px;
   color: var(--text);
@@ -56,8 +60,11 @@
 .filter-design [role='alert'] {
   color: var(--danger);
 }
-.filter-design > aside {
+.filter-design > aside.design-panel {
   grid-row: 1 / span 2;
+}
+.design-results {
+  width: 100%;
 }
 .design-actions,
 .bank-chain,
@@ -138,11 +145,11 @@
   opacity: 0.3;
 }
 @media (max-width: 750px) {
-  .filter-design.studio-layout {
+  .filter-design.studio-layout:has(.bank-flow) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
-  .filter-design > aside {
+  .filter-design > aside.design-panel {
     grid-row: auto;
   }
   .design-panel {

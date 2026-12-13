@@ -60,7 +60,7 @@ import { ComponentValueInput } from "./components/ComponentValueInput";
 import { PositiveInput } from "./components/PositiveInput";
 import { PrototypeParameterControls } from "./components/PrototypeParameterControls";
 import { FrequencyInput } from "./components/FrequencyInput";
-import type { FrequencyUnit } from "./lib/frequency-units";
+import { frequencyUnits, type FrequencyUnit } from "./lib/frequency-units";
 import { ComponentRoundingControls } from "./components/ComponentRoundingControls";
 import { DEFAULT_COMPONENT_PRECISION } from "./lib/component-rounding";
 import { formatComponentLabel } from "./lib/component-units";
@@ -210,7 +210,7 @@ const initialProject: Project = {
   settings: defaultSettings,
   ...createCircuit(initialSynthesis.sections),
   z2: initialSynthesis.z2,
-  sweep: { min: 1e5, max: 1e7, points: 601 },
+  sweep: { min: defaultSettings.cutoff / 10, max: defaultSettings.cutoff * 10, points: 601 },
 };
 function Glyph({ kind }: { kind: string }) {
   return (
@@ -507,7 +507,9 @@ const FilterWorkspace = memo(function FilterWorkspace({
     "response" | "chain" | "polynomials" | "bom" | "tolerance" | "catalog"
   >(initialView === 'tolerance' || initialView === 'response' ? initialView : startingProject.tolerance ? "tolerance" : "response");
   const [frequencyScale, setFrequencyScale] = useState<FrequencyScale>("log");
-  const [frequencyUnit, setFrequencyUnit] = useState<FrequencyUnit>("MHz");
+  const [frequencyUnit, setFrequencyUnit] = useState<FrequencyUnit>(() =>
+    frequencyUnits.filter(unit => unit.scale <= startingProject.settings.cutoff).at(-1)?.symbol ?? "Hz",
+  );
   const frequencyInputUnit = { unit: frequencyUnit, onUnitChange: setFrequencyUnit };
   const [magnitudeScale, setMagnitudeScale] = useState<MagnitudeScale>("db");
   const [phaseMode, setPhaseMode] = useState<PhaseMode>("unwrapped");
@@ -2049,6 +2051,30 @@ const FilterWorkspace = memo(function FilterWorkspace({
     </div>}
   </div>;
 
+  const filterSelector = (
+    <div className="segmented filter-kind" role="group" aria-label={t("Filtertechnik", "Filter technology")}>
+      {(["WDF", "IIR", "FIR"] as const).map(kind => {
+        const selected = (project.digital?.kind ?? "WDF") === kind;
+        return (
+          <button
+            key={kind}
+            aria-pressed={selected}
+            className={selected ? "active" : ""}
+            disabled={generating}
+            onClick={() => {
+              if (selected) return;
+              if (project.digital) previousDigital.current = project.digital;
+              const preset = previousDigital.current ?? defaultDigital;
+              commit({ ...project, digital: kind === "WDF" ? undefined : { ...preset, kind } });
+            }}
+          >
+            {kind === "WDF" ? "Analog · WDF" : kind}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className="app-shell" hidden={!active}>
       <header className="app-header">
@@ -2243,20 +2269,6 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </div>
           </>}
         </div>
-        {mode === "composer" && <div className="segmented filter-kind" role="group" aria-label={t("Filtertechnik", "Filter technology")}>
-          {(["WDF","IIR","FIR"] as const).map(kind => {
-            const selected = (project.digital?.kind ?? "WDF") === kind;
-            return <button key={kind} aria-pressed={selected} className={selected ? "active" : ""}
-              disabled={generating}
-              onClick={() => {
-                if (selected) return;
-                if (project.digital) previousDigital.current = project.digital;
-                const preset = previousDigital.current ?? defaultDigital;
-                commit({ ...project, digital: kind === "WDF" ? undefined : { ...preset, kind } });
-              }}>
-              {kind === "WDF" ? "Analog · WDF" : kind}</button>;
-          })}
-        </div>}
         {!bankVisible && !project.digital && <div className="project-summary">
           <span>
             <b>{formatEngineering(project.settings.cutoff, "Hz")}</b>{" "}
@@ -2275,7 +2287,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
         </div>}
       </div>
       {active && (building || (!simulating && project.digital)) && <Suspense fallback={<div aria-busy="true"/>}>
-        <FilterDesigner project={project} bank={building} openFilters={() => openFilters?.(tabId) ?? []} commit={commit} simulate={() => simulate(building)}
+        <FilterDesigner project={project} bank={building} filterSelector={filterSelector} openFilters={() => openFilters?.(tabId) ?? []} commit={commit} simulate={() => simulate(building)}
           undo={history.length ? undo : undefined} redo={future.length ? redo : undefined}/>
       </Suspense>}
       {(visitedSimulator || (simulating && active)) && (
@@ -2286,6 +2298,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
       )}
       <main className="studio-layout" inert={!analogVisible} aria-hidden={!analogVisible}>
         <aside className="sidebar">
+          {analogVisible && filterSelector}
           <div className="sidebar-tabs">
             <button
               onClick={() => setPaletteTab("generator")}

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, FolderOpen, Play, Plus, Redo2, Undo2, X } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
 import type { Branch, DigitalDesign, FilterBlock, Project } from '../lib/types';
@@ -15,6 +15,7 @@ import './FilterDesigner.css';
 type Props = {
   project: Project;
   bank: boolean;
+  filterSelector: ReactNode;
   openFilters: () => Project[];
   commit: (next: Project) => void;
   undo?: () => void;
@@ -373,8 +374,11 @@ export default function FilterDesigner(props: Props) {
       {bank ? (
         <BankEditor {...props} />
       ) : (
-        <aside className="design-panel">
-          <DigitalControls design={project.digital!} update={(digital) => commit({ ...project, digital })} />
+        <aside className="sidebar">
+          {props.filterSelector}
+          <div className="design-panel">
+            <DigitalControls design={project.digital!} update={(digital) => commit({ ...project, digital })} />
+          </div>
         </aside>
       )}
       <div className="design-results">

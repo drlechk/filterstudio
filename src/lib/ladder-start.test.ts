@@ -23,7 +23,7 @@ const project = (settings: FilterSettings): Project => {
 describe('selectable ladder start', () => {
   it.each(families)('preserves complex transmission and losslessness for both %s topologies and every response', (family, orders) => {
     for (const order of orders) for (const response of ['lowpass', 'highpass', 'bandpass', 'bandstop'] as const) {
-      const settings = { ...defaultSettings, family, order, response, bandwidth: .5e6, attenuation: 80 };
+      const settings = { ...defaultSettings, family, order, response, cutoff: 1e6, bandwidth: .5e6, attenuation: 80 };
       const series = network({ ...settings, ladderStart: 'series' }), shunt = network({ ...settings, ladderStart: 'shunt' });
       expect(series.sections[0].connection).toBe('series');
       expect(shunt.sections[0].connection).toBe('shunt');
@@ -71,7 +71,7 @@ describe('selectable ladder start', () => {
 
   it('round-trips both starts, including the reciprocal even-Chebyshev load at impedance limits', () => {
     for (const impedance of [.01, 50, 1e6]) for (const response of ['lowpass', 'highpass', 'bandpass', 'bandstop'] as const) {
-      const settings = { ...defaultSettings, family: 'chebyshev' as const, order: 4, ripple: 3, response, bandwidth: .5e6, impedance };
+      const settings = { ...defaultSettings, family: 'chebyshev' as const, order: 4, ripple: 3, response, cutoff: 1e6, bandwidth: .5e6, impedance };
       const series = project({ ...settings, ladderStart: 'series' }), shunt = project({ ...settings, ladderStart: 'shunt' });
       expect(shunt.z2).toBeLessThan(impedance);
       expect(shunt.z2 / impedance * (series.z2 / impedance)).toBeCloseTo(1, 14);

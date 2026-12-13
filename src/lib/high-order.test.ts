@@ -15,7 +15,7 @@ import type { FilterFamily, FilterResponse, FilterSettings, ToleranceSpec } from
 const families = ['butterworth', 'chebyshev', 'linkwitz-riley'] as const;
 const responses: FilterResponse[] = ['lowpass', 'highpass', 'bandpass', 'bandstop'];
 function make(patch: Partial<FilterSettings>) {
-  const settings = { ...defaultSettings, order: 100, bandwidth: .5e6, ...patch };
+  const settings = { ...defaultSettings, order: 100, bandwidth: defaultSettings.cutoff / 2, ...patch };
   const result = synthesize(settings);
   return { settings, result, network: analyzeNetwork(result.sections, { fRef: settings.cutoff, z1: settings.impedance, z2: result.z2 }) };
 }
@@ -59,7 +59,7 @@ describe('high-order synthesis and actual-network evaluation', () => {
   });
 
   it.each(families)('round-trips and exports %s n=100 band circuits with finite coefficients', family => {
-    const { settings, result, network } = make({ family, response: 'bandpass' });
+    const { settings, result, network } = make({ family, response: 'bandpass', cutoff: 1e6, bandwidth: .5e6 });
     expect(filterDegree(settings)).toBe(200);
     const project = { version: 1 as const, name: family, settings, ...createCircuit(result.sections), z2: result.z2, sweep: { min: 1e4, max: 1e8, points: 601 } };
     const reopened = parseProject(JSON.parse(JSON.stringify(project)));
@@ -80,7 +80,7 @@ describe('high-order synthesis and actual-network evaluation', () => {
   });
 
   it('renders large vector export pages with a complete paginated component list', () => {
-    const { settings, result, network } = make({ family: 'linkwitz-riley', response: 'bandpass' });
+    const { settings, result, network } = make({ family: 'linkwitz-riley', response: 'bandpass', cutoff: 1e6, bandwidth: .5e6 });
     const project = { version: 1 as const, name: 'LR100', settings, ...createCircuit(result.sections), z2: result.z2, sweep: { min: 1e4, max: 1e8, points: 601 } };
     const options = { symbols: 'american' as const, matrices: 'typeset' as const };
     const lists = componentListSvgs(project, options);

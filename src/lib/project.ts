@@ -8,7 +8,7 @@ import { isComponentPrecision } from './component-rounding';
 import { wdfComponentScale } from './wdf-prewarp';
 import { MIN_PASSBAND_RIPPLE, MAX_PASSBAND_RIPPLE, CAUER_ORDERS, CHEBYSHEV_II_ORDERS, LINKWITZ_RILEY_ORDERS, MAX_MONOTONIC_ORDER, MAX_PROTOTYPE_ORDER, MAX_CIRCUIT_NODES, MIN_LOAD_IMPEDANCE, cauerMinimumAttenuation, chebyshevIIMinimumAttenuation } from './filter-limits';
 
-export const defaultSettings: FilterSettings = { family: 'butterworth', response: 'lowpass', order: 5, cutoff: 1e6, impedance: 50, ripple: 0.5, attenuation: 40 };
+export const defaultSettings: FilterSettings = { family: 'butterworth', response: 'lowpass', order: 5, cutoff: 1e3, impedance: 50, ripple: 0.5, attenuation: 40 };
 export function createCircuit(sections: Section[]): { nodes: CircuitNode[]; wires: CircuitWire[] } {
   const nodes: CircuitNode[] = [{ id: 'input', port: 'input', x: 0, y: CIRCUIT_INITIAL_Y }, ...sections.map((section, i) => ({ id: section.id, section, x: CIRCUIT_PORT_SPACING + CIRCUIT_SPACING * i, y: CIRCUIT_INITIAL_Y })), { id: 'output', port: 'output', x: CIRCUIT_PORT_SPACING + CIRCUIT_SPACING * sections.length, y: CIRCUIT_INITIAL_Y }];
   return { nodes, wires: nodes.slice(1).map((node, i) => ({ id: `wire-${nodes[i].id}-${node.id}`, source: nodes[i].id, target: node.id })) };

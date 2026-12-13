@@ -7,7 +7,7 @@ import { createCircuit, defaultSettings } from "./project";
 import type { Project, Section, ToleranceSpec } from "./types";
 
 const sections: Section[] = [{ id: "r", kind: "R", connection: "series", value: 900 }];
-const project: Project = { version: 1, name: "Plot export", settings: defaultSettings, z2: 50,
+const project: Project = { version: 1, name: "Plot export", settings: { ...defaultSettings, cutoff: 1e6 }, z2: 50,
   ...createCircuit(sections), sweep: { min: 1e5, max: 1e7, points: 31 } };
 const analysis = analyzeNetwork(sections, { fRef: 1e6, z1: 50 });
 const all = { sMagnitude: true, sPhase: true, attenuation: true, transmissionPhase: true };

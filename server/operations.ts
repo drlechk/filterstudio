@@ -74,7 +74,7 @@ export function createOperations(hub: BrowserHub): Operation[] {
     return { tab: window.tabs.find(tab => tab.id === args.tabId)! };
   };
   return [
-    operation("create_filter", "Create a new filter and open it in a new active browser tab in one step, preserving existing tabs. Uses SI units and unrounded component values. Defaults: Butterworth low-pass, order 5, 1 MHz, 50 ohms. Optional tolerance determines settings and order. Omit windowId only when exactly one browser window is connected; otherwise select one using list_filter_windows. Requires the local editor to be open. Returns windowId, the acknowledged new tab (id, revision, project) and synthesis notes. Not saved to disk. Each call creates another tab; after a timeout, list tabs before retrying.", "post", "/api/filters",
+    operation("create_filter", "Create a new filter and open it in a new active browser tab in one step, preserving existing tabs. Uses SI units and unrounded component values. Defaults: Butterworth low-pass, order 5, 1 kHz, 50 ohms. Optional tolerance determines settings and order. Omit windowId only when exactly one browser window is connected; otherwise select one using list_filter_windows. Requires the local editor to be open. Returns windowId, the acknowledged new tab (id, revision, project) and synthesis notes. Not saved to disk. Each call creates another tab; after a timeout, list tabs before retrying.", "post", "/api/filters",
       generationInput.extend({ windowId: idSchema.optional().describe("Target connected browser window. Optional if exactly one window is connected; multiple windows return 409 unless selected explicitly.") }),
       z.object({ windowId: idSchema, tab: tabSchema, notes: z.array(z.string()) }), false,
       async ({ windowId, ...input }) => {
@@ -91,7 +91,7 @@ export function createOperations(hub: BrowserHub): Operation[] {
         if (!tab) throw new RemoteError(409, "The browser did not confirm a new active tab. List its tabs before retrying.");
         return { windowId, tab, notes: generated.notes };
       }, { destructive: false }),
-    operation("synthesize_filter", "Generate an unrounded filter project using SI units. Defaults: Butterworth low-pass, order 5, 1 MHz, 50 ohms. Does not change browser tabs. Optional tolerance determines settings and order.", "post", "/api/filters/synthesize",
+    operation("synthesize_filter", "Generate an unrounded filter project using SI units. Defaults: Butterworth low-pass, order 5, 1 kHz, 50 ohms. Does not change browser tabs. Optional tolerance determines settings and order.", "post", "/api/filters/synthesize",
       generationInput, generatedSchema, true, generateProject),
     operation("validate_filter", "Validate a Filterstudio JSON project and report whether its topology can be analyzed. Incomplete circuits may be valid project files.", "post", "/api/filters/validate",
       z.object({ project: projectSchema }).strict(), z.object({ project: projectSchema, analyzable: z.boolean(), topologyError: z.string().nullable() }), true,

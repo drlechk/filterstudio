@@ -3248,7 +3248,13 @@ textarea::placeholder {
 }
 
 .project-header { flex-wrap: wrap; }
-.filter-kind button { white-space: nowrap; }
+.sidebar .filter-kind {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1.8fr) 1fr 1fr;
+  margin: 10px 8px 0;
+  white-space: nowrap;
+}
+.sidebar .filter-kind button { min-height: 32px; }
 @media (max-width: 1440px) {
   .app-header .local-status { display: none; }
   .app-header nav { gap: 18px; }
@@ -3259,7 +3265,4 @@ textarea::placeholder {
 @media (max-width: 1000px) {
   .app-header { gap: 9px; }
   .app-header nav { gap: 10px; }
-}
-@media (max-width: 600px) {
-  .filter-kind { width: 100%; }
 }

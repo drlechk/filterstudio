@@ -79,7 +79,7 @@ describe("REST/OpenAPI", () => {
     const originalValue = project.nodes[1].section!.value;
     const full = await request(server.httpServer).post("/api/filters/synthesize").send({ componentPrecision: 1 }).expect(200);
     expect(full.body.project.nodes[1].section.value).toBe(originalValue);
-    const response = await request(server.httpServer).post("/api/filters/analyze").send({ project, frequencies: [0, 1e6, 2e6] }).expect(200);
+    const response = await request(server.httpServer).post("/api/filters/analyze").send({ project, frequencies: [0, 1e3, 2e3] }).expect(200);
     expect(response.body.samples[1].db.s21).toBeCloseTo(-3.0102999566, 7);
     expect(response.body.samples[0].s21.re).toBeCloseTo(1, 7);
     expect(response.body.latex.sections[0]).toContain("L_{1}=");
@@ -212,7 +212,7 @@ describe("REST/OpenAPI", () => {
   });
 
   it("supports inverse Chebyshev stopband edges, tolerance masks and project validation", async () => {
-    const generated = await request(server.httpServer).post('/api/filters/synthesize').send({ settings: { family: 'chebyshev2', order: 5, attenuation: 40 } }).expect(200);
+    const generated = await request(server.httpServer).post('/api/filters/synthesize').send({ settings: { family: 'chebyshev2', order: 5, attenuation: 40, cutoff: 1e6 } }).expect(200);
     const candidate = generated.body.project;
     await request(server.httpServer).post('/api/filters/validate').send({ project: candidate }).expect(200);
     const analyzed = await request(server.httpServer).post('/api/filters/analyze').send({ project: candidate, frequencies: [0, 1e6, 1e6 / Math.cos(Math.PI / 10)] }).expect(200);
@@ -233,7 +233,7 @@ describe("REST/OpenAPI", () => {
     const generated = await request(server.httpServer).post('/api/filters/synthesize').send({ settings: { family: 'linkwitz-riley' } }).expect(200);
     const candidate = generated.body.project;
     expect(candidate.settings.order).toBe(4);
-    const analyzed = await request(server.httpServer).post('/api/filters/analyze').send({ project: candidate, frequencies: [1e6] }).expect(200);
+    const analyzed = await request(server.httpServer).post('/api/filters/analyze').send({ project: candidate, frequencies: [candidate.settings.cutoff] }).expect(200);
     expect(analyzed.body.samples[0].db.s21).toBeCloseTo(-6.0205999133, 7);
     for (const order of [1, 3, 19]) {
       await request(server.httpServer).post('/api/filters/synthesize').send({ settings: { family: 'linkwitz-riley', order } }).expect(422);
@@ -259,7 +259,7 @@ describe("REST/OpenAPI", () => {
     await request(server.httpServer).post("/api/filters/synthesize").send({ typo: true }).expect(400);
     await request(server.httpServer).post("/api/filters/synthesize").send({ settings: { cutoff: null } }).expect(400);
     await request(server.httpServer).post("/api/filters/synthesize").send({ settings: { family: "cauer", order: 1 } }).expect(422);
-    await request(server.httpServer).post("/api/filters/synthesize").send({ settings: { response: "bandpass", bandwidth: 1 } }).expect(422);
+    await request(server.httpServer).post("/api/filters/synthesize").send({ settings: { response: "bandpass", cutoff: 1e6, bandwidth: 1 } }).expect(422);
     await request(server.httpServer).post("/api/filters/round").send({ project, digits: 0 }).expect(400);
     await request(server.httpServer).post("/api/filters/analyze").send({ project, frequencies: [1], sweep: project.sweep }).expect(400);
     await request(server.httpServer).post("/api/filters/analyze").send({ project, sweep: { ...project.sweep, points: 1000000 } }).expect(400);

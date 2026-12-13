@@ -5,7 +5,7 @@ import { PreferencesProvider } from '../lib/preferences';
 import { createCircuit, defaultSettings } from '../lib/project';
 import type { Project } from '../lib/types';
 
-const project: Project = { version: 1, name: 'WDF test', settings: defaultSettings, z2: 50, sweep: { min: 1e5, max: 1e7, points: 501 },
+const project: Project = { version: 1, name: 'WDF test', settings: { ...defaultSettings, cutoff: 1e6 }, z2: 50, sweep: { min: 1e5, max: 1e7, points: 501 },
   ...createCircuit([{ id: 'res', kind: 'LC', connection: 'shunt', resonator: 'series', value: 1e-5, value2: 1e-9 }]) };
 const render = (p: Project) => renderToStaticMarkup(<PreferencesProvider><WdfView project={p} onChange={() => {}} /></PreferencesProvider>);
 

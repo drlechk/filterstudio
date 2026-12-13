@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildWdf, createWdfProcessor, exportWdf } from './wdf';
+import { buildWdf, createWdfProcessor, defaultWdfSampleRate, exportWdf } from './wdf';
 import { createCircuit, defaultSettings, parseProject } from './project';
 import { evaluateNetwork } from './network';
 import { synthesize } from './synthesis';
@@ -17,6 +17,11 @@ const mixed: Section[] = [
 const fs = 48000;
 
 describe('wave digital circuit generation', () => {
+  it('starts with an audio-ready 1 kHz Butterworth low-pass at 48 kHz', () => {
+    expect(defaultSettings).toMatchObject({ family: 'butterworth', response: 'lowpass', cutoff: 1000 });
+    expect(defaultWdfSampleRate(defaultSettings)).toBe(48000);
+  });
+
   it('maps R, L, C and both LC resonator types with resistive source and load', () => {
     const model = buildWdf(project(mixed), fs);
     expect(model.adaptors).toHaveLength(7);

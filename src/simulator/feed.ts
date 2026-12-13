@@ -1,3 +1,4 @@
+import { openDetachedView, type Destination } from '../lib/detached-window';
 import type { Frame } from './audio';
 import type { Transfer } from '../lib/filter-bank';
 import type { FftConfig } from './analysis';
@@ -64,17 +65,13 @@ export class AnalyzerFeed {
     this.snapshot = snapshot;
     for (const notify of this.listeners) notify();
   }
-  open(destination: 'tab' | 'window', initial: ViewSettings) {
+  open(destination: Destination, initial: ViewSettings) {
     const id = crypto.randomUUID();
     const url = new URL(window.location.href);
     url.hash = 'analyzer/' + id;
     const owner = window as Owner;
     const registry = (owner.filterstudioAnalyzers ??= new Map());
-    const child = window.open(
-      url,
-      '_blank',
-      destination === 'window' ? 'popup=yes,width=1120,height=780,resizable=yes,scrollbars=yes' : undefined,
-    );
+    const child = openDetachedView(url.href, destination, 1120, 780);
     if (!child) return false;
     registry.set(id, { feed: this, initial, window: child });
     child.focus();
