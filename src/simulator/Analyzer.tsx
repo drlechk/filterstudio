@@ -7,6 +7,8 @@ import { usePreferences } from '../lib/preferences';
 import { downloadFile } from '../lib/project';
 import { DetachCanvasButton } from '../components/DetachCanvasButton';
 import type { AnalyzerFeed, Snapshot, ViewSettings, Layout } from './feed';
+import { RangeZoom } from '../components/RangeZoom';
+import { frequencyPosition, type FrequencySpan } from '../lib/plot-scales';
 import { PositiveInput } from '../components/PositiveInput';
 import { clockRate } from './audio';
 import {
@@ -22,6 +24,9 @@ import {
   type WindowName,
 } from './analysis';
 import {
+  analyzerBand,
+  levelDomains,
+  levelAt,
   bin,
   bounds,
   draw,
@@ -64,13 +69,15 @@ export function Analyzer({
   const [zoom, setZoom] = useState(initial?.zoom ?? 1);
   const [log, setLog] = useState(initial?.log ?? false);
   const [linear, setLinear] = useState(initial?.linear ?? false);
-  const [floor, setFloor] = useState(initial?.floor ?? -120);
+  const [levelWindows, setLevelWindows] = useState(initial?.levelWindows ?? {
+    ...levelDomains, db: { min: -120, max: 0 },
+  });
   const [auto, setAuto] = useState(initial?.auto ?? true);
   const [scale, setScale] = useState(initial?.scale ?? 1);
   const [autoTime, setAutoTime] = useState(initial?.autoTime ?? false);
   const [duration, setDuration] = useState(initial?.duration ?? 512);
-  const [min, setMin] = useState(initial?.min ?? 0);
-  const [max, setMax] = useState(initial?.max ?? rate / 2);
+  const [requestedMin, setMin] = useState(initial?.min ?? 0);
+  const [requestedMax, setMax] = useState(initial?.max ?? rate / 2);
   const [reference, setReference] = useState(initial?.reference ?? true);
   const [amplitude, setAmplitude] = useState(initial?.amplitude ?? false);
   const [reset, setReset] = useState(0);
@@ -102,7 +109,11 @@ export function Analyzer({
   const factor = Math.min(zoom, 131072 / (config.size * config.padding));
   const transform = useMemo(() => ({ ...config, size: config.size * factor }), [config, factor]);
   const step = scope ? 1 / rate : sweep ? rate / 1024 : rate / (transform.size * config.padding);
-  const low = log ? Math.max(min, Math.min(step, max / 10)) : min;
+  const frequencyDomain = { min: log ? step : 0, max: rate / 2 };
+  const { min: low, max } = analyzerBand(requestedMin, requestedMax, rate, step, log);
+  const mode = scope ? 'scope' : linear ? 'linear' : 'db';
+  const levelWindow = levelWindows[mode];
+  const levelFormat = (value: number) => String(+value.toPrecision(4));
   const labels = [t('Eingang', 'Input'), t('Ausgang', 'Output')];
   const shown = (i: number) => tap === 'both' || (i === 0 ? tap === 'in' : tap === 'out');
   const unit = scope || linear ? 'FS' : 'dBFS';
@@ -120,12 +131,12 @@ export function Analyzer({
   }, [initial, name, view, t]);
   const previousRate = useRef(rate);
   useLayoutEffect(() => {
-    if (max > rate / 2 || min >= rate / 2) {
+    if (requestedMax > rate / 2 || requestedMin >= rate / 2) {
       setMin(0);
       setMax(rate / 2);
-    } else if (max === previousRate.current / 2) setMax(rate / 2);
+    } else if (requestedMax === previousRate.current / 2) setMax(rate / 2);
     previousRate.current = rate;
-  }, [rate, min, max]);
+  }, [rate, requestedMin, requestedMax]);
   function detach(destination: 'window' | 'tab') {
     setBlocked(
       !feed.open(destination, {
@@ -136,13 +147,13 @@ export function Analyzer({
         zoom,
         log,
         linear,
-        floor,
+        levelWindows,
         auto,
         scale,
         autoTime,
         duration,
-        min,
-        max,
+        min: requestedMin,
+        max: requestedMax,
         reference,
         amplitude,
         pair: [from, to],
@@ -159,34 +170,49 @@ export function Analyzer({
   const fftParameter = parameters[config.window];
   const trackPeriod = scope && autoTime && sweepReady;
   const samples = trackPeriod && data ? data[0].length : duration;
-  const base = useMemo<Plot>(
-    () => ({
-      horizontal,
-      view,
-      tap,
-      min: low,
-      max: scope ? (samples - 1) / rate : max,
-      log,
-      linear,
-      floor,
-      scale,
-      rate,
-      step,
-      markers,
-    }),
-    [horizontal, view, tap, low, max, log, linear, floor, scale, rate, step, markers, scope, samples],
-  );
-  const plot = useMemo(() => {
-    if (!scope || !auto || !data) return base;
+  const verticalScale = useMemo(() => {
+    if (!scope) return 1;
+    if (!auto || !data) return scale;
     let peak = 0;
     for (let i = 0; i < 2; i++) if (shown(i)) for (const x of data[i]) peak = Math.max(peak, Math.abs(x));
-    return { ...base, scale: peak ? peak * 1.1 : 1 };
-  }, [base, data, scope, auto]);
+    return peak ? peak * 1.1 : 1;
+  }, [scope, auto, data, scale, tap]);
+  const levels = { min: levelWindow.min * verticalScale, max: levelWindow.max * verticalScale };
+  const plot: Plot = {
+    horizontal, view, tap, min: low, max: scope ? (samples - 1) / rate : max,
+    log, linear, levels, rate, step, markers,
+  };
+  function changeBand(next: FrequencySpan | null) {
+    const span = next ?? frequencyDomain;
+    const axis = log ? 'log' : 'linear';
+    const start = frequencyPosition(span.min, low, max, axis);
+    const end = frequencyPosition(span.max, low, max, axis);
+    if (markers.length) setMarkers(zoomMarkers(markers, start, end));
+    setMin(span.min === frequencyDomain.min ? 0 : span.min);
+    setMax(span.max);
+  }
+  function changeFrequencyScale() {
+    const span = analyzerBand(requestedMin, requestedMax, rate, step, !log);
+    setMarkers(markers.map(x => {
+      const hz = Math.max(span.min, Math.min(span.max, frequency(plot, x)));
+      return frequencyPosition(hz, span.min, span.max, log ? 'linear' : 'log');
+    }));
+    setLog(!log);
+  }
+  function changeLevels(next: FrequencySpan | null) {
+    const span = next ?? levelDomains[mode];
+    if (horizontal && markers.length) {
+      const start = frequencyPosition(span.min, levelWindow.min, levelWindow.max, 'linear');
+      const end = frequencyPosition(span.max, levelWindow.min, levelWindow.max, 'linear');
+      setMarkers(zoomMarkers(markers, start, end));
+    }
+    setLevelWindows({ ...levelWindows, [mode]: span });
+  }
   const curve = useMemo(() => {
     if (!reference || scope || waterfall || off) return;
 
     return Float32Array.from({ length: 1025 }, (_, i) =>
-      magnitude(analysis(Math.min(rate / 2, frequency(base, i / 1024)))),
+      magnitude(analysis(Math.min(rate / 2, frequency(plot, i / 1024)))),
     );
   }, [analysis, rate, reference, scope, waterfall, off, low, max, log]);
   const options = useRef({ paused, recording, plot });
@@ -203,7 +229,7 @@ export function Analyzer({
     peaks.current = undefined;
     setHeld(false);
     setRecording(false);
-  }, [transform, channel, scope, sweep, duration, low, max, log, off, analysis, sourceKey]);
+  }, [transform, channel, scope, sweep, duration, off, analysis, sourceKey]);
   useLayoutEffect(() => {
     history.current = [];
     setData(undefined);
@@ -226,7 +252,7 @@ export function Analyzer({
       }
       if (waterfall) {
         const values: Pair = [reduceBins(o.plot, rows[0], 512), reduceBins(o.plot, rows[1], 512)];
-        history.current.push({ values, end });
+        history.current.push({ values, bins: rows, end });
         if (history.current.length > 100) history.current.shift();
       }
       if (trackPeriod) {
@@ -263,9 +289,6 @@ export function Analyzer({
     duration,
     waterfall,
     off,
-    low,
-    max,
-    log,
     sweep,
     sweepReady,
     reset,
@@ -273,6 +296,14 @@ export function Analyzer({
     rate,
     transient,
   ]);
+  // Reproject retained FFT bins when zooming, including frozen frames. Zoom
+  // must not restart sample collection, release pause or discard peak hold.
+  useLayoutEffect(() => {
+    if (!waterfall) return;
+    for (const row of history.current) {
+      row.values = [reduceBins(plot, row.bins[0], 512), reduceBins(plot, row.bins[1], 512)];
+    }
+  }, [waterfall, low, max, log]);
   useLayoutEffect(() => {
     if (!visible) return;
     charts.current?.querySelectorAll('canvas').forEach((canvas, i) => {
@@ -386,7 +417,7 @@ export function Analyzer({
             </select>
             {!scope && (
               <>
-                <button aria-pressed={log} onClick={() => setLog(!log)}>
+                <button aria-pressed={log} onClick={changeFrequencyScale}>
                   Log Hz
                 </button>
                 <button aria-pressed={linear} onClick={() => setLinear(!linear)}>
@@ -435,41 +466,48 @@ export function Analyzer({
                   )}
             </p>
           )}
-          <div className={`sim-plots sim-${layout}`} ref={charts}>
-            {panes.map((pane, i) => (
-              <div className="sim-plot" key={pane}>
-                {panes.length > 1 && <strong>{labels[i]}</strong>}
-                <canvas
-                  role="img"
-                  aria-label={
-                    modes.find(([id]) => id === view)?.[1] +
-                    ' · ' +
-                    (pane === 'both' ? labels.join(' + ') : labels[pane === 'in' ? 0 : 1])
-                  }
-                  onPointerDown={(e) => {
-                    const { left, width, top, height } = bounds(e.currentTarget);
-                    const x = Math.max(
-                      0,
-                      Math.min(
-                        1,
-                        horizontal
-                          ? 1 - (e.nativeEvent.offsetY - top) / height
-                          : (e.nativeEvent.offsetX - left) / width,
-                      ),
-                    );
-                    setMarkers(moveNearest(markers, x));
-                  }}
-                />
-                {!data && !peaks.current && (!sweep || sweepReady) && (
-                  <span>
-                    {running
-                      ? t('Sammle Samples …', 'Collecting samples …')
-                      : t('Zum Messen starten', 'Start to measure')}
-                  </span>
-                )}
-              </div>
-            ))}
+          <div className="sim-chart-area">
+            <RangeZoom vertical label={t('Pegelbereich', 'Level range')} domain={levelDomains[mode]} view={levelWindow}
+              minSpan={mode === 'db' ? 1 : .001} format={v => levelFormat(v * verticalScale)} onChange={changeLevels} />
+            <div className={`sim-plots sim-${layout}`} ref={charts}>
+              {panes.map((pane, i) => (
+                <div className="sim-plot" key={pane}>
+                  {panes.length > 1 && <strong>{labels[i]}</strong>}
+                  <canvas
+                    role="img"
+                    aria-label={
+                      modes.find(([id]) => id === view)?.[1] +
+                      ' · ' +
+                      (pane === 'both' ? labels.join(' + ') : labels[pane === 'in' ? 0 : 1])
+                    }
+                    onPointerDown={(e) => {
+                      const { left, width, top, height } = bounds(e.currentTarget);
+                      const x = Math.max(
+                        0,
+                        Math.min(
+                          1,
+                          horizontal
+                            ? 1 - (e.nativeEvent.offsetY - top) / height
+                            : (e.nativeEvent.offsetX - left) / width,
+                        ),
+                      );
+                      setMarkers(moveNearest(markers, x));
+                    }}
+                  />
+                  {!data && !peaks.current && (!sweep || sweepReady) && (
+                    <span>
+                      {running
+                        ? t('Sammle Samples …', 'Collecting samples …')
+                        : t('Zum Messen starten', 'Start to measure')}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
+          {!scope && <RangeZoom label={t('Frequenzbereich', 'Frequency range')} domain={frequencyDomain}
+            view={{ min: low, max }} scale={log ? 'log' : 'linear'} minSpan={step}
+            format={hz => formatEngineering(hz, 'Hz', 7)} onChange={changeBand} />}
           <div className="sim-legend">
             {labels.map((label, i) => {
               if (!shown(i)) return null;
@@ -491,9 +529,9 @@ export function Analyzer({
             {curve && <span className="sim-curve">|S₂₁| · {linear ? '×' : 'dB'}</span>}
             {waterfall && (
               <span className="sim-scale">
-                {linear ? '0' : floor}
+                {levelFormat(levels.min)}
                 <i style={{ background: gradient }} />
-                {linear ? 1 : 0} {unit}
+                {levelFormat(levels.max)} {unit}
               </span>
             )}
           </div>
@@ -527,7 +565,7 @@ export function Analyzer({
                       </button>
                     )}
                     {horizontal ? (
-                      <strong>{((2 * x - 1) * plot.scale).toPrecision(4)} FS</strong>
+                      <strong>{levelAt(levels, x).toPrecision(4)} FS</strong>
                     ) : (
                       <>
                         <strong>{formatEngineering(k * step, scope ? 's' : 'Hz', 6)}</strong>
@@ -554,7 +592,7 @@ export function Analyzer({
                   {pickMarker(false)} − {pickMarker(true)}
                 </strong>
                 {horizontal ? (
-                  ((markers[to] - markers[from]) * 2 * plot.scale).toPrecision(4) + ' FS'
+                  ((markers[to] - markers[from]) * (levels.max - levels.min)).toPrecision(4) + ' FS'
                 ) : (
                   <>
                     {formatEngineering((b - a) * step, scope ? 's' : 'Hz', 6)}
@@ -562,9 +600,7 @@ export function Analyzer({
                       <button
                         className="button secondary"
                         onClick={() => {
-                          setMin(Math.min(a, b) * step);
-                          setMax(Math.max(a, b) * step);
-                          setMarkers(zoomMarkers(markers, markers[from], markers[to]));
+                          changeBand(analyzerBand(Math.min(a, b) * step, Math.max(a, b) * step, rate, step, log));
                         }}
                       >
                         Zoom {markerName(from)}/{markerName(to)}
@@ -674,36 +710,33 @@ export function Analyzer({
                 <div className="sim-tools">
                   <label>
                     Min
-                    <PositiveInput label="Min" value={min} min={0} max={max - step} unit="Hz" onChange={setMin} />
+                    <PositiveInput label="Min" value={low} min={frequencyDomain.min} max={max - step} unit="Hz" onChange={min => changeBand({ min, max })} />
                   </label>
                   <label>
                     Max
                     <PositiveInput
                       label="Max"
                       value={max}
-                      min={min + step}
+                      min={low + step}
                       max={rate / 2}
                       unit="Hz"
-                      onChange={setMax}
+                      onChange={max => changeBand({ min: low, max })}
                     />
                   </label>
                   <button
-                    onClick={() => {
-                      setMin(0);
-                      setMax(rate / 2);
-                    }}
+                    onClick={() => changeBand(null)}
                   >
                     {t('Vollband', 'Full band')}
                   </button>
                   {!linear && (
                     <select
                       aria-label={t('Untergrenze', 'Floor')}
-                      value={floor}
-                      onChange={(e) => setFloor(+e.target.value)}
+                      value={levelWindow.min}
+                      onChange={(e) => changeLevels({ min: +e.target.value, max: levelWindow.max > +e.target.value ? levelWindow.max : 0 })}
                     >
-                      {[-60, -90, -120, -150, -180].map((f) => (
+                      {[...new Set([-60, -90, -120, -150, -180, levelWindow.min])].map((f) => (
                         <option key={f} value={f}>
-                          {f} dBFS
+                          {levelFormat(f)} dBFS
                         </option>
                       ))}
                     </select>

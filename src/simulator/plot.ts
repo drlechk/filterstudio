@@ -1,6 +1,25 @@
 import { markerName, markerColor } from './markers';
 import { formatEngineering } from '../lib/network';
 import { db, type Pair } from './analysis';
+import type { FrequencySpan } from '../lib/plot-scales';
+
+export const levelDomains = {
+  db: { min: -180, max: 0 },
+  linear: { min: 0, max: 1 },
+  scope: { min: -1, max: 1 },
+};
+export type LevelWindows = typeof levelDomains;
+
+// Keep at least one measurable bin visible across FFT, sweep and rate changes.
+export function analyzerBand(min: number, max: number, rate: number, step: number, log: boolean): FrequencySpan {
+  const lower = log ? step : 0;
+  const start = Math.min(rate / 2 - step, Math.max(lower, min));
+  return { min: start, max: Math.min(rate / 2, Math.max(start + step, max)) };
+}
+
+export function levelAt(levels: FrequencySpan, position: number) {
+  return levels.min + (levels.max - levels.min) * position;
+}
 
 export type View = 'line' | 'bars' | 'waterfall' | 'scope' | 'sweep' | 'off';
 export type Tap = 'both' | 'in' | 'out';
@@ -11,14 +30,13 @@ export type Plot = {
   max: number;
   log: boolean;
   linear: boolean;
-  floor: number;
-  scale: number;
+  levels: FrequencySpan;
   step: number;
   rate: number;
   markers: number[];
   horizontal: boolean;
 };
-export type History = { values: Pair; end: number }[];
+export type History = { values: Pair; bins: Pair; end: number }[];
 export const frequency = (plot: Plot, x: number) =>
   plot.log ? plot.min * (plot.max / plot.min) ** x : plot.min + x * (plot.max - plot.min);
 export function axis(plot: Plot, x: number) {
@@ -71,13 +89,13 @@ export function draw(
   const css = getComputedStyle(canvas);
   const color = (name: string) => css.getPropertyValue('--' + name).trim();
   const colors = [color('trace-s11'), color('trace-s21')];
-  const { view, tap, scale, linear, floor } = plot;
+  const { view, tap, linear, levels } = plot;
   const scope = view === 'scope',
     waterfall = view === 'waterfall';
   const { left, width, top, height } = bounds(canvas);
   const unit = scope || linear ? 'FS' : 'dBFS';
-  const yMin = scope ? -scale : linear ? 0 : floor;
-  const yMax = scope ? scale : linear ? 1 : 0;
+  const { min: yMin, max: yMax } = levels;
+  const yDigits = Math.max(3, Math.ceil(Math.log10(Math.max(Math.abs(yMin), Math.abs(yMax)) / (yMax - yMin))) + 2);
   const relative = (value: number) => ((scope || linear ? value : db(value)) - yMin) / (yMax - yMin);
   const y = (value: number) => top + height * (1 - Math.max(-1, relative(value)));
   const show = (ch: number) => tap === 'both' || ch === (tap === 'in' ? 0 : 1);
@@ -96,14 +114,15 @@ export function draw(
     for (let j = 0; j <= 6; j++) {
       const pos = top + (height * j) / 6;
       line(left, pos, left + width, pos, color('plot-grid'));
-      ctx.fillText(String(+(yMax - ((yMax - yMin) * j) / 6).toPrecision(3)), left - 8, pos + 4, left - 9);
+      ctx.fillText(String(+levelAt(levels, 1 - j / 6).toPrecision(yDigits)), left - 8, pos + 4, left - 9);
     }
+  const digits = scope ? 3 : Math.max(3, Math.ceil(Math.log10(plot.max / (plot.max - plot.min))) + 2);
   const ticks = Math.max(1, Math.min(10, Math.floor(width / 82)));
   for (let i = 0; i <= ticks; i++) {
     const x = left + (width * i) / ticks;
     line(x, top, x, top + height, color('plot-grid'));
     ctx.textAlign = i === ticks ? 'right' : w < 225 && i === 0 ? 'left' : 'center';
-    ctx.fillText(formatEngineering(axis(plot, i / ticks), scope ? 's' : 'Hz', 3), x, h - 10);
+    ctx.fillText(formatEngineering(axis(plot, i / ticks), scope ? 's' : 'Hz', digits), x, h - 10);
   }
   if (waterfall && history.length) {
     const ch = tap === 'in' ? 0 : 1;

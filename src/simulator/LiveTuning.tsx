@@ -4,6 +4,7 @@ import { FrequencyInput } from '../components/FrequencyInput';
 import type { Compiled } from '../lib/filter-bank';
 import type { FrequencyUnit } from '../lib/frequency-units';
 import { formatEngineering } from '../lib/network';
+import { frequencyAt, frequencyPosition, type FrequencyScale } from '../lib/plot-scales';
 import { usePreferences } from '../lib/preferences';
 import type { WdfModel } from '../lib/wdf';
 import { analogToDigitalFrequency } from '../lib/wdf-response';
@@ -44,6 +45,7 @@ export function useLiveTuning(base: Compiled, bank: boolean) {
   const [enabled, setEnabled] = useState(false);
   const [index, setIndex] = useState(0);
   const [unit, setUnit] = useState<FrequencyUnit>('Hz');
+  const [scale, setScale] = useState<FrequencyScale>('log');
   const [expanded, setExpanded] = useState(false);
   const [inputRevision, setInputRevision] = useState(0);
   const [adjustment, setAdjustment] = useState<Adjustment>();
@@ -83,8 +85,9 @@ export function useLiveTuning(base: Compiled, bank: boolean) {
   const model = stage.model;
   const label = target.band ? t('Mittenfrequenz', 'Center frequency') : t('Grenzfrequenz', 'Cutoff frequency');
   const slide = (position: number) => {
-    const hz = Number((10 ** position).toPrecision(6));
-    change(Math.max(target.min, Math.min(target.max, hz)));
+    const hz = frequencyAt(position, target.min, target.max, scale);
+    const rounded = position === 0 || position === 1 ? hz : Number(hz.toPrecision(6));
+    change(Math.max(target.min, Math.min(target.max, rounded)));
   };
   const toggle = (
     <label className="live-enable">
@@ -103,10 +106,17 @@ export function useLiveTuning(base: Compiled, bank: boolean) {
           </option>)}
         </select>}
         <span>{label}</span>
-        <input className="live-frequency" aria-label={label} type="range"
-          min={Math.log10(target.min)} max={Math.log10(target.max)} step="0.001"
-          value={Math.log10(frequency)} aria-valuetext={format(frequency)}
-          onChange={e => slide(+e.target.value)} />
+        <div className="live-slider">
+          <input className="live-frequency" aria-label={label} type="range"
+            min={0} max={1} step="0.0001" disabled={target.min === target.max}
+            value={target.min === target.max ? 0 : frequencyPosition(frequency, target.min, target.max, scale)}
+            aria-valuetext={format(frequency)} onChange={e => slide(+e.target.value)} />
+          <select aria-label={t('Skala der Live-Abstimmung', 'Live tuning scale')}
+            value={scale} onChange={e => setScale(e.target.value as FrequencyScale)}>
+            <option value="log">{t('Logarithmisch', 'Logarithmic')}</option>
+            <option value="linear">{t('Linear', 'Linear')}</option>
+          </select>
+        </div>
         <FrequencyInput key={inputRevision} label={label} value={frequency} min={target.min} max={target.max}
           unit={unit} onUnitChange={setUnit} onChange={change} />
         <button type="button" className="icon-button" title={t('Zurücksetzen', 'Reset') + ' · ' + format(target.reference)}

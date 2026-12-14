@@ -2,7 +2,7 @@ import { openDetachedView, type Destination } from '../lib/detached-window';
 import type { Frame } from './audio';
 import type { Transfer } from '../lib/filter-bank';
 import type { FftConfig } from './analysis';
-import type { Tap, View } from './plot';
+import type { Tap, View, LevelWindows } from './plot';
 
 export type Layout = 'overlay' | 'columns' | 'rows';
 export type ViewSettings = {
@@ -13,7 +13,7 @@ export type ViewSettings = {
   zoom: number;
   log: boolean;
   linear: boolean;
-  floor: number;
+  levelWindows: LevelWindows;
   auto: boolean;
   scale: number;
   autoTime: boolean;

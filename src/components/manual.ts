@@ -344,8 +344,8 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Live-Abstimmung', 'Live tuning'),
           t(
-            'Aktiviere die Live-Abstimmung neben der Abtastrate. Bei IIR und FIR folgen der Signalflussgraph und die Koeffizienten der Abstimmung, solange kein offener Entwurf in der Vorschau ist. Verschiebe beim Tief- oder Hochpass die Grenzfrequenz, beim Bandpass oder der Bandsperre die Mittenfrequenz. Der Schieber arbeitet logarithmisch. Für genaue Werte gibt es ein Eingabefeld. In einer Filterbank wählst du einen Block. Bei WDF zeigen die aufklappbaren Tabellen die aktuellen Bauteilwerte, Torwiderstände und Adaptor-Koeffizienten. Eine auf die Bezugsfrequenz eingestellte Vorverzerrung folgt der Verschiebung. Die Abstimmung ist temporär. Ausschalten stellt den ursprünglichen Filter wieder her.',
-            'Enable Live tuning next to the sample rate. For IIR and FIR, the graph and coefficients follow the adjustment unless you are previewing an unapplied design. Move the cutoff for a low-pass or high-pass, or the center frequency for a band-pass or band-stop. Use the logarithmic slider or type an exact value. In a filter bank, select one block. For WDF, expand the live tables to see component values, port resistances and adaptor coefficients. Prewarping matched to the reference follows the shift. Tuning is temporary. Switch it off to restore the original filter.',
+            'Aktiviere die Live-Abstimmung neben der Abtastrate. Bei IIR und FIR folgen der Signalflussgraph und die Koeffizienten der Abstimmung, solange kein offener Entwurf in der Vorschau ist. Verschiebe beim Tief- oder Hochpass die Grenzfrequenz, beim Bandpass oder der Bandsperre die Mittenfrequenz. Wähle neben dem Schieber „Logarithmisch“ für gleiche Frequenzverhältnisse oder „Linear“ für gleiche Schritte in Hertz. Beim Umschalten bleibt die Frequenz erhalten. Für genaue Werte gibt es ein Eingabefeld. In einer Filterbank wählst du einen Block. Bei WDF zeigen die aufklappbaren Tabellen die aktuellen Bauteilwerte, Torwiderstände und Adaptor-Koeffizienten. Eine auf die Bezugsfrequenz eingestellte Vorverzerrung folgt der Verschiebung. Die Abstimmung ist temporär. Ausschalten stellt den ursprünglichen Filter wieder her.',
+            'Enable Live tuning next to the sample rate. For IIR and FIR, the graph and coefficients follow the adjustment unless you are previewing an unapplied design. Move the cutoff for a low-pass or high-pass, or the center frequency for a band-pass or band-stop. Choose Logarithmic for equal frequency ratios or Linear for equal steps in hertz. Switching scales preserves the current frequency. You can also type an exact value. In a filter bank, select one block. For WDF, expand the live tables to see component values, port resistances and adaptor coefficients. Prewarping matched to the reference follows the shift. Tuning is temporary. Switch it off to restore the original filter.',
           ),
         ],
         [
@@ -428,6 +428,13 @@ export function manual(t: Translator): Chapter[] {
           t(
             'Beginne mit Hann. Flat Top hilft beim Ablesen einzelner Tonpegel. DC entfernen unterdrückt den Mittelwert. Log Hz spreizt tiefe Frequenzen. Die FFT zeigt Spitzenamplituden in FS oder dBFS, die Stereoanzeigen zeigen Effektivwerte. Ein voll ausgesteuerter Sinus hat 0 dBFS Spitze und etwa −3 dBFS RMS. Filter |S₂₁| ist die berechnete Referenz.',
             'Start with Hann. Flat Top helps measure an isolated tone. Remove DC suppresses the mean. Log Hz expands low frequencies. FFT shows peak amplitudes in FS or dBFS while stereo meters show RMS. A full-scale sine has a 0 dBFS peak and about −3 dBFS RMS. Filter |S₂₁| is the calculated reference.',
+          ),
+        ],
+        [
+          t('Frequenz und Pegel vergrößern', 'Zoom frequency and level'),
+          t(
+            'Ziehe unter dem Diagramm die beiden Frequenzgriffe oder markiere in der Gesamtansicht einen Ausschnitt. Ziehe den farbigen Abschnitt zum Verschieben. Links begrenzen zwei Griffe den sichtbaren Pegel. Im Spektrogramm ändern sie die Farbskala, bei der Wellenform den Ausschnitt der Amplitude. „Gesamt“ und der Rückstellpfeil setzen die Achsen getrennt zurück. Der Zoom funktioniert auch in der eingefrorenen Anzeige.',
+            'Drag the frequency handles below the plot or select an interval on the full track. Drag the colored section to pan. The two handles on the left set the displayed levels. They adjust the color scale in the spectrogram and the amplitude interval in waveform view. Full range and the reset arrow restore the axes independently. You can also zoom a frozen display.',
           ),
         ],
         [

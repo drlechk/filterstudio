@@ -20,7 +20,7 @@ import {
 import type { ToleranceSpec } from "../lib/types";
 import { toleranceIssueLabels } from "./ToleranceControls";
 import { attenuationAt, attenuationDb, attenuationPosition, attenuationValue, frequencyAt, frequencyPosition, frequencyTicks, linearTicks, lossRange, visibleFrequencySpan, type FrequencySpan } from "../lib/plot-scales";
-import { FrequencyZoom } from "./FrequencyZoom";
+import { RangeZoom } from "./RangeZoom";
 import { PlotScaleControls, type PlotScaleProps } from "./PlotScaleControls";
 
 type Response = { fRef?: number; evaluate: (f: number) => { s21: Complex } };
@@ -102,7 +102,7 @@ export function TolerancePlot({
     formatEngineering(v, "Hz", precision, language === "de" ? "de-DE" : "en-US");
   const tickLabel = (f: number) => normalized ? number(f / reference, digits) : engineering(f);
   const zoomControl = (label: string) => (
-    <FrequencyZoom label={label} domain={domain} view={view} scale={frequencyScale} edges={edges}
+    <RangeZoom label={label} domain={domain} view={view} scale={frequencyScale} edges={edges}
       format={f => normalized ? "Ω " + number(f / reference, 8) : engineering(f, 8)}
       onChange={next => { setHover(null); setZoom(next); }} />
   );
