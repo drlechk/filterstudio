@@ -2,6 +2,7 @@ import { openDetachedView, type Destination } from '../lib/detached-window';
 import type { Frame } from './audio';
 import type { Transfer } from '../lib/filter-bank';
 import type { FftConfig } from './analysis';
+import type { MarkerOperation } from './markers';
 import type { Tap, View, LevelWindows } from './plot';
 
 export type Layout = 'overlay' | 'columns' | 'rows';
@@ -18,16 +19,21 @@ export type ViewSettings = {
   scale: number;
   autoTime: boolean;
   duration: number;
+  historySeconds: number;
+  plotHeight?: number;
   min: number;
   max: number;
   reference: boolean;
   amplitude: boolean;
   pair: number[];
+  operation: MarkerOperation;
   markers: number[];
   layouts: Partial<Record<View, Layout>>;
 };
 export type Snapshot = {
   name: string;
+  filterLabel: string;
+  sourceLabel: string;
   analysis: Transfer;
   rate: number;
   transient: boolean;

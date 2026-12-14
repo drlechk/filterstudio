@@ -9,7 +9,7 @@ export function QuickSources({ sources, rate, change, layerNames, onSimulator }:
   rate: number;
   change: (next: Source[]) => void;
   layerNames: LayerNames;
-  onSimulator: () => void;
+  onSimulator?: () => void;
 }) {
   const { t } = usePreferences();
   const names = useSourceNames();
@@ -115,10 +115,15 @@ export function QuickSources({ sources, rate, change, layerNames, onSimulator }:
             )}
             <SourceFields key={source.id} source={source} rate={rate} set={set} />
           </div>
-          <button className="quick-source-more" onClick={onSimulator}>
-            {t('Weitere Optionen und Analyse im Simulator', 'More options and analysis in Simulator')}
-            <ArrowRight size={15} />
-          </button>
+          {onSimulator && (
+            <button className="quick-source-more" onClick={() => {
+              card.current?.hidePopover();
+              onSimulator();
+            }}>
+              {t('Weitere Optionen und Analyse im Simulator', 'More options and analysis in Simulator')}
+              <ArrowRight size={15} />
+            </button>
+          )}
         </>}
       </section>
     </>

@@ -20,7 +20,6 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
-  CircleHelp,
   Code2,
   Download,
   FileJson,
@@ -2140,17 +2139,11 @@ const FilterWorkspace = memo(function FilterWorkspace({
               {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
             </button>
           </div>
-          <span className="local-status">
-            <i /> {remoteConnected ? t("API/MCP verbunden", "API/MCP connected") : t("Lokal im Browser", "Runs in your browser")}
-          </span>
-          <button
-            className="icon-button help-button"
-            title={t("Hilfe und Grundlagen", "Help and fundamentals")}
-            aria-label={t("Hilfe und Grundlagen", "Help and fundamentals")}
-            onClick={() => openManual("start")}
-          >
-            <CircleHelp size={19} />
-          </button>
+          {remoteConnected && (
+            <span className="local-status">
+              <i /> {t("API/MCP verbunden", "API/MCP connected")}
+            </span>
+          )}
           <button
             className="button secondary"
             onClick={() => fileRef.current?.click()}
@@ -2273,8 +2266,8 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </div>
           </>}
         </div>
-        {!simulating && <div ref={setTransport} className="composer-transport" />}
-        {!bankVisible && !project.digital && <div className="project-summary">
+        <div ref={setTransport} className="composer-transport" />
+        {!bankVisible && !project.digital && <div className="project-summary" role="group" aria-label={t("Filtereigenschaften", "Filter properties")}>
           <span>
             <b>{formatEngineering(project.settings.cutoff, "Hz")}</b>{" "}
             {projectBand
@@ -2298,6 +2291,9 @@ const FilterWorkspace = memo(function FilterWorkspace({
       <Suspense fallback={simulating ? <div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div> : null}>
         <Simulator onTunedBlock={setTunedBlock} active={active} visible={simulating} transport={transport} project={project}
           bank={bankVisible && !!project.bank} setBank={setRunBank} onPlaying={setPlayingBank}
+          filterLabel={project.digital ? responseLabels[project.digital.response] : matchesPrototype
+            ? title + " · " + t(`${filterDegree(project.settings)}. Ordnung`, `Order ${filterDegree(project.settings)}`)
+            : t("Eigener Filterentwurf", "Custom filter design")}
           pending={generatorDirty} onComposer={() => setMode?.("composer")} onSimulator={() => simulate(bankVisible)} />
       </Suspense>
       <main className="studio-layout" inert={!analogVisible} aria-hidden={!analogVisible}>

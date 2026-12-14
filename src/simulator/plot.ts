@@ -1,6 +1,6 @@
 import { markerName, markerColor } from './markers';
 import { formatEngineering } from '../lib/network';
-import { db, type Pair } from './analysis';
+import { db, hold, type Pair } from './analysis';
 import type { FrequencySpan } from '../lib/plot-scales';
 
 export const levelDomains = {
@@ -21,7 +21,7 @@ export function levelAt(levels: FrequencySpan, position: number) {
   return levels.min + (levels.max - levels.min) * position;
 }
 
-export type View = 'line' | 'bars' | 'waterfall' | 'scope' | 'sweep' | 'off';
+export type View = 'line' | 'bars' | 'spectrogram' | 'waterfall' | 'scope' | 'sweep' | 'off';
 export type Tap = 'both' | 'in' | 'out';
 export type Plot = {
   view: View;
@@ -37,6 +37,46 @@ export type Plot = {
   horizontal: boolean;
 };
 export type History = { values: Pair; bins: Pair; end: number }[];
+const historyLimit = 120;
+
+export function historyValues(plot: Plot, bins: Pair): Pair {
+  return [reduceBins(plot, bins[0], 512), reduceBins(plot, bins[1], 512)];
+}
+
+// Retain full FFT bins for frequency zoom. Combine longer exposures by peak
+// instead of skipping short events or allocating one spectrum per FFT.
+export function appendHistory(history: History, plot: Plot, rows: Pair, end: number, span: number) {
+  const bucket = (sample: number) => Math.floor(sample * historyLimit / span);
+  const last = history.at(-1);
+  if (last && bucket(last.end) === bucket(end)) {
+    hold(last.bins, rows);
+    last.values = historyValues(plot, last.bins);
+    last.end = end;
+    return;
+  }
+  history.push({ end, bins: hold(undefined, rows), values: historyValues(plot, rows) });
+  if (history.length > historyLimit) {
+    // When the user extends the time span, group the earlier, finer samples too.
+    let write = 0;
+    for (const row of history) {
+      const prev = history[write - 1];
+      if (prev && bucket(prev.end) === bucket(row.end)) {
+        hold(prev.bins, row.bins);
+        hold(prev.values, row.values);
+        prev.end = row.end;
+      } else history[write++] = row;
+    }
+    history.length = write;
+    if (write > historyLimit) history.shift();
+  }
+}
+
+export function timeSlices(history: History, span: number) {
+  const now = history.at(-1)?.end ?? 0;
+  return history.filter(row => now - row.end <= span)
+    .map(row => ({ values: row.values, age: (now - row.end) / span }));
+}
+
 export const frequency = (plot: Plot, x: number) =>
   plot.log ? plot.min * (plot.max / plot.min) ** x : plot.min + x * (plot.max - plot.min);
 export function axis(plot: Plot, x: number) {
@@ -46,7 +86,7 @@ export function bin(plot: Plot, x: number) {
   return Math.round(axis(plot, x) / plot.step);
 }
 
-const heat = ['#11172d', '#2a3f77', '#256c88', '#41988a', '#b6c977', '#f4c160', '#f57148', '#fff2dd'];
+export const heat = ['#11172d', '#2a3f77', '#256c88', '#41988a', '#b6c977', '#f4c160', '#f57148', '#fff2dd'];
 export const gradient = `linear-gradient(to right,${heat.join(',')})`;
 const palette = Array.from({ length: 256 }, (_, i) => {
   const x = (i / 255) * (heat.length - 1),
@@ -61,10 +101,54 @@ const palette = Array.from({ length: 256 }, (_, i) => {
 // CSS-colored rectangle is costly, especially with two synchronized panels.
 const rasters = new WeakMap<HTMLCanvasElement, { buffer: HTMLCanvasElement; pixels: ImageData }>();
 
-export function bounds(canvas: HTMLCanvasElement) {
+export function bounds(canvas: Pick<HTMLCanvasElement, 'clientWidth' | 'clientHeight'>, view: View) {
   const small = canvas.clientWidth < 225;
   const left = small ? 36 : 51;
-  return { left, width: canvas.clientWidth - left - (small ? 10 : 19), top: 26, height: canvas.clientHeight - 58 };
+  const width = canvas.clientWidth - left - (small ? 10 : 19);
+  const height = canvas.clientHeight - 58;
+  const dx = view === 'waterfall' ? width * 0.18 : 0;
+  const dy = view === 'waterfall' ? height * 0.43 : 0;
+  return { left, width: width - dx, top: 26 + dy, height: height - dy, dx, dy };
+}
+
+function spectrogram(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, area: ReturnType<typeof bounds>,
+  slices: ReturnType<typeof timeSlices>, historyLength: number, channel: number, relative: (value: number) => number) {
+  if (!slices.length) return;
+  const { left, top, width, height } = area;
+  const columns = slices[0].values[channel].length;
+  let raster = rasters.get(canvas);
+  if (!raster) {
+    const buffer = document.createElement('canvas');
+    buffer.width = columns;
+    buffer.height = historyLimit;
+    raster = { buffer, pixels: new ImageData(columns, historyLimit) };
+    rasters.set(canvas, raster);
+  }
+  const { buffer, pixels } = raster;
+  let k = 0;
+  for (const slice of slices) {
+    for (const v of slice.values[channel]) {
+      const rgb = palette[Math.round(255 * Math.max(0, Math.min(1, relative(v))))];
+      pixels.data[k++] = rgb[0];
+      pixels.data[k++] = rgb[1];
+      pixels.data[k++] = rgb[2];
+      pixels.data[k++] = 255;
+    }
+  }
+  buffer.getContext('2d')!.putImageData(pixels, 0, 0);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  // A retained sample just outside the selected span can leave a partial
+  // interval at the bottom. Fill it once the full window has been recorded.
+  const recorded = slices.length < historyLength || slices.length === historyLimit && slices[0].age >= 0.98;
+  let bottom = recorded ? height : Math.min(height, Math.ceil(slices[0].age * height) + 1);
+  slices.forEach(({ age }, i) => {
+    const next = slices[i + 1];
+    const y = next ? Math.round((age + next.age) * height / 2) : 0;
+    if (bottom > y) ctx.drawImage(buffer, 0, i, columns, 1, left, top + y, width, bottom - y);
+    bottom = y;
+  });
+  ctx.restore();
 }
 
 export function draw(
@@ -74,25 +158,29 @@ export function draw(
   peaks: Pair | undefined,
   history: History,
   reference: Float32Array | undefined,
+  historySamples: number,
+  output?: { width: number; height: number; ratio: number; css: CSSStyleDeclaration },
 ) {
   const ctx = canvas.getContext('2d');
-  if (!ctx || !canvas.clientWidth) return;
-  const w = canvas.clientWidth,
-    h = canvas.clientHeight,
-    dpr = window.devicePixelRatio || 1;
+  const w = output?.width ?? canvas.clientWidth,
+    h = output?.height ?? canvas.clientHeight,
+    dpr = output?.ratio ?? (window.devicePixelRatio || 1);
+  if (!ctx || !w) return;
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const css = getComputedStyle(canvas);
+  const css = output?.css ?? getComputedStyle(canvas);
   const color = (name: string) => css.getPropertyValue('--' + name).trim();
   const colors = [color('trace-s11'), color('trace-s21')];
   const { view, tap, linear, levels } = plot;
   const scope = view === 'scope',
+    heatmap = view === 'spectrogram',
     waterfall = view === 'waterfall';
-  const { left, width, top, height } = bounds(canvas);
+  const area = bounds({ clientWidth: w, clientHeight: h }, view);
+  const { left, width, top, height, dx, dy } = area;
   const unit = scope || linear ? 'FS' : 'dBFS';
   const { min: yMin, max: yMax } = levels;
   const yDigits = Math.max(3, Math.ceil(Math.log10(Math.max(Math.abs(yMin), Math.abs(yMax)) / (yMax - yMin))) + 2);
@@ -109,61 +197,75 @@ export function draw(
   ctx.font = (w < 225 ? '9' : '11') + 'px "DM Sans Variable", sans-serif';
   ctx.textAlign = 'right';
   ctx.fillStyle = color('plot-label');
-  ctx.fillText(waterfall ? 'Δt' : unit, left - 9, top - 10);
-  if (!waterfall)
+  ctx.fillText(heatmap ? 'Δt' : unit, left - 9, top - 10);
+  if (!heatmap)
     for (let j = 0; j <= 6; j++) {
       const pos = top + (height * j) / 6;
       line(left, pos, left + width, pos, color('plot-grid'));
       ctx.fillText(String(+levelAt(levels, 1 - j / 6).toPrecision(yDigits)), left - 8, pos + 4, left - 9);
     }
+  const slices = heatmap || waterfall ? timeSlices(history, historySamples) : [];
+  const seconds = historySamples / plot.rate;
+  const channel = tap === 'in' ? 0 : 1;
+  if (heatmap) {
+    for (let j = 0; j <= 4; j++) {
+      const pos = top + height * j / 4;
+      line(left, pos, left + width, pos, color('plot-grid'));
+      ctx.fillText(formatEngineering(seconds * j / 4, 's', 3), left - 6, pos + 4, left - 7);
+    }
+  }
   const digits = scope ? 3 : Math.max(3, Math.ceil(Math.log10(plot.max / (plot.max - plot.min))) + 2);
   const ticks = Math.max(1, Math.min(10, Math.floor(width / 82)));
   for (let i = 0; i <= ticks; i++) {
     const x = left + (width * i) / ticks;
     line(x, top, x, top + height, color('plot-grid'));
+    if (waterfall) {
+      line(x, top + height, x + dx, top + height - dy, color('plot-grid'));
+      line(x + dx, top - dy, x + dx, top + height - dy, color('plot-grid-minor'));
+    }
     ctx.textAlign = i === ticks ? 'right' : w < 225 && i === 0 ? 'left' : 'center';
     ctx.fillText(formatEngineering(axis(plot, i / ticks), scope ? 's' : 'Hz', digits), x, h - 10);
   }
-  if (waterfall && history.length) {
-    const ch = tap === 'in' ? 0 : 1;
-    const columns = history[0].values[ch].length;
-    let raster = rasters.get(canvas);
-    if (!raster) {
-      const buffer = document.createElement('canvas');
-      buffer.width = columns;
-      buffer.height = 100;
-      raster = { buffer, pixels: new ImageData(columns, 100) };
-      rasters.set(canvas, raster);
-    }
-    const { buffer, pixels } = raster;
-    const rasterHeight = (height * history.length) / 100;
-    let k = 0;
-    for (let i = history.length - 1; i >= 0; i--) {
-      const row = history[i].values[ch];
-      for (let j = 0; j < columns; j++) {
-        const rgb = palette[Math.round(255 * Math.max(0, Math.min(1, relative(row[j]))))];
-        pixels.data[k++] = rgb[0];
-        pixels.data[k++] = rgb[1];
-        pixels.data[k++] = rgb[2];
-        pixels.data[k++] = 255;
+  if (heatmap) spectrogram(canvas, ctx, area, slices, history.length, channel, relative);
+  if (waterfall) {
+    const floor = top + height;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    // Draw back to front, hiding the lower part of each previous spectrum.
+    // The full-resolution live trace and markers use the front axes below.
+    let previous = Infinity;
+    for (const { age, values } of slices) {
+      if (!age || (previous - age) * dy < 3) continue;
+      previous = age;
+      const x = left + age * dx, offset = age * dy;
+      const trace = values[channel];
+      const path = new Path2D();
+      for (let i = 0; i < trace.length; i++) {
+        const pos = Math.min(floor, Math.max(top, y(trace[i])));
+        path.lineTo(x + width * (i + 0.5) / trace.length, pos - offset);
       }
+      ctx.fillStyle = color('surface');
+      const area = new Path2D(path);
+      area.lineTo(x + width, floor - offset);
+      area.lineTo(x, floor - offset);
+      ctx.fill(area);
+      ctx.fillStyle = ctx.strokeStyle = colors[channel];
+      ctx.globalAlpha = 0.12 - 0.08 * age;
+      ctx.fill(area);
+      ctx.globalAlpha = 0.85 - 0.55 * age;
+      ctx.stroke(path);
+      ctx.globalAlpha = 1;
     }
-    buffer.getContext('2d')!.putImageData(pixels, 0, 0);
-    ctx.drawImage(buffer, 0, 0, columns, history.length, left, top, width, rasterHeight);
+    ctx.restore();
     ctx.textAlign = 'right';
-    ctx.fillText('0 s', left - 6, top + 8);
-    if (rasterHeight > 30)
-      ctx.fillText(
-        formatEngineering((history.at(-1)!.end - history[0].end) / plot.rate, 's', 2),
-        left - 6,
-        top + rasterHeight,
-      );
+    ctx.fillText('Δt ' + formatEngineering(seconds, 's', 3), left + width + dx, floor - dy + 17);
+    if (dx > 55) ctx.fillText('0 s', left + width + 27, floor + 4);
   }
   ctx.save();
   ctx.beginPath();
   ctx.rect(left, top - 1, width, height + 2);
   ctx.clip();
-  if (!waterfall) {
+  if (!heatmap) {
     if (reference) {
       ctx.lineWidth = 1.6;
       ctx.strokeStyle = color('trace-s22');

@@ -534,9 +534,6 @@ button svg {
   color: var(--accent);
   background: var(--accent-soft);
 }
-.help-button {
-  margin: 0 3px;
-}
 .export-container {
   position: relative;
 }
@@ -629,13 +626,22 @@ h1 {
 }
 .project-summary {
   display: flex;
-  gap: 30px;
+  gap: 0;
   margin-left: auto;
+  padding: 9px 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  box-shadow: 0 2px 5px var(--shadow-soft);
+}
+.project-summary > span + span {
+  border-left: 1px solid var(--border);
 }
 .project-summary > span {
   font-size: 11px;
   color: var(--text-muted);
-  min-width: 72px;
+  padding-inline: 16px;
+  min-width: 74px;
 }
 .project-summary b {
   display: block;
@@ -2549,17 +2555,11 @@ td:last-child {
   .csv-button {
     display: none;
   }
-  .project-summary {
-    gap: 18px;
-  }
 }
 @media (max-width: 900px) {
   .app-header {
     gap: 25px;
     height: 65px;
-  }
-  .app-header nav {
-    display: none;
   }
   .studio-layout {
     grid-template-columns: 225px minmax(0, 1fr);
@@ -2687,9 +2687,6 @@ td:last-child {
     font-size: 11px;
     padding: 9px;
     gap: 5px;
-  }
-  .help-button {
-    display: none;
   }
   h1 {
     font-size: 21px;
@@ -3236,10 +3233,7 @@ textarea::placeholder {
 @media (max-width: 1280px) {
   .app-header .local-status { display: none; }
 }
-@media (min-width: 901px) and (max-width: 1030px) {
-  .app-header nav .nav-item:last-child { display: none; }
-}
-@media (max-width: 970px) {
+@media (max-width: 1080px) {
   .app-header {
     height: auto;
     flex-wrap: wrap;
@@ -3273,9 +3267,6 @@ textarea::placeholder {
   .app-header .local-status { display: none; }
   .app-header nav { gap: 18px; }
 }
-@media (max-width: 1160px) {
-  .app-header nav .nav-item:last-child { display: none; }
-}
 @media (max-width: 1000px) {
   .app-header { gap: 9px; }
   .app-header nav { gap: 10px; }
@@ -3285,12 +3276,16 @@ textarea::placeholder {
   .app-header .brand { font-size: 20px; }
 }
 
-/* Keep the manual directly accessible when the full navigation is condensed. */
-@media (max-width: 650px) {
-  .app-header .help-button {
-    display: inline-flex;
-    grid-column: 1;
-    grid-row: 2;
-    justify-self: end;
+@media (max-width: 460px) {
+  .app-header nav {
+    justify-content: space-between;
+    gap: 4px;
+    height: 50px;
+  }
+  .app-header .nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    font-size: 11px;
   }
 }

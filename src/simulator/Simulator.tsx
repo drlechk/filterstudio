@@ -6,9 +6,9 @@ import type { Project } from '../lib/types';
 import { formatEngineering } from '../lib/network';
 import { blockRate, blockEdge, compileFilter, branchesFor, type CompiledBlock, type Compiled } from '../lib/filter-bank';
 import { fileInfo, radioInfo, type MediaInfo } from './media-info';
-import { Sources, newSource, type LayerNames } from './Sources';
+import { Sources, newSource, useSourceNames, type LayerNames } from './Sources';
 import { QuickSources } from './QuickSources';
-import { audioEngine, audioRates, canListen, external, frame, sweep, type Source } from './audio';
+import { audioEngine, audioRates, canListen, external, frame, sweep, tonal, type Source } from './audio';
 import { clockInput, incomplete, sourceTransition, signals, startSession, requestMicrophone } from './session';
 import { db, level } from './analysis';
 import { AnalyzerFeed } from './feed';
@@ -21,6 +21,7 @@ type Props = {
   bank: boolean;
   setBank: (value: boolean) => void;
   pending: boolean;
+  filterLabel: string;
   onComposer: () => void;
   onSimulator: () => void;
   active: boolean;
@@ -32,11 +33,12 @@ type Props = {
 
 // The live audio clock belongs to the session. A draft can change the next
 // project's clock or temporarily disconnect the circuit while audio continues.
-type Playback = { bank: boolean; auto: boolean; projectRate: number; compiled: Compiled };
+type Playback = { filterLabel: string; bank: boolean; auto: boolean; projectRate: number; compiled: Compiled };
 
 export default function Simulator({
   project,
   pending,
+  filterLabel,
   bank: requestedBank,
   setBank,
   onComposer,
@@ -103,35 +105,34 @@ export default function Simulator({
   const compiled = result.compiled ?? playback?.compiled;
   useLayoutEffect(() => {
     if (playback && result.compiled && result.compiled !== playback.compiled)
-      setPlayback({ ...playback, compiled: result.compiled });
-  }, [playback, result.compiled]);
+      setPlayback({ ...playback, filterLabel, compiled: result.compiled });
+  }, [playback, result.compiled, filterLabel]);
   const notice =
     playback && result.error
       ? t('Letzter gültiger Filter läuft. ', 'Last valid filter is running. ') + translate(result.error)
       : playback && !override && nextRate !== projectRate
         ? t('Neue Abtastrate ab dem nächsten Start.', 'New sample rate applies on next start.')
         : '';
+  const targetControl = project.bank && (
+    <label>
+      {t('Simulation von', 'Simulate')}{' '}
+      <select
+        value={bank ? 'bank' : 'filter'}
+        onChange={(e) => {
+          setPlayback(undefined);
+          setBank(e.target.value === 'bank');
+        }}
+      >
+        <option value="filter">Composer · {project.digital?.kind ?? 'WDF'}</option>
+        <option value="bank">
+          {t('Filterbank', 'Filter bank')} · {project.bank.branches.length} Σ
+        </option>
+      </select>
+    </label>
+  );
   return (
     <main className="sim" hidden={!visible || !active}>
-      {project.bank && (
-        <div className="sim-target">
-          <label>
-            {t('Simulation von', 'Simulate')}{' '}
-            <select
-              value={bank ? 'bank' : 'filter'}
-              onChange={(e) => {
-                setPlayback(undefined);
-                setBank(e.target.value === 'bank');
-              }}
-            >
-              <option value="filter">Composer · {project.digital?.kind ?? 'WDF'}</option>
-              <option value="bank">
-                {t('Filterbank', 'Filter bank')} · {project.bank.branches.length} Σ
-              </option>
-            </select>
-          </label>
-        </div>
-      )}
+      {!compiled && targetControl && <div className="sim-target">{targetControl}</div>}
       {pending && !bank && !project.digital && (
         <p className="sim-note">
           {t(
@@ -149,6 +150,7 @@ export default function Simulator({
         <Runner
           key={String(bank) + ':' + override}
           base={compiled}
+          filterLabel={result.compiled ? filterLabel : playback!.filterLabel}
           onTunedBlock={onTunedBlock}
           visited={visited}
           visible={visible}
@@ -176,6 +178,7 @@ export default function Simulator({
               }
             }
           }}
+          targetControl={targetControl}
           rateControl={
             <select
               aria-label={t('Abtastrate', 'Sample rate')}
@@ -246,9 +249,11 @@ function Runner({
   feed,
   project,
   base,
+  filterLabel,
   auto,
   bank,
   target,
+  targetControl,
   rateControl,
   active,
   sources,
@@ -271,9 +276,11 @@ function Runner({
   layerNames: LayerNames;
   renameLayer: (id: number, name: string) => void;
   base: Compiled;
+  filterLabel: string;
   auto: boolean;
   bank: boolean;
   target: string;
+  targetControl: React.ReactNode;
   rateControl: React.ReactNode;
   active: boolean;
 }) {
@@ -355,9 +362,26 @@ function Runner({
   }, [active, visited, visible, running, model, sources]);
   const previewLevels = useMemo(() => preview?.map(level), [preview]);
 
+  const sourceNames = useSourceNames();
   const snapshot = useMemo(() => {
     const selected = sources.filter((s) => s.enabled);
+    const hz = (f: number) => formatEngineering(f, 'Hz', 6);
+    const sourceLabel = selected.map(s => {
+      const tone = sweep(s.kind) ? ` · ${hz(s.frequency)} → ${hz(s.end)} · ${s.seconds} s`
+        : tonal(s.kind) ? ' · ' + hz(s.frequency) : '';
+      return sourceNames[s.kind] + tone + ' · ' + +(s.level * 100).toPrecision(4) + '%';
+    }).join(' / ');
+    const stage = tuning.compiled.paths[0].chain[0];
+    const d = stage.digital;
+    const filter = bank ? tuning.compiled.paths.map(({ chain, gain }) =>
+      gain + ' × [' + chain.map(b => b.digital ? b.digital.kind + ' ' + b.digital.response + ' ' + hz(b.digital.cutoff) : b.block.name).join(' → ') + ']',
+    ).join(' + ') : d
+      ? [filterLabel, d.kind === 'FIR' ? d.taps + ' taps · ' + d.window : 'n = ' + d.order,
+          hz(d.cutoff) + (d.response.startsWith('band') ? ' – ' + hz(d.upper) : '')].join(' · ')
+      : [filterLabel, hz(stage.block.settings.cutoff), stage.block.settings.impedance + ' Ω'].join(' · ');
     return {
+      filterLabel: filter + (tuning.compiled !== base && tuning.frequency ? ' · ' + t('Live-Abstimmung', 'Live tuning') + ' ' + hz(tuning.frequency) : ''),
+      sourceLabel,
       name: project.name + ' · ' + target,
       rate,
       analysis,
@@ -367,7 +391,7 @@ function Runner({
       sweepReady: selected.length === 1 && sweep(selected[0].kind),
       sourceKey: selected.map((s) => [s.id, s.kind, s.layer, s.layerOp, s.op].join('.')).join(','),
     };
-  }, [project.name, target, rate, analysis, model, preview, running, sources]);
+  }, [project.name, target, rate, analysis, preview, running, sources, bank, filterLabel, tuning.compiled, base, tuning.frequency, t]);
   useLayoutEffect(() => {
     feed.publish(snapshot);
   }, [feed, snapshot]);
@@ -376,7 +400,7 @@ function Runner({
   async function start(initial = controls) {
     setError('');
     setStatus('starting');
-    setPlayback({ bank, auto, projectRate, compiled: base });
+    setPlayback({ filterLabel, bank, auto, projectRate, compiled: base });
     let last = 0;
     const fail = (message: string) => {
       stop();
@@ -418,7 +442,7 @@ function Runner({
           note += formatEngineering(inputRate, 'Hz', 6) + t(' nicht nutzbar → ', ' unavailable → ');
         }
         setDetected({ label: note, radio });
-        setPlayback({ bank, auto, projectRate, compiled: compiled.model.sampleRate === rate ? base : compiled });
+        setPlayback({ filterLabel, bank, auto, projectRate, compiled: compiled.model.sampleRate === rate ? base : compiled });
         adjusted = fitSources(initial.sources, compiled.model.sampleRate);
         setSources(adjusted);
       }
@@ -536,33 +560,75 @@ function Runner({
   return (
     <div className="studio-layout">
       {active &&
-        !visible &&
         transport &&
         createPortal(
           <>
             <div className="composer-playback" role="group" aria-label={t('Wiedergabe und Abstimmung', 'Playback and tuning')}>
-              <div className="composer-status" aria-live="polite">
-                <strong className={status === 'live' ? 'sim-live' : ''}>{running ? state : 'Simulator'}</strong>
-                <span>
-                  {target} · {formatEngineering(rate, 'Hz', 6)}
-                  {running && enabled.some((s) => s.kind === 'mic') ? ' · Mic' : ''}
-                </span>
+              <div className="playback-row">
+                <div className="composer-status" aria-live="polite">
+                  <strong className={status === 'live' ? 'sim-live' : ''}>{visible || running ? state : 'Simulator'}</strong>
+                  <span>
+                    {target} · {formatEngineering(rate, 'Hz', 6)}
+                    {running && enabled.some((s) => s.kind === 'mic') ? ' · Mic' : ''}
+                  </span>
+                </div>
+                {tuning.toggle}
+                <div className="sim-monitor">
+                  {mute}
+                  <input
+                    disabled={!audible}
+                    aria-label={t('Lautstärke', 'Volume')}
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={volume * 100}
+                    onChange={(e) => {
+                      setVolume(+e.target.value / 100);
+                      setMuted(false);
+                    }}
+                  />
+                  <output>{muted ? t('Stumm', 'Muted') : Math.round(volume * 100) + ' %'}</output>
+                </div>
+                <div className="composer-controls">
+                  <QuickSources
+                    sources={sources}
+                    rate={rate}
+                    change={change}
+                    layerNames={layerNames}
+                    onSimulator={visible ? undefined : onSimulator}
+                  />
+                  {toggle}
+                </div>
               </div>
-              {tuning.toggle}
-              <div className="composer-controls">
-                {audible && mute}
-                <QuickSources
-                  sources={sources}
-                  rate={rate}
-                  change={change}
-                  layerNames={layerNames}
-                  onSimulator={onSimulator}
-                />
-                {toggle}
-              </div>
+              {visible && (
+                <div className="sim-transport">
+                  {targetControl}
+                  <label>{t('Abtastrate', 'Sample rate')} {rateControl}</label>
+                  {auto && <span>
+                    {detected?.label ?? t('Beim Start · ', 'On start · ')}
+                    {formatEngineering(rate, 'Hz', 6)}
+                  </span>}
+                  <label>
+                    {t('Abhören', 'Monitor')}
+                    <select
+                      disabled={!audible}
+                      aria-label={t('Abhören', 'Monitor')}
+                      value={dry ? 'in' : 'out'}
+                      onChange={(e) => setDry(e.target.value === 'in')}
+                    >
+                      <option value="out">
+                        {output} · {target}
+                      </option>
+                      <option value="in">
+                        {input} · {t('Direkt', 'Dry')}
+                      </option>
+                    </select>
+                  </label>
+                </div>
+              )}
             </div>
             {tuning.panel}
-            {hint && <small role="status">{hint}</small>}
+            {!visible && hint && <small role="status">{hint}</small>}
           </>,
           transport,
         )}
@@ -577,48 +643,6 @@ function Runner({
       />
       <div className="sim-main">
         <section className="sim-card">
-          <div className="sim-transport">
-            {toggle}
-            <strong className={status === 'live' ? 'sim-live' : ''}>{state}</strong>
-            {rateControl}
-            {auto && (
-              <span>
-                {detected?.label ?? t('Beim Start · ', 'On start · ')}
-                {formatEngineering(rate, 'Hz', 6)}
-              </span>
-            )}
-            {visible && tuning.toggle}
-            <div className="sim-monitor">
-              <select
-                disabled={!audible}
-                aria-label={t('Abhören', 'Monitor')}
-                value={dry ? 'in' : 'out'}
-                onChange={(e) => setDry(e.target.value === 'in')}
-              >
-                <option value="out">
-                  {output} · {target}
-                </option>
-                <option value="in">
-                  {input} · {t('Direkt', 'Dry')}
-                </option>
-              </select>
-              {mute}
-              <input
-                disabled={!audible}
-                aria-label={t('Lautstärke', 'Volume')}
-                type="range"
-                min="0"
-                max="100"
-                value={volume * 100}
-                onChange={(e) => {
-                  setVolume(+e.target.value / 100);
-                  setMuted(false);
-                }}
-              />
-              <output>{muted ? t('Stumm', 'Muted') : Math.round(volume * 100) + ' %'}</output>
-            </div>
-          </div>
-          {visible && tuning.panel}
           {!audible && (
             <p className="sim-note">
               {t(

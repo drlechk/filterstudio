@@ -344,15 +344,15 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Live-Abstimmung', 'Live tuning'),
           t(
-            'Aktiviere die Live-Abstimmung neben der Abtastrate. Bei IIR und FIR folgen der Signalflussgraph und die Koeffizienten der Abstimmung, solange kein offener Entwurf in der Vorschau ist. Verschiebe beim Tief- oder Hochpass die Grenzfrequenz, beim Bandpass oder der Bandsperre die Mittenfrequenz. Wähle neben dem Schieber „Logarithmisch“ für gleiche Frequenzverhältnisse oder „Linear“ für gleiche Schritte in Hertz. Beim Umschalten bleibt die Frequenz erhalten. Für genaue Werte gibt es ein Eingabefeld. In einer Filterbank wählst du einen Block. Bei WDF zeigen die aufklappbaren Tabellen die aktuellen Bauteilwerte, Torwiderstände und Adaptor-Koeffizienten. Eine auf die Bezugsfrequenz eingestellte Vorverzerrung folgt der Verschiebung. Die Abstimmung ist temporär. Ausschalten stellt den ursprünglichen Filter wieder her.',
-            'Enable Live tuning next to the sample rate. For IIR and FIR, the graph and coefficients follow the adjustment unless you are previewing an unapplied design. Move the cutoff for a low-pass or high-pass, or the center frequency for a band-pass or band-stop. Choose Logarithmic for equal frequency ratios or Linear for equal steps in hertz. Switching scales preserves the current frequency. You can also type an exact value. In a filter bank, select one block. For WDF, expand the live tables to see component values, port resistances and adaptor coefficients. Prewarping matched to the reference follows the shift. Tuning is temporary. Switch it off to restore the original filter.',
+            'Aktiviere die Live-Abstimmung in der Wiedergabesteuerung. Bei IIR und FIR folgen der Signalflussgraph und die Koeffizienten der Abstimmung, solange kein offener Entwurf in der Vorschau ist. Verschiebe beim Tief- oder Hochpass die Grenzfrequenz, beim Bandpass oder der Bandsperre die Mittenfrequenz. Wähle neben dem Schieber „Logarithmisch“ für gleiche Frequenzverhältnisse oder „Linear“ für gleiche Schritte in Hertz. Beim Umschalten bleibt die Frequenz erhalten. Für genaue Werte gibt es ein Eingabefeld. In einer Filterbank wählst du einen Block. Bei WDF zeigen die aufklappbaren Tabellen die aktuellen Bauteilwerte, Torwiderstände und Adaptor-Koeffizienten. Eine auf die Bezugsfrequenz eingestellte Vorverzerrung folgt der Verschiebung. Die Abstimmung ist temporär. Ausschalten stellt den ursprünglichen Filter wieder her.',
+            'Enable Live tuning in the playback controls. For IIR and FIR, the graph and coefficients follow the adjustment unless you are previewing an unapplied design. Move the cutoff for a low-pass or high-pass, or the center frequency for a band-pass or band-stop. Choose Logarithmic for equal frequency ratios or Linear for equal steps in hertz. Switching scales preserves the current frequency. You can also type an exact value. In a filter bank, select one block. For WDF, expand the live tables to see component values, port resistances and adaptor coefficients. Prewarping matched to the reference follows the shift. Tuning is temporary. Switch it off to restore the original filter.',
           ),
         ],
         [
           t('Abhören oder messen', 'Monitor or measure'),
           t(
-            'Die Vorschau zeigt intern erzeugte Signale im Stillstand. Start verarbeitet fortlaufend. Wähle Eingang für das direkte Signal oder Ausgang für das gefilterte Signal. Stumm und Lautstärke wirken nur auf das Abhören. CLIP bedeutet, dass mindestens ein Spitzenwert Vollaussteuerung erreicht. Senke die Quell- oder Zweigpegel.',
-            'Preview shows generated signals while stopped. Start processes continuously. Choose Input for the dry mix or Output for the filtered signal. Mute and volume only affect monitoring. CLIP means a peak has reached full scale. Reduce source or branch levels.',
+            'Die Vorschau zeigt intern erzeugte Signale im Stillstand. Start verarbeitet fortlaufend. Wähle Eingang für das direkte Signal oder Ausgang für das gefilterte Signal. Stumm und Lautstärke gelten für beide Ansichten und wirken nur auf das Abhören. CLIP bedeutet, dass mindestens ein Spitzenwert Vollaussteuerung erreicht. Senke die Quell- oder Zweigpegel.',
+            'Preview shows generated signals while stopped. Start processes continuously. Choose Input for the dry mix or Output for the filtered signal. Mute and volume are shared between views and only affect monitoring. CLIP means a peak has reached full scale. Reduce source or branch levels.',
           ),
         ],
         [
@@ -419,8 +419,22 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Ansichten und Kanal', 'Views and channel'),
           t(
-            'Wähle links oder rechts und als Abgriff Eingang, Ausgang oder beide. Spektrum zeigt Frequenzlinien, Balken gruppieren die Werte, das Spektrogramm zeigt den zeitlichen Verlauf als Farben. Vergleiche beide Signale zusammen, links/rechts oder oben/unten. Spektrogramme bleiben getrennt. Aus blendet die Darstellung aus.',
-            'Pick left or right and select input, output or both. Spectrum shows frequency lines, Bars group values and Spectrogram shows changes over time in color. Compare both signals overlaid, side by side or stacked. Spectrograms stay separate. Off hides the display.',
+            'Wähle links oder rechts und als Abgriff Eingang, Ausgang oder beide. Spektrum zeigt Frequenzlinien, Balken gruppieren die Werte, das Spektrogramm zeigt den zeitlichen Verlauf als Farben. Vergleiche beide Signale zusammen, links/rechts oder oben/unten. Spektrogramm und Wasserfall zeigen beide Signale in getrennten Diagrammen. Aus blendet die Darstellung aus.',
+            'Pick left or right and select input, output or both. Spectrum shows frequency lines, Bars group values and Spectrogram shows changes over time in color. Compare both signals overlaid, side by side or stacked. Spectrogram and Waterfall show each signal in a separate plot. Off hides the display.',
+          ),
+        ],
+        [
+          t('Spektrogramm und Wasserfall', 'Spectrogram and Waterfall'),
+          t(
+            'Im Spektrogramm steht die Farbe für den Pegel. Die neueste Messung liegt oben. Im Wasserfall zeigt die Höhe den Pegel, die neueste Kurve liegt vorne. Wähle mit Zeitfenster zwischen 0,5 und 60 Sekunden. Bei langsamer Simulation steht die entsprechende Modellzeit daneben. Beide Ansichten teilen den Verlauf. Ein längeres Fenster füllt sich während der Aufnahme. Messpunkte beziehen sich auf das aktuelle Spektrum oder die gespeicherten Maxima.',
+            'In Spectrogram, color represents level and the newest spectrum is at the top. In Waterfall, height represents level and the newest trace is at the front. Set Time span from 0.5 to 60 seconds. Slowed simulations also show the corresponding model time. Both views share their history. Longer windows fill as data arrives. Markers refer to the current spectrum or held peaks.',
+          ),
+        ],
+        [
+          t('Diagrammhöhe anpassen', 'Resize plots'),
+          t(
+            'Ziehe den Griff unter dem Wasserfall oder Spektrogramm nach unten. Mit den Pfeiltasten kannst du die Höhe schrittweise ändern. Höhe zurücksetzen oder ein Doppelklick auf den Griff stellt die automatische Größe wieder her.',
+            'Drag the grip below the waterfall or spectrogram downwards. Use the arrow keys to adjust the height in steps. Reset height or double-click the grip to restore automatic sizing.',
           ),
         ],
         [
@@ -435,6 +449,13 @@ export function manual(t: Translator): Chapter[] {
           t(
             'Beginne mit Hann. Flat Top hilft beim Ablesen einzelner Tonpegel. DC entfernen unterdrückt den Mittelwert. Log Hz spreizt tiefe Frequenzen. Die FFT zeigt Spitzenamplituden in FS oder dBFS, die Stereoanzeigen zeigen Effektivwerte. Ein voll ausgesteuerter Sinus hat 0 dBFS Spitze und etwa −3 dBFS RMS. Filter |S₂₁| ist die berechnete Referenz.',
             'Start with Hann. Flat Top helps measure an isolated tone. Remove DC suppresses the mean. Log Hz expands low frequencies. FFT shows peak amplitudes in FS or dBFS while stereo meters show RMS. A full-scale sine has a 0 dBFS peak and about −3 dBFS RMS. Filter |S₂₁| is the calculated reference.',
+          ),
+        ],
+        [
+          t('Werte unter dem Spektrum', 'Readings below the spectrum'),
+          t(
+            'Für Eingang und Ausgang siehst du jeweils die stärkste Frequenzlinie im sichtbaren Bereich und ihren Spitzenpegel. Der Filter kann die stärkste Komponente so weit dämpfen, dass am Ausgang eine andere Frequenz dominiert. Das FFT-Raster erklärt kleine Abweichungen von der eingestellten Tonfrequenz. Bei 48 kHz und 4096 FFT-Punkten liegt die nächste Linie zu 1 kHz bei rund 996 Hz.',
+            'Each reading shows the strongest frequency bin in the visible range and its peak level. The filter can attenuate the dominant input tone enough for a different frequency to dominate the output. The FFT grid explains small offsets from the source frequency. At 48 kHz with 4096 FFT points, the closest bin to 1 kHz is about 996 Hz.',
           ),
         ],
         [
@@ -460,8 +481,29 @@ export function manual(t: Translator): Chapter[] {
         [
           t('A/B und weitere Punkte', 'A/B and more points'),
           t(
-            'Aktiviere A/B. Ein Klick ins Diagramm verschiebt den nächsten Messpunkt. Nutze die Regler zur Feinpositionierung und + Messpunkt für C, D und weitere Punkte. Wähle Bezugs- und Vergleichspunkt für die Differenz. Zoom grenzt den Frequenzbereich auf das Paar ein. Vollband setzt die Grenzen zurück. In der Wellenform misst du auch horizontale Amplituden.',
-            'Enable A/B. Click the plot to move the nearest cursor. Fine-tune with the sliders and use + Marker for C, D and more points. Select a reference and comparison point for the difference. Zoom restricts the frequency span to this pair. Full band restores the range. Waveform also supports horizontal amplitude markers.',
+            'Aktiviere A/B. Ein Klick ins Diagramm verschiebt den nächsten Messpunkt. Nutze die Regler zur Feinpositionierung und + Messpunkt für C, D und weitere Punkte. Wähle zwei Punkte und die gewünschte Verknüpfung. Zoom grenzt den Frequenzbereich auf das Paar ein. Vollband setzt die Grenzen zurück. In der Wellenform misst du auch horizontale Amplituden.',
+            'Enable A/B. Click the plot to move the nearest cursor. Fine-tune with the sliders and use + Marker for C, D and more points. Select two points and a marker operation. Zoom restricts the frequency span to this pair. Full band restores the range. Waveform also supports horizontal amplitude markers.',
+          ),
+        ],
+        [
+          t('Messpunkte vergleichen', 'Compare markers'),
+          t(
+            'Bei A → B ist A der Bezugspunkt. Die Differenz ist B − A, der Abstand ist immer positiv oder null. Das Verhältnis B / A verwendet lineare Amplituden, auch bei Anzeige in dBFS. Der Mittelwert ist das arithmetische Mittel in der angezeigten Einheit. Wähle den jeweils anderen Punkt, um die Reihenfolge zu tauschen. Ein Strich kennzeichnet fehlende oder undefinierte Werte.',
+            'For A → B, A is the reference. Difference gives B − A and Distance gives its absolute value. Ratio divides B by A using linear amplitudes even in dBFS mode. Mean averages the two values in the displayed unit. Select the opposite point to swap the order. A dash indicates missing or undefined values.',
+          ),
+        ],
+        [
+          t('Bandbreite, Güte und Steigung', 'Bandwidth, Q and slope'),
+          t(
+            'Setze die Punkte auf die gewünschten Bandgrenzen, etwa die beiden −3-dB-Punkte. Die Bandbreite ist der Frequenzabstand, die geometrische Mitte ist √(f₁ · f₂) und die Güte Q ist die Mittenfrequenz geteilt durch die Bandbreite. Die Steigung misst die Pegeländerung des jeweiligen Signals pro Oktave und Dekade. Sie hängt auch von der Quelle ab. Bei der Wellenform zeigt sie die Amplitudenänderung pro Sekunde.',
+            'Place the markers at the band edges, for example the two −3 dB points. Bandwidth is the frequency separation, the geometric center is √(f₁ · f₂) and Q is the center frequency divided by bandwidth. Slope measures each signal’s level change per octave and decade, so it also depends on the source. In waveform view it measures amplitude change per second.',
+          ),
+        ],
+        [
+          t('Diagramm als PNG speichern', 'Save the plot as PNG'),
+          t(
+            'PNG speichert die aktuelle Ansicht mit Achsen, Legende, Messpunkten, Filter, Quelle, Messparametern und lokaler Uhrzeit. Bei eingefrorener Anzeige gilt die Uhrzeit des Einfrierens. Die Datei enthält den Projektnamen. Prüfe ihn vor der Weitergabe.',
+            'PNG saves the current plot with axes, legend, markers, filter, source, measurement settings and local time. A frozen display uses the time it was frozen. The image includes the project name. Check it before sharing.',
           ),
         ],
         [

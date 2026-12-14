@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Columns2, Copy, Download, Pause, Play, Plus, Rows2, Ruler, Trash2, X } from 'lucide-react';
+import { Camera, GripHorizontal, RotateCcw, Columns2, Copy, Download, Info, Pause, Play, Plus, Rows2, Ruler, Trash2, X } from 'lucide-react';
 import { formatEngineering, magnitude } from '../lib/network';
+import { savePlot } from './plot-export';
+import { MarkerComparison } from './MarkerComparison';
 import { addMarker, markerColor, markerName, moveNearest, zoomMarkers } from './markers';
 import { frequencyUnits } from '../lib/frequency-units';
 import { usePreferences } from '../lib/preferences';
@@ -32,7 +34,8 @@ import {
   draw,
   frequency,
   gradient,
-  reduceBins,
+  appendHistory,
+  historyValues,
   type History,
   type Plot,
   type Tap,
@@ -56,12 +59,14 @@ export function Analyzer({
   running,
   feed,
   name,
+  filterLabel,
+  sourceLabel,
   initial,
   sweepReady,
   sourceKey,
   transient,
 }: Props) {
-  const { t, theme } = usePreferences();
+  const { t, theme, language, number } = usePreferences();
   const [view, setView] = useState<View>(initial?.view ?? 'line');
   const [tap, setTap] = useState<Tap>(initial?.tap ?? 'both');
   const [channel, setChannel] = useState(initial?.channel ?? 0);
@@ -76,14 +81,22 @@ export function Analyzer({
   const [scale, setScale] = useState(initial?.scale ?? 1);
   const [autoTime, setAutoTime] = useState(initial?.autoTime ?? false);
   const [duration, setDuration] = useState(initial?.duration ?? 512);
+  const [plotHeight, setPlotHeight] = useState(initial?.plotHeight);
+  const drag = useRef<{ start: number; height: number } | null>(null);
+  const [historySeconds, setHistorySeconds] = useState(initial?.historySeconds ?? 5);
+  const historySamples = historySeconds * clockRate(rate);
   const [requestedMin, setMin] = useState(initial?.min ?? 0);
   const [requestedMax, setMax] = useState(initial?.max ?? rate / 2);
   const [reference, setReference] = useState(initial?.reference ?? true);
   const [amplitude, setAmplitude] = useState(initial?.amplitude ?? false);
   const [reset, setReset] = useState(0);
+  const [showPeakInfo, setShowPeakInfo] = useState(false);
+  const [operation, setOperation] = useState<ViewSettings['operation']>(initial?.operation ?? 'difference');
   const [[from, to], setPair] = useState(initial?.pair ?? [0, 1]);
   const [markers, setMarkers] = useState<number[]>(initial?.markers ?? []);
   const [paused, setPaused] = useState(false);
+  const [exportError, setExportError] = useState(false);
+  const frozen = useRef<{ timestamp: Date; filterLabel: string; sourceLabel: string; name: string } | null>(null);
   const [recording, setRecording] = useState(false);
   const [held, setHeld] = useState(false);
   const [data, setData] = useState<Pair>();
@@ -91,8 +104,9 @@ export function Analyzer({
   const peaks = useRef<Pair | undefined>(undefined);
   const history = useRef<History>([]);
   const charts = useRef<HTMLDivElement>(null);
-  const [layouts, setLayouts] = useState<Partial<Record<View, Layout>>>(initial?.layouts ?? { waterfall: 'columns' });
-  const layout = tap === 'both' ? (layouts[view] ?? 'overlay') : 'overlay';
+  const timeView = view === 'waterfall' || view === 'spectrogram';
+  const [layouts, setLayouts] = useState<Partial<Record<View, Layout>>>(initial?.layouts ?? {});
+  const layout = tap === 'both' ? (layouts[view] ?? (timeView ? 'columns' : 'overlay')) : 'overlay';
   const panes: Tap[] = layout === 'overlay' ? [tap] : ['in', 'out'];
   const choices = [
     { id: 'overlay', label: t('Zusammen', 'Overlay'), Icon: Copy },
@@ -100,7 +114,6 @@ export function Analyzer({
     { id: 'rows', label: t('Oben / unten', 'Stacked'), Icon: Rows2 },
   ] as const;
   const scope = view === 'scope',
-    waterfall = view === 'waterfall',
     off = view === 'off';
   const sweep = view === 'sweep';
   const horizontal = scope && amplitude;
@@ -120,7 +133,8 @@ export function Analyzer({
   const modes: [View, string][] = [
     ['line', t('Spektrum', 'Spectrum')],
     ['bars', t('Balken', 'Bars')],
-    ['waterfall', t('Spektrogramm', 'Spectrogram')],
+    ['spectrogram', t('Spektrogramm', 'Spectrogram')],
+    ['waterfall', t('Wasserfall', 'Waterfall')],
     ['scope', t('Wellenform', 'Waveform')],
     ['sweep', t('Sweep-Pegel', 'Sweep levels')],
     ['off', t('Aus', 'Off')],
@@ -152,11 +166,14 @@ export function Analyzer({
         scale,
         autoTime,
         duration,
+        historySeconds,
+        plotHeight,
         min: requestedMin,
         max: requestedMax,
         reference,
         amplitude,
         pair: [from, to],
+        operation,
         markers,
         layouts,
       }),
@@ -209,15 +226,15 @@ export function Analyzer({
     setLevelWindows({ ...levelWindows, [mode]: span });
   }
   const curve = useMemo(() => {
-    if (!reference || scope || waterfall || off) return;
+    if (!reference || scope || timeView || off) return;
 
     return Float32Array.from({ length: 1025 }, (_, i) =>
       magnitude(analysis(Math.min(rate / 2, frequency(plot, i / 1024)))),
     );
-  }, [analysis, rate, reference, scope, waterfall, off, low, max, log]);
-  const options = useRef({ paused, recording, plot });
+  }, [analysis, rate, reference, scope, timeView, off, low, max, log]);
+  const options = useRef({ paused, recording, plot, historySamples });
   useLayoutEffect(() => {
-    options.current = { paused, recording, plot };
+    options.current = { paused, recording, plot, historySamples };
   });
   function clearHold() {
     peaks.current = undefined;
@@ -237,24 +254,26 @@ export function Analyzer({
     setPaused(false);
     if (!running) setRecording(false);
     if (off || (sweep && !sweepReady)) return;
+    let previousEnd = 0, skipped = 0;
     let last = -Infinity,
       lastReading = -Infinity;
     const emit = (rows: Pair, end: number) => {
       const o = options.current;
+      if (timeView) {
+        if (o.paused) skipped += end - previousEnd;
+        previousEnd = end;
+        end -= skipped;
+      }
       if (running && o.paused) return;
       if (running && o.recording && !scope) peaks.current = hold(peaks.current, rows);
-      if (running && end - last < clockRate(rate) / (waterfall ? 20 : 30)) return;
+      if (running && end - last < clockRate(rate) / (timeView ? 20 : 30)) return;
       last = end;
       // Keep the traces fluid and give readers time to read each pair of peaks.
       if (!scope && (!running || end - lastReading >= clockRate(rate) / 4)) {
         lastReading = end;
         setLegendData(rows);
       }
-      if (waterfall) {
-        const values: Pair = [reduceBins(o.plot, rows[0], 512), reduceBins(o.plot, rows[1], 512)];
-        history.current.push({ values, bins: rows, end });
-        if (history.current.length > 100) history.current.shift();
-      }
+      if (timeView) appendHistory(history.current, o.plot, rows, end, o.historySamples);
       if (trackPeriod) {
         const input = rows[0];
         let crossings = 0;
@@ -287,7 +306,7 @@ export function Analyzer({
     channel,
     scope,
     duration,
-    waterfall,
+    timeView,
     off,
     sweep,
     sweepReady,
@@ -299,15 +318,15 @@ export function Analyzer({
   // Reproject retained FFT bins when zooming, including frozen frames. Zoom
   // must not restart sample collection, release pause or discard peak hold.
   useLayoutEffect(() => {
-    if (!waterfall) return;
+    if (!timeView) return;
     for (const row of history.current) {
-      row.values = [reduceBins(plot, row.bins[0], 512), reduceBins(plot, row.bins[1], 512)];
+      row.values = historyValues(plot, row.bins);
     }
-  }, [waterfall, low, max, log]);
+  }, [timeView, low, max, log]);
   useLayoutEffect(() => {
     if (!visible) return;
     charts.current?.querySelectorAll('canvas').forEach((canvas, i) => {
-      draw(canvas, { ...plot, tap: panes[i] }, data, scope ? undefined : peaks.current, history.current, curve);
+      draw(canvas, { ...plot, tap: panes[i] }, data, scope ? undefined : peaks.current, history.current, curve, historySamples);
     });
   });
   const [, resize] = useState(0);
@@ -318,6 +337,10 @@ export function Analyzer({
     return () => observer.disconnect();
   }, [off, theme, layout]);
 
+  const currentHeight = () => charts.current?.querySelector('canvas')?.clientHeight ?? 300;
+  function adjustHeight(height: number) {
+    setPlotHeight(Math.min(1800, Math.max(180, Math.round(height))));
+  }
   const measured = held && !scope ? peaks.current : data;
   const readings = useMemo(() => {
     const rows = held ? peaks.current : paused ? data : legendData;
@@ -341,35 +364,70 @@ export function Analyzer({
       'text/csv',
     );
   }
+  const localize = (formatted: string) => language === 'de' ? formatted.replace('.', ',') : formatted;
   const readout = (i: number, k: number) =>
-    measured && Number.isFinite(measured[i][k]) ? gain(measured[i][k], linear || scope) : '—';
+    measured && Number.isFinite(measured[i][k]) ? localize(gain(measured[i][k], linear || scope)) : '—';
   const delta = (a: number, b: number) =>
     !Number.isFinite(b - a)
       ? '—'
       : scope || linear
-        ? (b - a).toPrecision(4) + ' FS'
+        ? localize((b - a).toPrecision(4)) + ' FS'
         : a > 0 && b > 0
-          ? db(b / a).toFixed(2) + ' dB'
+          ? localize(db(b / a).toFixed(2)) + ' dB'
           : '—';
-  const a = bin(plot, markers[from]),
-    b = bin(plot, markers[to]);
-  const pickMarker = (first: boolean) => (
-    <select
-      aria-label={first ? t('Bezugspunkt', 'Reference point') : t('Vergleichspunkt', 'Comparison point')}
-      value={first ? from : to}
-      onChange={(e) => {
-        const index = +e.target.value;
-        if (index === (first ? to : from)) setPair([to, from]);
-        else setPair(first ? [index, to] : [from, index]);
-      }}
-    >
-      {markers.map((_, i) => (
-        <option key={i} value={i}>
-          {markerName(i)}
-        </option>
-      ))}
-    </select>
-  );
+  async function screenshot() {
+    setExportError(false);
+    const frame = paused && frozen.current ? frozen.current : { name, filterLabel, sourceLabel, timestamp: new Date() };
+    const locale = language === 'de' ? 'de-DE' : 'en-US';
+    const format = (x: number, unit: string) => formatEngineering(x, unit, 6, locale);
+    const detail = scope ? `${samples} samples · ${format(plot.max, 's')}`
+      : sweep ? `${config.size} samples`
+      : [`FFT ${transform.size * config.padding}`, config.window + (config.parameter == null ? '' : ' ' + config.parameter),
+         `${config.overlap}% ${t('Überlappung', 'overlap')}`, `Δf ${format(step, 'Hz')}`,
+         config.padding > 1 && 'Padding ×' + config.padding, config.removeDC && t('ohne DC', 'DC removed'),
+         timeView && 'Δt ' + format(historySamples / rate, 's')].filter(Boolean).join(' · ');
+    const settings = [
+      t('Filter', 'Filter') + '   /   ' + frame.filterLabel,
+      t('Quelle', 'Source') + '   /   ' + frame.sourceLabel,
+      [format(rate, 'Hz'), channel ? t('Rechts', 'Right') : t('Links', 'Left'), detail,
+       !scope && log && 'Log Hz', !scope && peaks.current && 'Peak Hold',
+       paused ? t('Eingefroren', 'Frozen') : running ? 'Live' : t('Vorschau', 'Preview')].filter(Boolean).join(' · '),
+    ];
+    const markerLines = markers.map((x, i) => {
+      if (horizontal) return markerName(i) + ' · ' + number(levelAt(levels, x), 5) + ' FS';
+      const k = bin(plot, x);
+      return [markerName(i), format(k * step, scope ? 's' : 'Hz'),
+        ...labels.map((label, j) => shown(j) && label + ' ' + readout(j, k) + ' ' + unit)].filter(Boolean).join(' · ');
+    });
+    const trace = held ? peaks.current : data;
+    const values = labels.map((_, i) => {
+      if (scope || !trace) return '';
+      const k = strongest(trace[i], Math.ceil(low / step), Math.floor(max / step));
+      return trace[i][k] > 0 ? '   /   Peak ' + format(k * step, 'Hz') + ' · ' + readout(i, k) + ' ' + unit : '';
+    });
+    try {
+      await savePlot({
+        plot, layout, panes, rows: data, peaks: scope ? undefined : peaks.current, history: history.current,
+        historySamples, curve, height: timeView ? currentHeight() : 0,
+        title: modes.find(([id]) => id === view)![1], subtitle: frame.name,
+        settings, labels, readings: values, markers: markerLines, timestamp: frame.timestamp, locale,
+      });
+    } catch {
+      setExportError(true);
+    }
+  }
+  const peakInfo = [
+    sweep
+      ? t('Je Signal wird der höchste gemessene Sweep-Pegel im sichtbaren Frequenzbereich mit seiner Frequenz angezeigt.',
+          'Each signal shows its highest measured sweep level in the visible frequency range and the corresponding frequency.')
+      : t('Für Eingang und Ausgang wird jeweils die stärkste FFT-Linie im sichtbaren Frequenzbereich gesucht. Die Frequenzen können unterschiedlich sein.',
+          'The strongest FFT bin in the visible frequency range is found separately for input and output. Their frequencies can differ.'),
+    linear
+      ? t('FS zeigt die lineare Spitzenamplitude. 1 FS entspricht der Vollaussteuerung.', 'FS shows linear peak amplitude. 1 FS is full scale.')
+      : t('dBFS gibt den Spitzenpegel relativ zur digitalen Vollaussteuerung an. 0 dBFS entspricht 1 FS, −6 dBFS etwa der halben Amplitude.',
+          'dBFS indicates peak level relative to digital full scale. 0 dBFS equals 1 FS and −6 dBFS is about half the amplitude.'),
+    held ? t('Die Messung verwendet die gespeicherten Maxima.', 'The reading uses the held peaks.') : '',
+  ].join(' ').trim();
   return (
     <section className="sim-card sim-analysis">
       <div className="sim-tabs">
@@ -397,7 +455,7 @@ export function Analyzer({
               <div className="sim-operator" role="group" aria-label={t('Anordnung', 'Layout')}>
                 {choices.map(
                   ({ id, label, Icon }) =>
-                    !(waterfall && id === 'overlay') && (
+                    !(timeView && id === 'overlay') && (
                       <button
                         key={id}
                         title={label}
@@ -423,7 +481,7 @@ export function Analyzer({
                 <button aria-pressed={linear} onClick={() => setLinear(!linear)}>
                   {linear ? 'FS' : 'dBFS'}
                 </button>
-                {!waterfall && (
+                {!timeView && (
                   <button aria-pressed={reference} className="sim-reference" onClick={() => setReference(!reference)}>
                     Filter |S₂₁|
                   </button>
@@ -444,15 +502,38 @@ export function Analyzer({
               title={t('Anzeige einfrieren', 'Freeze display')}
               disabled={!running}
               aria-pressed={paused}
-              onClick={() => setPaused(!paused)}
+              onClick={() => {
+                frozen.current = paused ? null : { timestamp: new Date(), filterLabel, sourceLabel, name };
+                setPaused(!paused);
+              }}
             >
               {paused ? <Play size={14} /> : <Pause size={14} />}
+            </button>
+            <button type="button" disabled={!measured} onClick={screenshot}
+              title={t('Diagramm mit Messdaten als PNG speichern', 'Save plot with measurement details as PNG')}>
+              <Camera size={14} /> PNG
             </button>
             <button disabled={!measured} onClick={csv}>
               <Download size={14} />
               CSV
             </button>
           </div>
+          {exportError && <p className="sim-note" role="alert">{t('PNG konnte nicht erstellt werden.', 'Could not create PNG.')}</p>}
+          {timeView && (
+            <div className="sim-history">
+              <label>
+                {t('Zeitfenster', 'Time span')}
+                <input type="range" min="0.5" max="60" step="0.5" value={historySeconds}
+                  aria-valuetext={number(historySeconds) + ' s'}
+                  onChange={e => setHistorySeconds(+e.target.value)} />
+                <output>{number(historySeconds)} s</output>
+              </label>
+              {rate !== clockRate(rate) && <span>{t('Modellzeit', 'Model time')} · {formatEngineering(historySamples / rate, 's')}</span>}
+              <span>{view === 'waterfall'
+                ? t('Aktuelles Spektrum vorne · ältere Kurven hinten', 'Latest spectrum in front · earlier traces behind')
+                : t('Aktuelles Spektrum oben · ältere Werte unten', 'Latest spectrum at the top · earlier readings below')}</span>
+            </div>
+          )}
           {sweep && (
             <p className="sim-note">
               {sweepReady
@@ -474,6 +555,7 @@ export function Analyzer({
                 <div className="sim-plot" key={pane}>
                   {panes.length > 1 && <strong>{labels[i]}</strong>}
                   <canvas
+                    style={timeView && plotHeight ? { height: plotHeight } : undefined}
                     role="img"
                     aria-label={
                       modes.find(([id]) => id === view)?.[1] +
@@ -481,7 +563,7 @@ export function Analyzer({
                       (pane === 'both' ? labels.join(' + ') : labels[pane === 'in' ? 0 : 1])
                     }
                     onPointerDown={(e) => {
-                      const { left, width, top, height } = bounds(e.currentTarget);
+                      const { left, width, top, height } = bounds(e.currentTarget, view);
                       const x = Math.max(
                         0,
                         Math.min(
@@ -505,9 +587,51 @@ export function Analyzer({
               ))}
             </div>
           </div>
+          {timeView && (
+            <div className="sim-resize">
+              <button type="button" className="sim-grip"
+                aria-label={t('Diagrammhöhe ändern', 'Resize plot height')}
+                title={t('Ziehen oder Pfeiltasten verwenden', 'Drag or use the arrow keys')}
+                onPointerDown={e => {
+                  if (e.button !== 0) return;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  drag.current = { start: e.pageY, height: currentHeight() };
+                }}
+                onPointerMove={e => {
+                  if (!drag.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                  const delta = (e.pageY - drag.current.start) / (layout === 'rows' ? 2 : 1);
+                  adjustHeight(drag.current.height + delta);
+                }}
+                onLostPointerCapture={() => { drag.current = null; }}
+                onDoubleClick={() => setPlotHeight(undefined)}
+                onKeyDown={e => {
+                  if (e.key === 'Home') setPlotHeight(undefined);
+                  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') adjustHeight(currentHeight() + (e.key === 'ArrowDown' ? 30 : -30));
+                  else return;
+                  e.preventDefault();
+                }}>
+                <GripHorizontal size={18} />
+              </button>
+              <button type="button" disabled={!plotHeight} onClick={() => setPlotHeight(undefined)}>
+                <RotateCcw size={12} />{t('Höhe zurücksetzen', 'Reset height')}
+              </button>
+            </div>
+          )}
           {!scope && <RangeZoom label={t('Frequenzbereich', 'Frequency range')} domain={frequencyDomain}
             view={{ min: low, max }} scale={log ? 'log' : 'linear'} minSpan={step}
             format={hz => formatEngineering(hz, 'Hz', 7)} onChange={changeBand} />}
+          {!scope && (
+            <div className="sim-peak-heading">
+              <button type="button" aria-expanded={showPeakInfo} title={peakInfo} onClick={() => setShowPeakInfo(!showPeakInfo)}>
+                {sweep
+                  ? t('Höchster Sweep-Pegel und zugehörige Frequenz', 'Peak sweep level and frequency')
+                  : t('Frequenz und Pegel der stärksten Komponente', 'Peak frequency and level per signal')}
+                {held && ' · Peak Hold'}
+                <Info size={14} aria-hidden="true" />
+              </button>
+              {showPeakInfo && <p>{peakInfo}</p>}
+            </div>
+          )}
           <div className="sim-legend">
             {labels.map((label, i) => {
               if (!shown(i)) return null;
@@ -517,9 +641,9 @@ export function Analyzer({
                   <b>{label}</b>
                   {!scope && (
                     <>
-                      <output>{reading ? (reading.frequency / frequencyUnit.scale).toFixed(decimals) : '—'}</output>
+                      <output aria-label={label + ' · ' + t('Spitzenfrequenz', 'Peak frequency')}>{reading ? localize((reading.frequency / frequencyUnit.scale).toFixed(decimals)) : '—'}</output>
                       <span>{frequencyUnit.symbol}</span>
-                      <output>{reading ? gain(reading.amplitude, linear) : '—'}</output>
+                      <output aria-label={label + ' · ' + t('Spitzenpegel', 'Peak level')}>{reading ? localize(gain(reading.amplitude, linear)) : '—'}</output>
                       <span>{unit}</span>
                     </>
                   )}
@@ -527,7 +651,7 @@ export function Analyzer({
               );
             })}
             {curve && <span className="sim-curve">|S₂₁| · {linear ? '×' : 'dB'}</span>}
-            {waterfall && (
+            {view === 'spectrogram' && (
               <span className="sim-scale">
                 {levelFormat(levels.min)}
                 <i style={{ background: gradient }} />
@@ -565,10 +689,10 @@ export function Analyzer({
                       </button>
                     )}
                     {horizontal ? (
-                      <strong>{levelAt(levels, x).toPrecision(4)} FS</strong>
+                      <strong>{localize(levelAt(levels, x).toPrecision(4))} FS</strong>
                     ) : (
                       <>
-                        <strong>{formatEngineering(k * step, scope ? 's' : 'Hz', 6)}</strong>
+                        <strong>{formatEngineering(k * step, scope ? 's' : 'Hz', 6, language === 'de' ? 'de-DE' : 'en-US')}</strong>
                         {labels.map(
                           (l, j) =>
                             shown(j) && (
@@ -577,7 +701,7 @@ export function Analyzer({
                               </span>
                             ),
                         )}
-                        {measured && tap === 'both' && <span>Out − In {delta(measured[0][k], measured[1][k])}</span>}
+                        {measured && tap === 'both' && <span>{t('Aus − Ein', 'Out − In')} {delta(measured[0][k], measured[1][k])}</span>}
                       </>
                     )}
                   </div>
@@ -588,36 +712,11 @@ export function Analyzer({
                   <Plus size={14} />
                   {t('Messpunkt', 'Marker')}
                 </button>
-                <strong className="sim-pair">
-                  {pickMarker(false)} − {pickMarker(true)}
-                </strong>
-                {horizontal ? (
-                  ((markers[to] - markers[from]) * (levels.max - levels.min)).toPrecision(4) + ' FS'
-                ) : (
-                  <>
-                    {formatEngineering((b - a) * step, scope ? 's' : 'Hz', 6)}
-                    {!scope && a !== b && (
-                      <button
-                        className="button secondary"
-                        onClick={() => {
-                          changeBand(analyzerBand(Math.min(a, b) * step, Math.max(a, b) * step, rate, step, log));
-                        }}
-                      >
-                        Zoom {markerName(from)}/{markerName(to)}
-                      </button>
-                    )}
-                    {scope && b !== a && <span>1/Δt · {formatEngineering(1 / Math.abs((b - a) * step), 'Hz')}</span>}
-                    {measured &&
-                      labels.map(
-                        (l, j) =>
-                          shown(j) && (
-                            <span key={j}>
-                              {l} {delta(measured[j][a], measured[j][b])}
-                            </span>
-                          ),
-                      )}
-                  </>
-                )}
+                <MarkerComparison
+                  plot={plot} measured={measured} from={from} to={to} setPair={setPair}
+                  operation={operation} setOperation={setOperation}
+                  zoom={(min, max) => changeBand(analyzerBand(min, max, rate, step, log))}
+                />
               </div>
             </div>
           )}

@@ -31,3 +31,28 @@ export function zoomMarkers(markers: number[], start: number, end: number) {
   if (!width) return markers;
   return markers.map((x) => Math.min(1, Math.max(0, (x - lower) / width)));
 }
+
+export type PairOperation = 'difference' | 'distance' | 'ratio' | 'mean';
+export type MarkerOperation = PairOperation | 'band' | 'slope';
+
+// The first marker is the reference. In particular, B / A compares linear
+// amplitudes even when the display is logarithmic.
+export function comparePair(a: number, b: number, operation: PairOperation) {
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return undefined;
+  switch (operation) {
+    case 'difference': return b - a;
+    case 'distance': return Math.abs(b - a);
+    case 'ratio': return a === 0 ? undefined : b / a;
+    case 'mean': return (a + b) / 2;
+  }
+}
+
+export function markerBand(a: number, b: number) {
+  const width = Math.abs(b - a);
+  const center = a > 0 && b > 0 ? Math.sqrt(a * b) : undefined;
+  return { width, center, quality: center && width ? center / width : undefined };
+}
+
+export function octaveSpan(a: number, b: number) {
+  return a > 0 && b > 0 ? Math.log2(b / a) : undefined;
+}
