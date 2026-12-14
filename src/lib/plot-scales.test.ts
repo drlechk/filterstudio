@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { analyzeNetwork, sweepNetwork } from "./network";
-import { attenuationAt, attenuationDb, attenuationPosition, attenuationValue, frequencyAt, frequencyPosition, frequencyTicks } from "./plot-scales";
+import { attenuationAt, attenuationDb, attenuationPosition, attenuationValue, frequencyAt, frequencyPosition, frequencyTicks, lossRange, visibleFrequencySpan, zoomSteps } from "./plot-scales";
 
 describe("frequency axes and sampling", () => {
+  it.each(["linear", "log"] as const)("keeps zoom in Hz and clips it to a changed %s overview", scale => {
+    const domain = { min: 100, max: 10000 };
+    expect(visibleFrequencySpan(domain, null, scale)).toEqual(domain);
+    const selection = { min: 950, max: 1050 };
+    expect(visibleFrequencySpan(domain, selection, scale)).toEqual(selection);
+    expect(visibleFrequencySpan(domain, { min: 0, max: 500 }, scale)).toEqual({ min: 100, max: 500 });
+    expect(visibleFrequencySpan(domain, { min: 11000, max: 12000 }, scale)).toEqual(domain);
+    expect(visibleFrequencySpan(domain, { min: 600, max: 600 }, scale)).toEqual(domain);
+    const narrow = { min: frequencyAt(1 - 1 / zoomSteps, 100, 10000, scale), max: 10000 };
+    expect(visibleFrequencySpan(domain, narrow, scale)).toEqual(narrow);
+  });
+
   it("uses arithmetic spacing for linear axes and geometric spacing for log axes", () => {
     const network = analyzeNetwork([], { fRef: 1e6, z1: 50 });
     expect(sweepNetwork(network, 100, 10000, 3, "linear").map(point => point.frequency)).toEqual([100, 5050, 10000]);
@@ -40,6 +52,12 @@ describe("frequency axes and sampling", () => {
 });
 
 describe("attenuation scaling", () => {
+  it("fits deep stopbands, overshoot and comparison traces without stretching for ideal zeros", () => {
+    expect(lossRange([null, Infinity, NaN, 15], 60)).toEqual({ minimum: 0, maximum: 60 });
+    expect(lossRange([0, 40, -0.5, 245, Infinity], 60)).toEqual({ minimum: -0.5, maximum: 260 });
+    expect(lossRange([1200, 400]).maximum).toBeGreaterThan(1200);
+  });
+
   it("uses amplitude loss factors, with unity at 0 dB and a factor of ten at 20 dB", () => {
     expect(attenuationValue(0, "linear")).toBe(1);
     expect(attenuationValue(20, "linear")).toBeCloseTo(10, 12);

@@ -1,7 +1,7 @@
 import { validPhase, phaseValues, phaseAxis, type PhaseMode } from "./phase";
 import { decibels, magnitude, sweepNetwork, type NetworkAnalysis } from "./network";
 import { bandEdges, isBandResponse } from "./frequency";
-import { attenuationPosition, attenuationValue, frequencyAt, frequencyPosition, frequencyTicks, linearTicks, type FrequencyScale, type MagnitudeScale } from "./plot-scales";
+import { attenuationPosition, attenuationValue, frequencyAt, frequencyPosition, frequencyTicks, linearTicks, lossRange, type FrequencyScale, type MagnitudeScale } from "./plot-scales";
 import { toleranceEdges, toleranceRegions } from "./tolerance";
 import type { Project, ToleranceSpec } from "./types";
 
@@ -58,7 +58,6 @@ export function exportPlots(project: Project, selection: ExportPlotSelection = {
     const edges = mask ? toleranceEdges(mask.spec) : [];
     const min = mask ? edges[0].frequency / 2 : project.sweep.min;
     const max = mask ? edges[edges.length - 1].frequency * 2 : project.sweep.max;
-    const maxLoss = mask ? Math.ceil((mask.spec.stopbandLoss + 20) / 10) * 10 : dbRange;
     const reference = mask?.normalized ? isBandResponse(mask.spec.response)
       ? Math.sqrt(mask.spec.passband[0] * mask.spec.passband[1]) : mask.spec.passband[0] : 1;
     const page: ExportPlot = { key, width: 720, height: 380, frame: { x: 78, y: 84, width: 616, height: 238 }, decorations: [], curves: [] };
@@ -71,7 +70,7 @@ export function exportPlots(project: Project, selection: ExportPlotSelection = {
     // Exact reference and mask/band edges retain ideal notches between sweep samples.
     const frequencies = mask ? Array.from({ length: 701 }, (_, i) => frequencyAt(i / 700, min, max, frequencyScale))
       : sweepNetwork(analysis, min, max, project.sweep.points, frequencyScale).map(sample => sample.frequency);
-    const extras = [...(mask ? edges.map(edge => edge.frequency) : circuitMarkers), ...(mask?.preview ? [mask.preview.fRef] : [])];
+    const extras = [...(mask ? edges.map(edge => edge.frequency) : circuitMarkers), ...(mask?.preview ? [mask.preview.fRef] : []), ...(mask?.showActual ? [analysis.fRef] : [])];
     const samples = [...new Set([...frequencies, ...extras.filter(f => f >= min && f <= max)])].sort((a, b) => a - b);
     const sources = !transmission ? keys.map((key, i) => ({ analysis, key, label: labels[i], color: colors[i], dashed: i >= 2 }))
       : mask ? [
@@ -84,13 +83,16 @@ export function exportPlots(project: Project, selection: ExportPlotSelection = {
       const values = samples.map(f => {
         const complex = evaluated.get(source.analysis)!.get(f)![source.key];
         if (!Number.isFinite(complex.re) || !Number.isFinite(complex.im)) throw new Error("The frequency response exceeds numeric precision.");
-        return phase ? validPhase(complex) : transmission ? -decibels(complex) : magnitudeScale === "db" ? decibels(complex) : magnitude(complex);
+        return phase ? validPhase(complex) : transmission ? -decibels(complex, mask && magnitudeScale === "db" ? -Infinity : undefined) : magnitudeScale === "db" ? decibels(complex) : magnitude(complex);
       });
       return phase ? phaseValues(values, phaseMode) : values;
     });
-    const axis = phaseAxis(series.flat(), phaseMode);
+    const values = series.flat();
+    const range = mask && !phase ? lossRange(magnitudeScale === "db" ? values : [], mask.spec.stopbandLoss + 20) : { maximum: dbRange, minimum: 0 };
+    const maxLoss = range.maximum;
+    const axis = phaseAxis(phase ? values : [], phaseMode);
     const y = (value: number) => frame.y + frame.height * (phase ? (axis.upper - value) / (axis.upper - axis.lower)
-      : transmission ? 1 - attenuationPosition(value, maxLoss, magnitudeScale)
+      : transmission ? (1 - attenuationPosition(value, maxLoss, magnitudeScale)) / (1 - range.minimum / maxLoss)
         : magnitudeScale === "db" ? -value / dbRange : 1 - value);
     const title = key === "sMagnitude" ? t("S-Parameter: Betrag", "S-parameter magnitude")
       : key === "sPhase" ? t("S-Parameter: Phase", "S-parameter phase")
@@ -132,7 +134,7 @@ export function exportPlots(project: Project, selection: ExportPlotSelection = {
       let segment: Point[] = [], previous: number | null = null;
       const finish = () => { if (segment.length > 1) curves.push({ type: "line", points: segment, color: source.color, dashed: source.dashed, width: 1.4 }); segment = []; };
       for (let j = 0; j < samples.length; j++) {
-        const f = samples[j], value = series[i][j];
+        const f = samples[j], value = mask && !phase && series[i][j] === Infinity ? maxLoss : series[i][j];
         if (value === null || !Number.isFinite(value)) { finish(); previous = null; continue; }
         if (phase && phaseMode === "wrapped" && previous !== null && Math.abs(value - previous) > 180) finish();
         // Bound off-page coordinates before the renderer clips them (TeX has a finite dimension range).

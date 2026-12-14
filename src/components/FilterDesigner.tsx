@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, FolderOpen, Play, Plus, Redo2, Undo2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FolderOpen, Network, Plus, Redo2, Undo2, X } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
 import type { Branch, DigitalDesign, FilterBlock, Project, ToleranceSpec } from '../lib/types';
-import { blockRate, compileFilter, signalAnalysis, snapshotBlock } from '../lib/filter-bank';
+import { blockRate, compileFilter, signalAnalysis, snapshotBlock, type CompiledBlock } from '../lib/filter-bank';
 import { bandDesign, designDigital, digitalReference, digitalResponse } from '../lib/digital';
 import { formatEngineering } from '../lib/network';
 import { downloadFile, parseProject } from '../lib/project';
@@ -14,17 +14,18 @@ import { ToleranceInputs } from './ToleranceControls';
 import { TolerancePlot } from './TolerancePlot';
 import { PositiveInput } from './PositiveInput';
 import { ResponsePlot } from './ResponsePlot';
+import { DigitalFlow } from './DigitalFlow';
 import './FilterDesigner.css';
 
 type Props = {
   project: Project;
+  tunedBlock?: CompiledBlock;
   bank: boolean;
   filterSelector: ReactNode;
   openFilters: () => Project[];
   commit: (next: Project) => void;
   undo?: () => void;
   redo?: () => void;
-  simulate: () => void;
 };
 function useLabels() {
   const { t } = usePreferences();
@@ -49,11 +50,13 @@ function maskDraft(d?: DigitalDesign): MaskDraft | null {
   return d?.tolerance ? { sampleRate: d.sampleRate, window: d.window, spec: d.tolerance } : null;
 }
 
-function DigitalControls({ design: d, update, draft, setDraft, candidate, error: maskError }: {
+function DigitalControls({ design: d, update, draft, setDraft, selectMode, applyButton, candidate, error: maskError }: {
   design: DigitalDesign;
   update: (d: DigitalDesign) => void;
   draft: MaskDraft | null;
-  setDraft: (draft: MaskDraft | null) => void;
+  setDraft: (draft: MaskDraft) => void;
+  selectMode: (tolerance: boolean) => void;
+  applyButton: ReactNode;
   candidate?: DigitalDesign;
   error?: string;
 }) {
@@ -99,13 +102,11 @@ function DigitalControls({ design: d, update, draft, setDraft, candidate, error:
       </h2>
       <div className="segmented design-mode" role="group" aria-label={t('Entwurfsmodus', 'Design mode')}>
         <button className={!draft ? 'active' : ''} aria-pressed={!draft}
-          onClick={() => { setError(''); setDraft(null); }}>{t('Parameter', 'Parameters')}</button>
+          onClick={() => { setError(''); selectMode(false); }}>{t('Parameter', 'Parameters')}</button>
         <button className={draft ? 'active' : ''} aria-pressed={!!draft} disabled={digitalMaskLimit(rate) <= 1}
-          onClick={() => {
-            setError('');
-            if (!draft) setDraft(maskDraft(d) ?? { sampleRate: rate, window, spec: defaultDigitalTolerance(d) });
-          }}>{t('Toleranzmaske', 'Tolerance mask')}</button>
+          onClick={() => { setError(''); selectMode(true); }}>{t('Toleranzmaske', 'Tolerance mask')}</button>
       </div>
+      {applyButton}
       <Hz
         key={'rate' + reset}
         label={t('Abtastrate', 'Sample rate')}
@@ -221,7 +222,19 @@ function DigitalControls({ design: d, update, draft, setDraft, candidate, error:
   );
 }
 
-function BankEditor({ project, commit, openFilters }: Props) {
+function HistoryActions({ undo, redo }: Pick<Props, 'undo' | 'redo'>) {
+  const { t } = usePreferences();
+  return <>
+    <button className="icon-button" disabled={!undo} onClick={undo} title={t('Rückgängig', 'Undo')} aria-label={t('Rückgängig', 'Undo')}>
+      <Undo2 size={16} />
+    </button>
+    <button className="icon-button" disabled={!redo} onClick={redo} title={t('Wiederholen', 'Redo')} aria-label={t('Wiederholen', 'Redo')}>
+      <Redo2 size={16} />
+    </button>
+  </>;
+}
+
+function BankEditor({ project, commit, openFilters, undo, redo }: Props) {
   const { t, translate } = usePreferences();
   const labels = useLabels();
   const file = useRef<HTMLInputElement>(null);
@@ -319,9 +332,10 @@ function BankEditor({ project, commit, openFilters }: Props) {
         )}
       </aside>
       <section className="design-panel bank-flow">
-        <h2>
-          {t('Signalweg', 'Signal path')} <span>IN → Σ → OUT</span>
-        </h2>
+        <div className="bank-heading">
+          <h2>{t('Signalweg', 'Signal path')} <span>IN → Σ → OUT</span></h2>
+          <div className="canvas-actions"><HistoryActions undo={undo} redo={redo} /></div>
+        </div>
         {!branches.length && (
           <p>
             {t(
@@ -401,12 +415,12 @@ function BankEditor({ project, commit, openFilters }: Props) {
 }
 
 export default function FilterDesigner(props: Props) {
-  const { project, bank, commit, undo, redo, simulate } = props;
+  const { project, bank, commit, undo, redo } = props;
   const { t, translate } = usePreferences();
   const [frequencyScale, onFrequencyScaleChange] = useState<FrequencyScale>('linear');
   const [magnitudeScale, onMagnitudeScaleChange] = useState<MagnitudeScale>('db');
   const [phaseMode, onPhaseModeChange] = useState<PhaseMode>('unwrapped');
-  const [dbRange, onDbRangeChange] = useState(100);
+  const [dbRange, onDbRangeChange] = useState(0);
   const rate = bank ? project.bank?.sampleRate : blockRate(project);
   const [path, setPath] = useState(-1);
   const selection = bank && project.bank?.branches[path] ? path : -1;
@@ -416,7 +430,7 @@ export default function FilterDesigner(props: Props) {
     try {
       const { model, transfer, branchTransfers } = compileFilter(project, bank, rate);
       return {
-        analysis: signalAnalysis(transfer),
+        analysis: { ...signalAnalysis(transfer), fRef: !bank && project.digital ? digitalReference(project.digital) : undefined },
         branches: branchTransfers.map(signalAnalysis),
         block: 'branches' in model ? model.branches[0].blocks[0] : undefined,
       };
@@ -425,26 +439,31 @@ export default function FilterDesigner(props: Props) {
     }
   }, [project, bank, rate]);
   const block = result.block;
-  const nyquist = (rate ?? 48000) / 2;
-  const max = span && span.max <= nyquist ? span.max : nyquist;
-  const min =
-    span && span.min < max && (span.min > 0 || frequencyScale === 'linear')
-      ? span.min
-      : frequencyScale === 'linear'
-        ? 0
-        : max / 10000;
   const design = project.digital;
   const [normalized, onNormalizedChange] = useState(false);
   const [showActual, onShowActualChange] = useState(false);
+  const [showLive, setShowLive] = useState(true);
   const controls = useRef<HTMLDivElement>(null);
   const [previous, setPrevious] = useState(design);
   const [draft, setDraft] = useState(() => maskDraft(design));
+  const [view, setView] = useState<'response' | 'tolerance' | 'coefficients'>(design?.tolerance ? 'tolerance' : 'response');
+  const [showFlow, setShowFlow] = useState(true);
   if (previous !== design) {
     setPrevious(design);
     // Keep an open mask for comparison when switching IIR ↔ FIR.
-    setDraft(design?.kind !== previous?.kind && !design?.tolerance ? draft : maskDraft(design));
+    const next = design?.kind !== previous?.kind && !design?.tolerance ? draft : maskDraft(design);
+    setDraft(next);
+    if (!!next !== !!draft) setView(next ? 'tolerance' : 'response');
   }
   const mask = bank ? null : draft;
+  function selectMode(tolerance: boolean) {
+    if (!design) return;
+    if (!tolerance) setDraft(null);
+    else if (!draft) setDraft(maskDraft(design) ?? {
+      sampleRate: design.sampleRate, window: design.window, spec: defaultDigitalTolerance(design),
+    });
+    setView(tolerance ? 'tolerance' : 'response');
+  }
   const preview = useMemo(() => {
     if (!mask || !design) return {};
     try {
@@ -452,13 +471,48 @@ export default function FilterDesigner(props: Props) {
       const applied = design.tolerance === spec && design.sampleRate === sampleRate && design.window === window;
       const candidate = applied ? design : designDigitalTolerance({ ...design, sampleRate, window }, spec);
       const model = designDigital(candidate);
-      return { applied, candidate, analysis: signalAnalysis(f => digitalResponse(model, 2 * Math.PI * f / sampleRate)) };
+      return { applied, candidate, model, analysis: {
+        ...signalAnalysis(f => digitalResponse(model, 2 * Math.PI * f / sampleRate)),
+        fRef: digitalReference(candidate),
+      } };
     } catch (e) {
       return { error: (e as Error).message };
     }
   }, [mask, design]);
-  const band = !bank && design && bandDesign(design) ? { lower: design.cutoff, upper: design.upper } : undefined;
-  const center = !bank && design ? digitalReference(design) : -1;
+  const pending = !!mask && !preview.applied;
+  const tuned = !bank && design && props.tunedBlock?.digital?.kind === design.kind ? props.tunedBlock : undefined;
+  const liveAnalysis = useMemo(() => tuned?.digital && {
+    ...signalAnalysis(tuned.transfer), fRef: digitalReference(tuned.digital),
+  }, [tuned]);
+  // Unapplied design edits keep their own preview. The live curve can be
+  // compared with the mask whenever both use the same sampling rate.
+  const compareLive = !!liveAnalysis && tuned?.digital?.sampleRate === mask?.sampleRate;
+  const live = pending ? undefined : tuned;
+  const nyquist = (live?.digital?.sampleRate ?? mask?.sampleRate ?? rate ?? 48000) / 2;
+  const max = span && span.max <= nyquist ? span.max : nyquist;
+  const min =
+    span && span.min < max && (span.min > 0 || frequencyScale === 'linear')
+      ? span.min
+      : frequencyScale === 'linear'
+        ? 0
+        : max / 10000;
+  const active = bank ? undefined : live?.digital ?? (mask ? preview.candidate : design);
+  const selectedBlock = live?.model ?? (mask ? preview.model : block);
+  const model = selectedBlock && !('elements' in selectedBlock) ? selectedBlock : undefined;
+  const analysis = live ? liveAnalysis : mask ? preview.analysis : result.branches?.[selection] ?? result.analysis;
+  const band = active && bandDesign(active) ? { lower: active.cutoff, upper: active.upper } : undefined;
+  const center = active ? digitalReference(active) : -1;
+  const status = pending ? t('Vorschau', 'Preview') : live ? 'Live' : undefined;
+  // Keep the plot in place if dragging a mask edge makes the draft infeasible.
+  const flowModel = model ?? (block && !('elements' in block) ? block : undefined);
+  const flowStatus = model ? status : t('Aktueller Filter', 'Current filter');
+  const currentView = bank ? 'response' : view;
+  const flowLabel = t('Signalflussgraph', 'Signal-flow graph');
+  const scales = { frequencyScale, onFrequencyScaleChange, magnitudeScale, onMagnitudeScaleChange, phaseMode, onPhaseModeChange };
+  const response = (mode: 'magnitude' | 'phase') => analysis && (
+    <ResponsePlot signal {...scales} {...{ mode, analysis, min, max, band, dbRange, onDbRangeChange }}
+      points={1201} cutoff={center} onExport={csv => downloadFile(project.name + '.csv', csv, 'text/csv')} />
+  );
   return (
     <main className="studio-layout filter-design">
       {bank ? (
@@ -468,132 +522,125 @@ export default function FilterDesigner(props: Props) {
           {props.filterSelector}
           <div className="design-panel" ref={controls}>
             <DigitalControls design={project.digital!} update={(digital) => commit({ ...project, digital })}
-              draft={draft} setDraft={setDraft} candidate={preview.candidate} error={preview.error} />
+              {...{ draft, setDraft, selectMode }} candidate={preview.candidate} error={preview.error}
+              applyButton={mask && (
+                <button className={preview.applied ? 'button secondary' : 'button primary'}
+                  disabled={!preview.candidate || preview.applied}
+                  onClick={() => {
+                    const invalid = controls.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]');
+                    if (invalid) invalid.focus();
+                    else if (preview.candidate) commit({ ...project, digital: preview.candidate });
+                  }}>
+                  {preview.applied ? t('Entwurf übernommen', 'Design applied') : t('Entwurf übernehmen', 'Apply design')}
+                </button>
+              )} />
           </div>
         </aside>
       )}
-      <div className="design-results">
-        <div className="design-actions">
-          <button className="icon-button" disabled={!undo} onClick={undo} aria-label={t('Rückgängig', 'Undo')}>
-            <Undo2 size={16} />
-          </button>
-          <button className="icon-button" disabled={!redo} onClick={redo} aria-label={t('Wiederholen', 'Redo')}>
-            <Redo2 size={16} />
-          </button>
-          {mask && !preview.applied ? (
-            <button className="button primary" disabled={!preview.candidate}
-              onClick={() => {
-                const invalid = controls.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]');
-                if (invalid) invalid.focus();
-                else if (preview.candidate) commit({ ...project, digital: preview.candidate });
-              }}>
-              {t('Entwurf übernehmen', 'Apply design')}
+      {(!bank || project.bank) && <section className="results-panel">
+        {!bank && <div className="results-toolbar">
+          <div className="result-tabs" role="tablist" aria-label={t('Ergebnisse', 'Results')}>
+            <button role="tab" className={currentView === 'response' ? 'active' : ''} aria-selected={currentView === 'response'}
+              onClick={() => setView('response')}>{t('S-Parameter', 'S-parameters')}</button>
+            {design && <>
+              <button role="tab" className={view === 'tolerance' ? 'active' : ''} aria-selected={view === 'tolerance'}
+                disabled={!mask && digitalMaskLimit(design.sampleRate) <= 1} onClick={() => selectMode(true)}>{t('Toleranzmaske', 'Tolerance mask')}</button>
+              <button role="tab" className={view === 'coefficients' ? 'active' : ''} aria-selected={view === 'coefficients'}
+                onClick={() => setView('coefficients')}>{t('Koeffizienten', 'Coefficients')}</button>
+            </>}
+          </div>
+          <div className="canvas-actions">
+            <button className="flow-toggle" aria-label={flowLabel} title={flowLabel}
+              aria-pressed={showFlow} onClick={() => setShowFlow(!showFlow)}>
+              <Network size={16} /><span>{flowLabel}</span>
             </button>
-          ) : <button className="button primary" disabled={!result.analysis} onClick={simulate}>
-            <Play size={14} />
-            {t('Simulieren', 'Simulate')}
-          </button>}
-        </div>
-        {mask && (
-          <section className="digital-mask">
-            <TolerancePlot spec={mask.spec} nyquist={mask.sampleRate / 2} applied={preview.applied}
+            <HistoryActions undo={undo} redo={redo} />
+          </div>
+        </div>}
+        {!bank && showFlow && flowModel && <DigitalFlow model={flowModel} status={flowStatus} />}
+        {currentView === 'tolerance' && mask && (
+          <TolerancePlot key={mask.spec.response} spec={mask.spec} nyquist={mask.sampleRate / 2} applied={preview.applied}
               preview={preview.analysis ?? null} previewError={preview.error ?? null}
-              actual={mask.sampleRate === rate && !preview.applied ? result.analysis ?? null : null}
+              live={compareLive} actual={compareLive ? liveAnalysis : mask.sampleRate === rate && pending ? result.analysis ?? null : null}
+              showActual={compareLive ? showLive : showActual} onShowActualChange={compareLive ? setShowLive : onShowActualChange}
               onChange={spec => setDraft({ ...mask, spec })}
-              {...{ normalized, onNormalizedChange, showActual, onShowActualChange,
-                frequencyScale, onFrequencyScaleChange, magnitudeScale, onMagnitudeScaleChange, phaseMode, onPhaseModeChange }} />
-          </section>
+              {...scales} {...{ normalized, onNormalizedChange }} />
         )}
-        {result.error && <p role="alert">{translate(result.error)}</p>}
-        {(!mask || preview.applied) && result.analysis && rate && (
-          <section className="design-panel">
-            <h2>{t('S-Parameter und Phase', 'S-parameters and phase')}</h2>
-            <p>
-              {t(
-                'Entkoppelte Signalblöcke mit angepassten Anschlüssen. S₂₁ ist die Gesamtübertragung. S₁₁, S₂₂ und S₁₂ sind im Modell null.',
-                'Isolated signal blocks with matched ports. S₂₁ is the total transfer. S₁₁, S₂₂ and S₁₂ are zero in this model.',
-              )}
-            </p>
-            <div className="design-span">
-              {bank && (
-                <label>
-                  {t('Signalweg', 'Signal path')}
-                  <select value={selection} onChange={(e) => setPath(+e.target.value)}>
-                    <option value={-1}>{t('Gesamtausgang', 'Total output')}</option>
-                    {project.bank!.branches.map((_, i) => (
-                      <option key={i} value={i}>
-                        {t('Zweig ', 'Branch ')}
-                        {i + 1}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <label>
-                Min
-                <PositiveInput
-                  label="Min"
-                  min={frequencyScale === 'linear' ? 0 : 1e-12}
-                  value={min}
-                  max={max * (1 - 1e-8)}
-                  unit="Hz"
-                  onChange={(min) => setSpan({ min, max })}
-                />
-              </label>
-              <label>
-                Max
-                <PositiveInput
-                  label="Max"
-                  value={max}
-                  min={min * (1 + 1e-8)}
-                  max={nyquist}
-                  unit="Hz"
-                  onChange={(max) => setSpan({ min, max })}
-                />
-              </label>
-              <button className="button secondary" onClick={() => setSpan(undefined)}>
-                {t('Volles Band', 'Full band')}
-              </button>
+        {currentView !== 'tolerance' && (preview.error || result.error) &&
+          <p role="alert">{translate(preview.error ?? result.error!)}</p>}
+        {currentView === 'response' && analysis && (
+          <div className="response-content">
+            <div className="response-heading">
+              <div>
+                <h2>{t('Betragsgang der S-Parameter', 'S-parameter magnitude response')}
+                  {status && ' · ' + status}</h2>
+                <p>{t('S₂₁ ist die Gesamtübertragung. Bei angepassten Anschlüssen sind S₁₁, S₂₂ und S₁₂ im Modell null.',
+                  'S₂₁ is the total transfer. With matched ports S₁₁, S₂₂ and S₁₂ are zero in this model.')}</p>
+              </div>
             </div>
-            {(['magnitude', 'phase'] as const).map((mode) => (
-              <ResponsePlot
-                key={mode}
-                signal
-                mode={mode}
-                analysis={result.branches?.[selection] ?? result.analysis!}
-                min={min}
-                max={max}
-                points={1201}
-                band={band}
-                cutoff={center}
-                {...{
-                  dbRange,
-                  onDbRangeChange,
-                  frequencyScale,
-                  onFrequencyScaleChange,
-                  magnitudeScale,
-                  onMagnitudeScaleChange,
-                  phaseMode,
-                  onPhaseModeChange,
-                }}
-                onExport={(csv) => downloadFile(project.name + '.csv', csv, 'text/csv')}
-              />
-            ))}
-            {!bank && block && !('elements' in block) && (
-              <details>
-                <summary>
-                  {t('Koeffizienten', 'Coefficients')} · {'taps' in block ? 'h[n]' : 'b₀ b₁ b₂ a₁ a₂'}
-                </summary>
-                <pre>
-                  {('taps' in block ? block.taps.map((v, i) => [i, v]) : block.sections)
-                    .map((row) => row.join('  '))
-                    .join('\n')}
-                </pre>
-              </details>
-            )}
-          </section>
+            {response('magnitude')}
+            <div className="response-footer">
+              <div className="design-span">
+                {bank && (
+                  <label>
+                    {t('Signalweg', 'Signal path')}
+                    <select value={selection} onChange={(e) => setPath(+e.target.value)}>
+                      <option value={-1}>{t('Gesamtausgang', 'Total output')}</option>
+                      {project.bank!.branches.map((_, i) => (
+                        <option key={i} value={i}>
+                          {t('Zweig ', 'Branch ')}
+                          {i + 1}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label>
+                  Min
+                  <PositiveInput
+                    label="Min"
+                    min={frequencyScale === 'linear' ? 0 : 1e-12}
+                    value={min}
+                    max={max * (1 - 1e-8)}
+                    unit="Hz"
+                    onChange={(min) => setSpan({ min, max })}
+                  />
+                </label>
+                <label>
+                  Max
+                  <PositiveInput
+                    label="Max"
+                    value={max}
+                    min={min * (1 + 1e-8)}
+                    max={nyquist}
+                    unit="Hz"
+                    onChange={(max) => setSpan({ min, max })}
+                  />
+                </label>
+                <button className="button secondary" onClick={() => setSpan(undefined)}>
+                  {t('Volles Band', 'Full band')}
+                </button>
+              </div>
+            </div>
+            <section className="frequency-response-section">
+              <div className="response-heading">
+                <h2>{t('Phasengang der S-Parameter', 'S-parameter phase response')}</h2>
+              </div>
+              {response('phase')}
+            </section>
+          </div>
         )}
-      </div>
+        {currentView === 'coefficients' && model && (
+          <div className="response-content">
+            <div className="response-heading">
+              <h2>{t('Koeffizienten', 'Coefficients')} · {'taps' in model ? 'n  h[n]' : 'b₀  b₁  b₂  a₁  a₂'}
+                {status && ' · ' + status}</h2>
+            </div>
+            <pre>{('taps' in model ? model.taps.map((v, i) => [i, v]) : model.sections)
+              .map(row => row.join('  ')).join('\n')}</pre>
+          </div>
+        )}
+      </section>}
     </main>
   );
 }

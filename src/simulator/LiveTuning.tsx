@@ -77,7 +77,7 @@ export function useLiveTuning(base: Compiled, bank: boolean) {
   }
   const current = adjustment?.base === base ? adjustment : undefined;
   const compiled = current?.compiled ?? base;
-  if (!target) return { compiled, panel: null, frequency: undefined };
+  if (!target) return { compiled, toggle: null, panel: null, frequency: undefined };
   const frequency = current?.frequency ?? target.reference;
   const stage = compiled.paths[target.path].chain[target.index];
   const model = stage.model;
@@ -86,45 +86,43 @@ export function useLiveTuning(base: Compiled, bank: boolean) {
     const hz = Number((10 ** position).toPrecision(6));
     change(Math.max(target.min, Math.min(target.max, hz)));
   };
-  const panel = (
+  const toggle = (
+    <label className="live-enable">
+      <input type="checkbox" role="switch" aria-label={t('Live-Abstimmung', 'Live tuning')} checked={enabled}
+        onChange={e => { reset(); setEnabled(e.target.checked); }} />
+      <span>{t('Live-Abstimmung', 'Live tuning')}</span>
+    </label>
+  );
+  const panel = enabled && (
     <div className="live-tuning">
       <div className="live-tuning-row">
-        <label className="live-enable">
-          <input type="checkbox" role="switch" checked={enabled}
-            onChange={e => { reset(); setEnabled(e.target.checked); }} />
-          {t('Live-Abstimmung', 'Live tuning')}
-        </label>
-        {enabled && bank && <select aria-label={t('Filterblock', 'Filter block')} value={targets.indexOf(target)}
+        {bank && <select aria-label={t('Filterblock', 'Filter block')} value={targets.indexOf(target)}
           onChange={e => { reset(); setIndex(+e.target.value); }}>
           {targets.map((item, i) => <option key={i} value={i}>
             {t('Zweig', 'Branch')} {item.path + 1} · {item.index + 1} · {item.name}
           </option>)}
         </select>}
-        {enabled && <>
-          <span>{label}</span>
-          <input className="live-frequency" aria-label={label} type="range"
-            min={Math.log10(target.min)} max={Math.log10(target.max)} step="0.001"
-            value={Math.log10(frequency)} aria-valuetext={format(frequency)}
-            onChange={e => slide(+e.target.value)} />
-          <FrequencyInput key={inputRevision} label={label} value={frequency} min={target.min} max={target.max}
-            unit={unit} onUnitChange={setUnit} onChange={change} />
-          <button type="button" className="icon-button" title={t('Zurücksetzen', 'Reset') + ' · ' + format(target.reference)}
-            aria-label={t('Frequenz zurücksetzen', 'Reset frequency')} onClick={reset}><RotateCcw size={15} /></button>
-        </>}
+        <span>{label}</span>
+        <input className="live-frequency" aria-label={label} type="range"
+          min={Math.log10(target.min)} max={Math.log10(target.max)} step="0.001"
+          value={Math.log10(frequency)} aria-valuetext={format(frequency)}
+          onChange={e => slide(+e.target.value)} />
+        <FrequencyInput key={inputRevision} label={label} value={frequency} min={target.min} max={target.max}
+          unit={unit} onUnitChange={setUnit} onChange={change} />
+        <button type="button" className="icon-button" title={t('Zurücksetzen', 'Reset') + ' · ' + format(target.reference)}
+          aria-label={t('Frequenz zurücksetzen', 'Reset frequency')} onClick={reset}><RotateCcw size={15} /></button>
       </div>
-      {enabled && <>
-        <div className="live-tuning-info">
-          {t('Temporär · Ausschalten stellt den Entwurf wieder her.', 'Temporary · switch off to restore the design.')}
-          {'elements' in model && <> · WDF {format(analogToDigitalFrequency(frequency, model.sampleRate, model.prewarpFrequency))}</>}
-          {stage.digital && target.band && <> · {format(stage.digital.cutoff)} – {format(stage.digital.upper)}</>}
-        </div>
-        {error && <div role="alert">{translate(error)}</div>}
-        {'elements' in model && <details open={expanded} onToggle={e => setExpanded(e.currentTarget.open)}>
-          <summary>{t('Bauteilwerte und Adaptor-Koeffizienten live', 'Live component values and adaptor coefficients')}</summary>
-          {expanded && <LiveValues model={model} />}
-        </details>}
-      </>}
+      <div className="live-tuning-info">
+        {t('Temporär · Ausschalten stellt den Entwurf wieder her.', 'Temporary · switch off to restore the design.')}
+        {'elements' in model && <> · WDF {format(analogToDigitalFrequency(frequency, model.sampleRate, model.prewarpFrequency))}</>}
+        {stage.digital && target.band && <> · {format(stage.digital.cutoff)} – {format(stage.digital.upper)}</>}
+      </div>
+      {error && <div role="alert">{translate(error)}</div>}
+      {'elements' in model && <details open={expanded} onToggle={e => setExpanded(e.currentTarget.open)}>
+        <summary>{t('Bauteilwerte und Adaptor-Koeffizienten live', 'Live component values and adaptor coefficients')}</summary>
+        {expanded && <LiveValues model={model} />}
+      </details>}
     </div>
   );
-  return { compiled, panel, frequency };
+  return { compiled, toggle, panel, frequency };
 }

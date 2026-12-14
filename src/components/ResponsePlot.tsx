@@ -9,7 +9,7 @@ import {
 } from "../lib/network";
 
 import { usePreferences } from "../lib/preferences";
-import { frequencyAt, frequencyPosition, frequencyTicks } from "../lib/plot-scales";
+import { frequencyAt, frequencyPosition, frequencyTicks, lossRange } from "../lib/plot-scales";
 import { PlotScaleControls, type PlotScaleProps } from "./PlotScaleControls";
 
 type Key = "s21" | "s11" | "s12" | "s22";
@@ -29,7 +29,7 @@ export function ResponsePlot({
   band,
   mode,
   onExport,
-  dbRange,
+  dbRange: selectedRange,
   onDbRangeChange: setDbRange,
   ...scales
 }: {
@@ -106,9 +106,13 @@ export function ResponsePlot({
     margin.left + frequencyPosition(f, min, max, frequencyScale) * pw;
   const phases = Object.fromEntries(traces.map(trace => [trace.key, phaseValues(data.map(point => validPhase(point[trace.key])), phaseMode)])) as Record<Key, (number | null)[]>;
   const axis = phaseAxis(enabled.flatMap(key => phases[key]), phaseMode);
+  // In Auto mode fit finite S21 losses, keeping ideal zeros on the frame.
+  const dbRange = selectedRange || (mode === "magnitude" && magnitudeScale === "db"
+    ? lossRange(data.map(point => -decibels(point.s21, -Infinity))).maximum
+    : 100);
   const value = (i: number, key: Key) =>
     mode === "phase" ? phases[key][i] ?? NaN
-      : magnitudeScale === "db" ? decibels(data[i][key]) : magnitude(data[i][key]);
+      : magnitudeScale === "db" ? decibels(data[i][key], selectedRange ? -160 : -dbRange) : magnitude(data[i][key]);
   const peak = signal ? Math.max(1, ...data.map(d => magnitude(d.s21))) : 1;
   const top = peak > 1.00001 ? Math.ceil(20*Math.log10(peak)) : 0;
   const linearTop = top ? Math.ceil(peak * 10) / 10 : 1;
@@ -193,9 +197,10 @@ export function ResponsePlot({
           {mode === "magnitude" && magnitudeScale === "db" ? (
             <select
               aria-label={t("Darstellungsbereich in dB", "Display range in dB")}
-              value={dbRange}
+              value={selectedRange}
               onChange={(e) => setDbRange(Number(e.target.value))}
             >
+              {signal && <option value={0}>{t("Betrag · Auto", "Magnitude · Auto")}</option>}
               <option value={100}>
                 {t(`Betrag · ${top} bis −100 dB`, `Magnitude · ${top} to −100 dB`)}
               </option>

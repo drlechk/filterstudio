@@ -61,6 +61,25 @@ describe("response plot exports", () => {
     expect(() => exportPlots(project, all, analysis, { tolerance: { spec, preview: null, normalized: false, showActual: false } })).toThrow(/No response/);
   });
 
+  it("keeps a deep notch and passband overshoot inside a mask export", () => {
+    const preview = { ...analysis, evaluate: (f: number) => ({
+      ...analysis.evaluate(f),
+      s21: { re: f < 1e6 ? 1.01 : f === 2e6 ? 0 : f < 2e6 ? 1e-10 : 1e-14, im: 0 },
+    }) };
+    const [page] = exportPlots(project, { attenuation: true }, analysis, {
+      tolerance: { spec, preview, normalized: false, showActual: true },
+    });
+    const { y, height } = page.frame;
+    const [design, current] = traces(page);
+    for (const trace of [design, current]) {
+      expect(trace.points.every(p => p.y >= y && p.y <= y + height)).toBe(true);
+    }
+    const ordinates = new Set(design.points.map(p => p.y));
+    expect(ordinates.has(y)).toBe(true);
+    expect(ordinates.size).toBe(4);
+    expect(plotLatex(page)).not.toMatch(/NaN|Infinity/);
+  });
+
   it("leaves gaps at ideal zeros and at wrapped phases without bridging them", () => {
     const f0 = project.settings.cutoff;
     const synthetic = { ...analysis, evaluate: (f: number) => {

@@ -4,7 +4,7 @@ import { Play, Square, Volume2, VolumeX } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
 import type { Project } from '../lib/types';
 import { formatEngineering } from '../lib/network';
-import { blockRate, blockEdge, compileFilter, branchesFor, type Compiled } from '../lib/filter-bank';
+import { blockRate, blockEdge, compileFilter, branchesFor, type CompiledBlock, type Compiled } from '../lib/filter-bank';
 import { fileInfo, radioInfo, type MediaInfo } from './media-info';
 import { Sources, newSource, type LayerNames } from './Sources';
 import { audioEngine, audioRates, canListen, external, frame, sweep, type Source } from './audio';
@@ -24,6 +24,7 @@ type Props = {
   active: boolean;
   visible: boolean;
   transport: HTMLDivElement | null;
+  onTunedBlock: (block?: CompiledBlock) => void;
   onPlaying: (bank: boolean | null) => void;
 };
 
@@ -41,6 +42,7 @@ export default function Simulator({
   visible,
   transport,
   onPlaying,
+  onTunedBlock,
 }: Props) {
   const { t, translate } = usePreferences();
   const [playback, setPlayback] = useState<Playback>();
@@ -144,6 +146,7 @@ export default function Simulator({
         <Runner
           key={String(bank) + ':' + override}
           base={compiled}
+          onTunedBlock={onTunedBlock}
           visited={visited}
           visible={visible}
           projectRate={projectRate}
@@ -235,6 +238,7 @@ function clockInput(sources: Source[]) {
 }
 
 function Runner({
+  onTunedBlock,
   setPlayback,
   projectRate,
   visible,
@@ -254,6 +258,7 @@ function Runner({
   layerNames,
   renameLayer,
 }: {
+  onTunedBlock: Props['onTunedBlock'];
   setPlayback: (playback?: Playback) => void;
   projectRate: number;
   visible: boolean;
@@ -280,6 +285,13 @@ function Runner({
   }>();
   const tuning = useLiveTuning(base, bank);
   const { model, transfer: analysis } = tuning.compiled;
+  // Share the actual auditioned block without committing temporary settings.
+  const tuned = active && !visible && !bank && tuning.compiled !== base ? tuning.compiled.paths[0].chain[0] : undefined;
+  useEffect(() => {
+    if (!tuned?.digital) return;
+    onTunedBlock(tuned);
+    return () => onTunedBlock(undefined);
+  }, [tuned, onTunedBlock]);
   const preparing = useRef<AbortController | null>(null);
   const rate = model.sampleRate;
   const audible = canListen(rate);
@@ -489,6 +501,7 @@ function Runner({
     <button
       className="button primary"
       disabled={!running && (!enabled.length || missing || unavailable)}
+      title={running ? t('Wiedergabe stoppen', 'Stop playback') : t('Wiedergabe starten', 'Start playback')}
       onClick={running ? stop : start}
     >
       {running ? (
@@ -540,6 +553,7 @@ function Runner({
                   {running && enabled.some((s) => s.kind === 'mic') ? ' · Mic' : ''}
                 </span>
               </div>
+              {tuning.toggle}
               {audible && mute}
               {toggle}
             </div>
@@ -569,6 +583,7 @@ function Runner({
                 {formatEngineering(rate, 'Hz', 6)}
               </span>
             )}
+            {visible && tuning.toggle}
             <div className="sim-monitor">
               <select
                 disabled={!audible}

@@ -19,7 +19,8 @@ import {
 } from "../lib/tolerance";
 import type { ToleranceSpec } from "../lib/types";
 import { toleranceIssueLabels } from "./ToleranceControls";
-import { attenuationAt, attenuationDb, attenuationPosition, attenuationValue, frequencyAt, frequencyPosition, frequencyTicks, linearTicks } from "../lib/plot-scales";
+import { attenuationAt, attenuationDb, attenuationPosition, attenuationValue, frequencyAt, frequencyPosition, frequencyTicks, linearTicks, lossRange, visibleFrequencySpan, type FrequencySpan } from "../lib/plot-scales";
+import { FrequencyZoom } from "./FrequencyZoom";
 import { PlotScaleControls, type PlotScaleProps } from "./PlotScaleControls";
 
 type Response = { fRef?: number; evaluate: (f: number) => { s21: Complex } };
@@ -30,6 +31,8 @@ type Drag = {
   min: number;
   max: number;
   maximumLoss: number;
+  lossHeight: number;
+  separateHandles: boolean;
 };
 
 export function TolerancePlot({
@@ -37,6 +40,7 @@ export function TolerancePlot({
   design,
   nyquist,
   applied,
+  live,
   preview,
   previewError,
   actual,
@@ -51,6 +55,7 @@ export function TolerancePlot({
   design?: ToleranceDesign;
   nyquist?: number;
   applied?: boolean;
+  live?: boolean;
   preview: Response | null;
   previewError: string | null;
   actual: Response | null;
@@ -68,9 +73,16 @@ export function TolerancePlot({
     id = useId().replace(/:/g, "");
   const edges = toleranceEdges(spec);
   const limit = nyquist ? digitalMaskLimit(2 * nyquist) : 1e12;
-  const min = drag?.min ?? (nyquist && frequencyScale === "linear" ? 0 : edges[0].frequency / 2),
-    max = drag?.max ?? nyquist ?? edges[edges.length - 1].frequency * 2;
-  const currentLabel = nyquist ? t("Aktueller Filter", "Current filter") : t("Aktuelle Schaltung", "Current circuit");
+  const [zoom, setZoom] = useState<FrequencySpan | null>(null);
+  const domain = {
+    min: nyquist && frequencyScale === "linear" ? 0 : edges[0].frequency / 2,
+    max: nyquist ?? edges[edges.length - 1].frequency * 2,
+  };
+  const view = visibleFrequencySpan(domain, zoom, frequencyScale);
+  const { min, max } = drag ?? view;
+  const zoomed = view.min > domain.min || view.max < domain.max;
+  const visibleEdges = edges.filter(edge => edge.frequency >= min && edge.frequency <= max);
+  const currentLabel = live ? t("Live-Abstimmung", "Live tuning") : nyquist ? t("Aktueller Filter", "Current filter") : t("Aktuelle Schaltung", "Current circuit");
   const reference = isBandResponse(spec.response)
     ? Math.sqrt(spec.passband[0] * spec.passband[1])
     : spec.passband[0];
@@ -82,55 +94,78 @@ export function TolerancePlot({
     bottom = 50;
   const plotW = width - left - right,
     plotH = height - top - bottom;
-  const maximumLoss =
-    drag?.maximumLoss ?? Math.ceil((spec.stopbandLoss + 20) / 10) * 10;
   const x = (f: number) =>
-    left + frequencyPosition(f, min, max, frequencyScale) * plotW;
-  // Reserve space below unity so FIR passband overshoot remains visible.
-  const lossHeight = nyquist ? plotH - 10 : plotH;
-  const y = (loss: number) => top + lossHeight * (1 - attenuationPosition(loss, maximumLoss, magnitudeScale));
-  const yTicks = magnitudeScale === "db" ? Array.from({ length: maximumLoss / 10 + 1 }, (_, i) => i * 10)
-    : [...new Set([1, ...linearTicks(1, attenuationValue(maximumLoss, "linear"))])];
+    left + frequencyPosition(Math.max(min, Math.min(max, f)), min, max, frequencyScale) * plotW;
   const lossText = (loss: number) => magnitudeScale === "db" ? `${number(loss)} dB` : `${number(attenuationValue(loss, "linear"), 5)}×`;
-  const engineering = (v: number) =>
-    formatEngineering(v, "Hz", 4, language === "de" ? "de-DE" : "en-US");
+  const digits = Math.max(4, Math.ceil(Math.log10(max / (max - min))) + 2);
+  const engineering = (v: number, precision = digits) =>
+    formatEngineering(v, "Hz", precision, language === "de" ? "de-DE" : "en-US");
+  const tickLabel = (f: number) => normalized ? number(f / reference, digits) : engineering(f);
+  const zoomControl = (label: string) => (
+    <FrequencyZoom label={label} domain={domain} view={view} scale={frequencyScale} edges={edges}
+      format={f => normalized ? "Ω " + number(f / reference, 8) : engineering(f, 8)}
+      onChange={next => { setHover(null); setZoom(next); }} />
+  );
   const regions = toleranceRegions(spec, min, max);
-  const rawSamples = useMemo(() => {
-    const frequencies = Array.from(
-      { length: 701 },
-      (_, i) => frequencyAt(i / 700, min, max, frequencyScale),
-    );
-    if (nyquist && frequencyScale === "log") {
-      // Retain enough high-frequency samples for long, linear-phase FIR filters.
-      for (let i = 1; i < 1024; i++) frequencies.push(min + i * (max - min) / 1024);
+  const samples = useMemo(() => {
+    const frequencies: number[] = [];
+    function sampleRange(from: number, to: number, until = Infinity) {
+      for (let i = 0; i <= 700; i++) {
+        const f = frequencyAt(i / 700, from, to, frequencyScale);
+        if (f >= until) break;
+        frequencies.push(f);
+      }
+      if (nyquist && frequencyScale === "log") {
+        // Retain enough high-frequency samples for long, linear-phase FIR filters.
+        for (let i = 1; i < 1024; i++) {
+          const f = from + i * (to - from) / 1024;
+          if (f >= until) break;
+          frequencies.push(f);
+        }
+      }
     }
-    frequencies.push(...spec.passband, ...spec.stopband);
-    if (preview?.fRef !== undefined && preview.fRef >= min && preview.fRef <= max)
-      frequencies.push(preview.fRef);
+    // Unwrap from the same origin when zoomed, then discard the prefix.
+    // Only the visible samples contribute to plot limits and cursor readouts.
+    const origin = phaseMode === "unwrapped" ? Math.min(domain.min, min) : min;
+    if (origin < min) sampleRange(origin, domain.max, min);
+    sampleRange(min, max);
+    const markers = [...spec.passband, ...spec.stopband, preview?.fRef, showActual ? actual?.fRef : undefined];
+    for (const f of markers) if (f !== undefined && f >= origin && f <= max) frequencies.push(f);
     const sorted = [...new Set(frequencies)].sort((a, b) => a - b);
-    return sorted.map((f) => {
+    const raw = sorted.map((f) => {
       const proposed = preview?.evaluate(f).s21;
       const current = showActual ? actual?.evaluate(f).s21 : undefined;
       return {
         f,
-        proposed: proposed ? -decibels(proposed) : null,
-        actual: current ? -decibels(current) : null,
+        proposed: proposed ? -decibels(proposed, -Infinity) : null,
+        actual: current ? -decibels(current, -Infinity) : null,
         proposedPhase: validPhase(proposed),
         actualPhase: validPhase(current),
       };
     });
-  }, [min, max, nyquist, preview, actual, showActual, spec.passband, spec.stopband, frequencyScale]);
-  const proposedPhases = phaseValues(rawSamples.map(sample => sample.proposedPhase), phaseMode);
-  const actualPhases = phaseValues(rawSamples.map(sample => sample.actualPhase), phaseMode);
-  const samples = rawSamples.map((sample, i) => ({ ...sample, proposedPhase: proposedPhases[i], actualPhase: actualPhases[i] }));
-  const axis = phaseAxis([...proposedPhases, ...actualPhases], phaseMode);
+    const proposed = phaseValues(raw.map(sample => sample.proposedPhase), phaseMode);
+    const current = phaseValues(raw.map(sample => sample.actualPhase), phaseMode);
+    return raw.map((sample, i) => ({ ...sample, proposedPhase: proposed[i], actualPhase: current[i] }))
+      .filter(sample => sample.f >= min);
+  }, [min, max, domain.min, domain.max, nyquist, preview, actual, showActual, spec.passband, spec.stopband, frequencyScale, phaseMode]);
+  const losses = samples.flatMap(sample => [sample.proposed, sample.actual]);
+  const range = lossRange(magnitudeScale === "db" ? losses : [], spec.stopbandLoss + 20);
+  // A moving loss handle must keep the same pointer-to-dB mapping until release.
+  const maximumLoss = drag?.loss ? drag.maximumLoss : range.maximum;
+  const padding = losses.some(loss => loss !== null && loss <= 1) ? 6 : 0;
+  const lossHeight = drag?.loss ? drag.lossHeight : (plotH - padding) / (1 - range.minimum / maximumLoss);
+  const y = (loss: number) => loss === Infinity && magnitudeScale === "db" ? top + 1.5
+    : top + lossHeight * (1 - attenuationPosition(magnitudeScale === "db" ? loss : Math.min(loss, 160), maximumLoss, magnitudeScale));
+  const yTicks = magnitudeScale === "db" ? linearTicks(0, maximumLoss, 8)
+    : [...new Set([1, ...linearTicks(1, attenuationValue(maximumLoss, "linear"))])];
+  const axis = phaseAxis(samples.flatMap(sample => [sample.proposedPhase, sample.actualPhase]), phaseMode);
   const phaseY = (value: number) => top + plotH * (axis.upper - value) / (axis.upper - axis.lower);
   const path = (key: "proposed" | "actual" | "proposedPhase" | "actualPhase", ordinate = y, wrapPhase = false) =>
     samples
       .map((sample, i) => {
         const value = sample[key], previous = samples[i - 1]?.[key];
-        if (value === null || !Number.isFinite(value)) return "";
-        const move = previous == null || !Number.isFinite(previous)
+        if (value === null || Number.isNaN(value) || value === -Infinity) return "";
+        const move = previous == null || Number.isNaN(previous) || previous === -Infinity
           || (wrapPhase && phaseMode === "wrapped" && Math.abs(value - previous) > 180);
         return `${move ? "M" : "L"}${x(sample.f).toFixed(2)},${ordinate(value).toFixed(2)}`;
       })
@@ -149,7 +184,7 @@ export function TolerancePlot({
   ) => {
     event.preventDefault();
     svg.current?.setPointerCapture(event.pointerId);
-    setDrag({ ...handle, min, max, maximumLoss });
+    setDrag({ ...handle, min, max, maximumLoss, lossHeight, separateHandles: closeLossHandles });
   };
   const point = (event: PointerEvent<SVGSVGElement>) => {
     const rect = event.currentTarget.getBoundingClientRect(),
@@ -165,6 +200,7 @@ export function TolerancePlot({
       event.currentTarget.releasePointerCapture(event.pointerId);
     setDrag(null);
   };
+  const closeLossHandles = drag?.loss ? drag.separateHandles : y(spec.passbandLoss) - y(spec.stopbandLoss) < 16;
   return (
     <div className="tolerance-content">
       <div className="response-heading">
@@ -215,7 +251,7 @@ export function TolerancePlot({
             checked={showActual}
             onChange={(e) => setShowActual(e.target.checked)}
           />
-          {nyquist ? t("Aktuellen Filter vergleichen", "Compare current filter") : t("Aktuelle Schaltung vergleichen", "Compare current circuit")}
+          {live ? t("Live-Abstimmung vergleichen", "Compare live tuning") : nyquist ? t("Aktuellen Filter vergleichen", "Compare current filter") : t("Aktuelle Schaltung vergleichen", "Compare current circuit")}
         </label>}
       </div>
       <svg
@@ -369,12 +405,12 @@ export function TolerancePlot({
         {visibleTicks.map((f) => (
           <text
             key={f}
-            x={x(f)}
+            x={Math.min(width - 42, x(f))}
             y={height - bottom + 22}
             textAnchor="middle"
             className="mask-tick"
           >
-            {normalized ? number(f / reference, 3) : engineering(f)}
+            {tickLabel(f)}
           </text>
         ))}
         <text
@@ -385,15 +421,15 @@ export function TolerancePlot({
         >
           {frequencyAxisLabel}
         </text>
-        {edges.map((edge, i) => (
+        {visibleEdges.map((edge, i) => (
           <g
             key={`${edge.band}-${edge.index}`}
             role="slider"
             aria-orientation="horizontal"
             tabIndex={0}
             aria-label={`${edge.band === "passband" ? t("Grenzfrequenz", "Passband edge") : t("Sperrfrequenz", "Stopband edge")} ${edge.symbol}`}
-            aria-valuemin={1}
-            aria-valuemax={limit}
+            aria-valuemin={zoomed ? Math.max(min, 1) : 1}
+            aria-valuemax={zoomed ? Math.min(limit, max) : limit}
             aria-valuenow={edge.frequency}
             aria-valuetext={engineering(edge.frequency)}
             className="mask-frequency-handle"
@@ -403,19 +439,12 @@ export function TolerancePlot({
                 ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
               ) {
                 event.preventDefault();
-                onChange(
-                  moveToleranceEdge(
-                    spec,
-                    edge.band,
-                    edge.index,
-                    event.key === "Home"
-                      ? 1
-                      : event.key === "End"
-                        ? limit
-                        : frequencyAt(frequencyPosition(edge.frequency, min, max, frequencyScale) + (event.key === "ArrowLeft" ? -.01 : .01), min, max, frequencyScale),
-                    limit,
-                  ),
-                );
+                const step = event.shiftKey ? .001 : .01;
+                const position = frequencyPosition(edge.frequency, min, max, frequencyScale);
+                const next = event.key === "Home" ? 1 : event.key === "End" ? limit
+                  : frequencyAt(position + (event.key === "ArrowLeft" ? -step : step), min, max, frequencyScale);
+                onChange(moveToleranceEdge(spec, edge.band, edge.index,
+                  zoomed ? Math.max(min, Math.min(max, next)) : next, limit));
               }
             }}
           >
@@ -452,21 +481,23 @@ export function TolerancePlot({
               strokeWidth="2"
             />
             <text
-              x={nyquist ? Math.min(width - 55, Math.max(left + 40, x(edge.frequency))) : x(edge.frequency)}
+              x={Math.min(width - 62, Math.max(left + 40, x(edge.frequency)))}
               y={i % 2 ? top - 11 : top - 26}
               textAnchor="middle"
               className="mask-edge-label"
             >
               {edge.symbol} ={" "}
               {normalized
-                ? number(edge.frequency / reference, 4)
+                ? number(edge.frequency / reference, digits)
                 : engineering(edge.frequency)}
             </text>
           </g>
         ))}
         {(["passbandLoss", "stopbandLoss"] as const).map((key) => {
           const pass = key === "passbandLoss",
-            color = pass ? "var(--success-text)" : "var(--trace-s22)";
+            color = pass ? "var(--success-text)" : "var(--trace-s22)",
+            onRight = !pass && closeLossHandles,
+            handleX = onRight ? width - right + 10 : left - 14;
           return (
             <g
               key={key}
@@ -515,13 +546,13 @@ export function TolerancePlot({
               }}
             >
               <circle
-                cx={left - 14}
+                cx={handleX}
                 cy={y(spec[key])}
                 r="13"
                 fill="transparent"
               />
               <circle
-                cx={left - 14}
+                cx={handleX}
                 cy={y(spec[key])}
                 r="5"
                 fill="var(--surface)"
@@ -529,7 +560,8 @@ export function TolerancePlot({
                 strokeWidth="2"
               />
               <text
-                x={left + 8}
+                x={onRight ? width - right - 8 : left + 8}
+                textAnchor={onRight ? "end" : "start"}
                 y={y(spec[key]) - 8}
                 className="mask-edge-label"
                 fill={color}
@@ -540,11 +572,12 @@ export function TolerancePlot({
           );
         })}
       </svg>
+      {zoomControl(t("Frequenzzoom Dämpfung", "Attenuation frequency zoom"))}
       <div className="mask-readout">
         {hover !== null && preview ? (
           <span>
             f = {engineering(hover)} · A ={" "}
-            {magnitudeScale === "db" ? `${number(-decibels(preview.evaluate(hover).s21), 5)} dB`
+            {magnitudeScale === "db" ? `${number(-decibels(preview.evaluate(hover).s21, -Infinity), 5)} dB`
               : `${number(1 / magnitude(preview.evaluate(hover).s21), 6)}×`}
           </span>
         ) : (
@@ -573,7 +606,7 @@ export function TolerancePlot({
         </p>
       ) : nyquist ? (
         <p className="mask-footnote">
-          {applied ? t("Der aktuelle Filter erfüllt die Toleranzmaske.", "The current filter meets the mask.")
+          {applied ? t("Der übernommene Entwurf erfüllt die Toleranzmaske.", "The applied design meets the mask.")
             : t("„Entwurf übernehmen“ speichert die Maske und den Filter im Projekt.",
                 "Choose “Apply design” to store the mask and filter in the project.")}
         </p>
@@ -626,10 +659,10 @@ export function TolerancePlot({
           </g>)}
           {visibleTicks.map(f => <g key={f}>
             <line x1={x(f)} x2={x(f)} y1={top} y2={top + plotH} stroke="var(--plot-grid-minor)" />
-            <text x={x(f)} y={height - bottom + 22} textAnchor="middle" className="mask-tick">{normalized ? number(f / reference, 3) : engineering(f)}</text>
+            <text x={Math.min(width - 42, x(f))} y={height - bottom + 22} textAnchor="middle" className="mask-tick">{tickLabel(f)}</text>
           </g>)}
           <g clipPath={`url(#${id}-phase-clip)`}>
-            {edges.map(edge => <line key={`${edge.band}-${edge.index}`} x1={x(edge.frequency)} x2={x(edge.frequency)} y1={top} y2={top + plotH}
+            {visibleEdges.map(edge => <line key={`${edge.band}-${edge.index}`} x1={x(edge.frequency)} x2={x(edge.frequency)} y1={top} y2={top + plotH}
               stroke={edge.band === "passband" ? "var(--success-text)" : "var(--trace-s22)"} strokeDasharray="4 4" />)}
             {preview && <path d={path("proposedPhase", phaseY, true)} fill="none" stroke="var(--trace-s21)" strokeWidth="2.2" />}
             {showActual && actual && <path d={path("actualPhase", phaseY, true)} fill="none" stroke="var(--trace-s11)" strokeWidth="1.6" strokeDasharray="5 4" />}
@@ -642,6 +675,7 @@ export function TolerancePlot({
           <text x="9" y="17" className="mask-axis-label">φ₂₁ / °</text>
           <text x={left + plotW / 2} y={height - 7} textAnchor="middle" className="mask-axis-label">{frequencyAxisLabel}</text>
         </svg>
+        {zoomControl(t("Frequenzzoom Phase", "Phase frequency zoom"))}
         <div className="mask-readout">
           {hoveredSample ? <span>
             f = {engineering(hoveredSample.f)}

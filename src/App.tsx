@@ -117,6 +117,7 @@ import type {
   ToleranceSpec,
 } from "./lib/types";
 
+import type { CompiledBlock } from "./lib/filter-bank";
 import { defaultDigital } from "./lib/digital";
 
 const DetachedAnalyzer = lazy(() => import("./simulator/DetachedAnalyzer"));
@@ -472,6 +473,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const building = mode === "bank";
   const [runBank, setRunBank] = useState(false);
   const [playingBank, setPlayingBank] = useState<boolean | null>(null);
+  const [tunedBlock, setTunedBlock] = useState<CompiledBlock>();
   const [transport, setTransport] = useState<HTMLDivElement | null>(null);
   const [localProject, setProject] = useState<Project>(startingProject);
   const project = detached?.snapshot.project ?? localProject;
@@ -1523,6 +1525,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
               />
             ) : resultTab === "tolerance" ? (
               <TolerancePlot
+                key={toleranceDraft.response}
                 {...plotScales}
                 spec={toleranceDraft}
                 design={toleranceDesign}
@@ -2287,11 +2290,11 @@ const FilterWorkspace = memo(function FilterWorkspace({
         </div>}
       </div>
       {active && (building || (!simulating && project.digital)) && <Suspense fallback={<div aria-busy="true"/>}>
-        <FilterDesigner project={project} bank={building} filterSelector={filterSelector} openFilters={() => openFilters?.(tabId) ?? []} commit={commit} simulate={() => simulate(building)}
+        <FilterDesigner tunedBlock={tunedBlock} project={project} bank={building} filterSelector={filterSelector} openFilters={() => openFilters?.(tabId) ?? []} commit={commit}
           undo={history.length ? undo : undefined} redo={future.length ? redo : undefined}/>
       </Suspense>}
       <Suspense fallback={simulating ? <div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div> : null}>
-        <Simulator active={active} visible={simulating} transport={transport} project={project}
+        <Simulator onTunedBlock={setTunedBlock} active={active} visible={simulating} transport={transport} project={project}
           bank={bankVisible && !!project.bank} setBank={setRunBank} onPlaying={setPlayingBank}
           pending={generatorDirty} onComposer={() => setMode?.("composer")} />
       </Suspense>

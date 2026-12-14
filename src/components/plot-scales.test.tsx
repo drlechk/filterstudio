@@ -33,6 +33,38 @@ describe("plot scale rendering", () => {
     expect(new Set(traceY(markup))).toEqual(new Set([133]));
   });
 
+  it("fits deep digital mask traces, including the comparison and an ideal zero", () => {
+    const response = (gain: number) => ({
+      evaluate: (f: number) => ({ s21: { re: f === 0 ? 1.01 : f === 2e6 ? 0 : gain, im: 0 } }),
+    });
+    const markup = renderToStaticMarkup(<PreferencesProvider>
+      <TolerancePlot {...scales} magnitudeScale="db" nyquist={4e6} spec={spec}
+        preview={response(1e-10)} actual={response(1e-16)} previewError={null}
+        normalized={false} showActual onNormalizedChange={() => {}} onShowActualChange={() => {}} onChange={() => {}} />
+    </PreferencesProvider>);
+    const curves = [...markup.matchAll(/<path d="([^"]+)" fill="none" stroke="var\(--trace-s(?:21|11)\)"/g)];
+    const heights = curves.slice(0, 2).map(curve =>
+      [...curve[1].matchAll(/[ML][\d.-]+,([\d.-]+)/g)].map(point => Number(point[1])));
+    expect(heights).toHaveLength(2);
+    expect(heights.flat().every(y => y > 42 && y < 290)).toBe(true);
+    expect(heights[0][1]).toBeGreaterThan(heights[1][1]);
+    expect(Math.min(...heights[1])).toBeLessThan(heights[1][1]);
+    expect(markup).not.toMatch(/NaN|Infinity/);
+  });
+
+  it.each([undefined, 4e6])("shows matching zoom controls below both mask plots at Nyquist %s", nyquist => {
+    const markup = renderToStaticMarkup(<PreferencesProvider>
+      <TolerancePlot {...scales} nyquist={nyquist} spec={spec} preview={analysis} actual={null} previewError={null}
+        normalized={false} showActual={false} onNormalizedChange={() => {}} onShowActualChange={() => {}} onChange={() => {}} />
+    </PreferencesProvider>);
+    expect(markup.match(/class="frequency-zoom"/g)).toHaveLength(2);
+    expect(markup.match(/aria-label="Lower zoom limit"/g)).toHaveLength(2);
+    expect(markup.match(/aria-label="Upper zoom limit"/g)).toHaveLength(2);
+    expect(markup.match(/type="range"/g)).toHaveLength(4);
+    expect(markup.match(nyquist ? /aria-valuetext="0 Hz"/g : /aria-valuetext="500 kHz"/g)).toHaveLength(2);
+    expect(markup.match(/aria-valuetext="4 MHz"/g)).toHaveLength(2);
+  });
+
   it("renders attenuation factors and dB at their corresponding heights without changing the mask", () => {
     for (const magnitudeScale of ["linear", "db"] as const) {
       const markup = renderToStaticMarkup(<PreferencesProvider><TolerancePlot normalized={false} onNormalizedChange={() => {}} showActual={false} onShowActualChange={() => {}} {...scales} magnitudeScale={magnitudeScale} spec={spec} design={designTolerance(spec, "butterworth", 50)} preview={analysis} previewError={null} actual={null} onChange={() => {}} /></PreferencesProvider>);

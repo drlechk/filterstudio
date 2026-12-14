@@ -152,6 +152,13 @@ export function manual(t: Translator): Chapter[] {
           ),
         ],
         [
+          t('Frequenzbereich vergrößern', 'Zoom in on a frequency range'),
+          t(
+            'Bei Analog/WDF, IIR und FIR steuern die Regler unter Dämpfung und Phase denselben Ausschnitt. Ziehe die beiden Griffe oder markiere in der Gesamtansicht einen Bereich auf der Leiste. Ziehe den markierten Bereich zum Verschieben. Die kleinen Striche zeigen die Maskengrenzen. Mit den Pfeiltasten und gedrückter Umschalttaste stellst du die Griffe und Frequenzgrenzen feiner ein. „Gesamt“ zeigt wieder den ganzen Bereich.',
+            'In Analog/WDF, IIR and FIR, the sliders below attenuation and phase control the same frequency range. Drag either handle or select an interval on the full track. Drag the selection to pan. Small ticks mark the mask edges. Hold Shift with the arrow keys to fine-tune the handles and frequency edges. Choose “Full range” to reset the zoom.',
+          ),
+        ],
+        [
           t('Beispiel mit vier Grenzen', 'Four-edge example'),
           t(
             'Ein Bandpass soll von 800 bis 1200 Hz durchlassen. Setze die Sperrgrenzen beispielsweise auf 500 und 1800 Hz. Für eine Bandsperre liegen die beiden Sperrgrenzen innen. Die normierte Achse Ω zeigt die Frequenz relativ zur Referenz. Vergleiche die Vorschau mit der aktuellen Schaltung.',
@@ -263,7 +270,14 @@ export function manual(t: Translator): Chapter[] {
           t('Digitale Grenzfrequenzen', 'Digital cutoff frequencies'),
           t(
             'Wähle IIR oder FIR, dann Abtastrate, Filtertyp und Grenzfrequenzen. Beide Bandgrenzen müssen aufsteigend unter fₛ/2 liegen. Bei 48 kHz ist die Obergrenze 24 kHz. Die Diagramme aktualisieren sich nach einer gültigen Eingabe. Unter Koeffizienten findest du die berechneten Zahlenwerte.',
-            'Choose IIR or FIR, then sample rate, response and edges. Band edges must increase and stay below fₛ/2. At 48 kHz the limit is 24 kHz. Plots update after a valid edit. Expand Coefficients to inspect the calculated values.',
+            'Choose IIR or FIR, then sample rate, response and edges. Band edges must increase and stay below fₛ/2. At 48 kHz the limit is 24 kHz. Plots update after a valid edit. Open the Coefficients tab to inspect the calculated values.',
+          ),
+        ],
+        [
+          t('Signalflussgraph', 'Signal-flow graph'),
+          t(
+            'Über den Schalter neben den Ergebnisreitern blendest du den Graphen ein oder aus. Bei IIR wählst du eine Biquad-Stufe aus. Die Rückkopplungen enthalten das Minuszeichen. Bei FIR zeigen die Punkte ausgelassene Verzögerungsstufen an. Der Reiter Koeffizienten enthält alle Werte. Die dB-Achse der Toleranzmaske passt sich den sichtbaren Kurven an.',
+            'Toggle the graph beside the result tabs. For IIR, select a biquad stage. The feedback gains include the minus sign. For FIR, dots indicate omitted delay stages. The Coefficients tab lists all values. The tolerance mask adjusts its dB axis to the visible traces.',
           ),
         ],
         [
@@ -310,8 +324,8 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Prüfen und simulieren', 'Inspect and simulate'),
           t(
-            'Bis zu 32 Blöcke teilen sich eine Abtastrate. Der erste Block gibt sie vor. Alle Entwürfe werden dafür neu berechnet. Wähle im Diagramm einen Zweig oder den Gesamtausgang. Das Modell hat entkoppelte, angepasste Anschlüsse mit S₁₁ = S₂₂ = S₁₂ = 0. Simulieren öffnet den Simulator. Dort lässt sich zwischen Filterbank und Einzelentwurf wechseln.',
-            'Up to 32 blocks share one rate, initially set by the first block. Designs are recalculated at that rate. Select a branch or the total output in the plots. The model uses isolated, matched ports with S₁₁ = S₂₂ = S₁₂ = 0. Simulate opens Simulator, where you can choose the bank or individual design.',
+            'Bis zu 32 Blöcke teilen sich eine Abtastrate. Der erste Block gibt sie vor. Alle Entwürfe werden dafür neu berechnet. Wähle im Diagramm einen Zweig oder den Gesamtausgang. Das Modell hat entkoppelte, angepasste Anschlüsse mit S₁₁ = S₂₂ = S₁₂ = 0. Start beginnt die Wiedergabe. Über den Reiter Simulator kannst du zwischen Filterbank und Einzelentwurf wechseln.',
+            'Up to 32 blocks share one rate, initially set by the first block. Designs are recalculated at that rate. Select a branch or the total output in the plots. The model uses isolated, matched ports with S₁₁ = S₂₂ = S₁₂ = 0. Start begins playback. Open the Simulator tab to choose the bank or individual design.',
           ),
         ],
       ],
@@ -330,8 +344,8 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Live-Abstimmung', 'Live tuning'),
           t(
-            'Aktiviere die Live-Abstimmung in Composer oder Simulator. Verschiebe beim Tief- oder Hochpass die Grenzfrequenz, beim Bandpass oder der Bandsperre die Mittenfrequenz. Der Schieber arbeitet logarithmisch. Für genaue Werte gibt es ein Eingabefeld. In einer Filterbank wählst du einen Block. Bei WDF zeigen die aufklappbaren Tabellen die aktuellen Bauteilwerte, Torwiderstände und Adaptor-Koeffizienten. Eine auf die Bezugsfrequenz eingestellte Vorverzerrung folgt der Verschiebung. Die Abstimmung ist temporär. Ausschalten stellt den ursprünglichen Filter wieder her.',
-            'Enable Live tuning in Composer or Simulator. Move the cutoff for a low-pass or high-pass, or the center frequency for a band-pass or band-stop. Use the logarithmic slider or type an exact value. In a filter bank, select one block. For WDF, expand the live tables to see component values, port resistances and adaptor coefficients. Prewarping matched to the reference follows the shift. Tuning is temporary. Switch it off to restore the original filter.',
+            'Aktiviere die Live-Abstimmung neben der Abtastrate. Bei IIR und FIR folgen der Signalflussgraph und die Koeffizienten der Abstimmung, solange kein offener Entwurf in der Vorschau ist. Verschiebe beim Tief- oder Hochpass die Grenzfrequenz, beim Bandpass oder der Bandsperre die Mittenfrequenz. Der Schieber arbeitet logarithmisch. Für genaue Werte gibt es ein Eingabefeld. In einer Filterbank wählst du einen Block. Bei WDF zeigen die aufklappbaren Tabellen die aktuellen Bauteilwerte, Torwiderstände und Adaptor-Koeffizienten. Eine auf die Bezugsfrequenz eingestellte Vorverzerrung folgt der Verschiebung. Die Abstimmung ist temporär. Ausschalten stellt den ursprünglichen Filter wieder her.',
+            'Enable Live tuning next to the sample rate. For IIR and FIR, the graph and coefficients follow the adjustment unless you are previewing an unapplied design. Move the cutoff for a low-pass or high-pass, or the center frequency for a band-pass or band-stop. Use the logarithmic slider or type an exact value. In a filter bank, select one block. For WDF, expand the live tables to see component values, port resistances and adaptor coefficients. Prewarping matched to the reference follows the shift. Tuning is temporary. Switch it off to restore the original filter.',
           ),
         ],
         [

@@ -58,3 +58,29 @@ export function attenuationAt(position: number, maximumDb: number, scale: Magnit
   return scale === "db" ? bounded * maximumDb
     : Math.log1p(bounded * Math.expm1(maximumDb * dbToLogAmplitude)) / dbToLogAmplitude;
 }
+
+/** Fit all visible attenuation traces. Ideal transmission zeros have no finite dB
+ * coordinate, so place those at the upper edge without stretching the axis. */
+export function lossRange(losses: readonly (number | null)[], minimumUpper = 20) {
+  let peak = 0, minimum = 0;
+  for (const loss of losses) {
+    if (loss === null || !Number.isFinite(loss)) continue;
+    peak = Math.max(peak, loss);
+    minimum = Math.min(minimum, loss);
+  }
+  const maximum = Math.ceil(Math.max(minimumUpper, peak * 1.04) / 10) * 10;
+  return { maximum, minimum };
+}
+
+export const zoomSteps = 100000;
+export type FrequencySpan = { min: number; max: number };
+
+/** Keep the selected frequencies fixed when a mask edit changes the overview.
+ * Fall back to the full extent for disjoint or numerically collapsed ranges. */
+export function visibleFrequencySpan(domain: FrequencySpan, zoom: FrequencySpan | null, scale: FrequencyScale): FrequencySpan {
+  if (!zoom) return domain;
+  const min = Math.max(domain.min, zoom.min), max = Math.min(domain.max, zoom.max);
+  if (max <= min || frequencyPosition(max, domain.min, domain.max, scale)
+    - frequencyPosition(min, domain.min, domain.max, scale) < 1 / zoomSteps - 1e-12) return domain;
+  return { min, max };
+}

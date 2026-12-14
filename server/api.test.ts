@@ -72,7 +72,7 @@ describe("REST/OpenAPI", () => {
     expect(docs.text).toContain('/docs/assets/swagger-ui-bundle.js');
     expect(docs.text).not.toContain("https://");
     await request(server.httpServer).get("/docs/assets/swagger-ui.css").expect(200);
-    await request(server.httpServer).get("/api/health").expect(200, { status: "ok", name: "Filterstudio", version: "1.2.0", authentication: "none" });
+    await request(server.httpServer).get("/api/health").expect(200, { status: "ok", name: "Filterstudio", version: "1.3.0", authentication: "none" });
   });
 
   it("uses the real component values for analysis and rounds only explicitly", async () => {

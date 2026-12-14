@@ -1779,6 +1779,135 @@ h1 {
   stroke: var(--text);
   stroke-width: 3;
 }
+.frequency-zoom {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr) 9em auto;
+  align-items: center;
+  column-gap: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.frequency-zoom > span:first-child {
+  text-align: right;
+}
+.frequency-zoom button {
+  padding: 5px 8px;
+  border-radius: 5px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.frequency-zoom button:disabled {
+  color: var(--text-muted);
+  background: var(--surface-subtle);
+  opacity: .7;
+}
+.zoom-rail {
+  --grip: 17px;
+  position: relative;
+  height: 34px;
+  margin: 0 var(--grip);
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.zoom-rail::before, .zoom-selection, .zoom-rail i {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.zoom-rail::before {
+  content: "";
+  inset-inline: 0;
+  height: 6px;
+  background: var(--border);
+}
+.zoom-selection {
+  height: 100%;
+  background: linear-gradient(var(--accent), var(--accent)) center / 100% 6px no-repeat;
+  cursor: grab;
+}
+.zoom-selection:active {
+  cursor: grabbing;
+}
+.zoom-rail i {
+  height: 14px;
+  width: 2px;
+  background: var(--success-text);
+  pointer-events: none;
+}
+.zoom-rail i.stopband {
+  background: var(--trace-s22);
+}
+/* Put the grips on opposite sides of their values so both remain reachable
+   even when the selected interval is narrower than either grip. */
+.zoom-rail input[type="range"] {
+  position: absolute;
+  top: 0;
+  width: calc(100% + var(--grip));
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+  outline: none;
+}
+.zoom-start {
+  right: 0;
+}
+.zoom-end {
+  left: 0;
+}
+.zoom-rail input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--grip);
+  height: 23px;
+  border: 2px solid var(--accent);
+  border-radius: 5px;
+  background: linear-gradient(var(--accent), var(--accent)) center / 2px 9px no-repeat var(--surface);
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.zoom-rail input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--grip);
+  height: 23px;
+  border: 2px solid var(--accent);
+  border-radius: 5px;
+  background: linear-gradient(var(--accent), var(--accent)) center / 2px 9px no-repeat var(--surface);
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.zoom-rail input:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.zoom-rail input:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (max-width: 910px) {
+  .frequency-zoom {
+    grid-template-columns: 1fr auto 1fr;
+    column-gap: 4px;
+  }
+  .frequency-zoom .zoom-rail {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+  .frequency-zoom button {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .frequency-zoom > span:first-child {
+    text-align: left;
+  }
+  .frequency-zoom > span:last-of-type {
+    text-align: right;
+  }
+}
 .mask-readout {
   min-height: 28px;
   margin-top: 8px;

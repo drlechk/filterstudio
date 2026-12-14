@@ -163,15 +163,20 @@
   flex-wrap: wrap;
 }
 .sim-transport {
-  padding: 13px 19px;
-  gap: 14px;
+  padding: 13px 16px;
+  gap: 9px;
   border-bottom: 1px solid var(--border);
 }
 .sim-transport .primary {
-  min-width: 96px;
+  min-width: 86px;
 }
 .sim-monitor {
+  flex: 1 1 300px;
+  justify-content: flex-end;
   margin-left: auto;
+}
+.sim-monitor input[type='range'] {
+  flex: 0 1 128px;
 }
 .sim-monitor output {
   width: 44px;
@@ -412,7 +417,7 @@
     width: 100%;
     gap: 4px;
   }
-  .sim-monitor input {
+  .sim-monitor input[type='range'] {
     flex: 1;
   }
   .sim-plot {
@@ -626,6 +631,7 @@
   margin-left: 8px;
 }
 .composer-transport {
+  min-width: 0;
   display: grid;
   gap: 5px;
   margin-left: auto;
@@ -642,13 +648,14 @@
 }
 .composer-playback {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
 }
 .composer-playback > div {
   display: grid;
   gap: 2px;
-  min-width: 100px;
+  min-width: 78px;
 }
 .composer-playback strong {
   color: var(--text);
@@ -673,14 +680,6 @@
     display: none;
   }
 }
-@media (max-width: 650px) {
-  .composer-transport {
-    width: 100%;
-  }
-  .composer-playback > div {
-    margin-right: auto;
-  }
-}
 .live-tuning {
   min-width: 0;
   font-size: 12px;
@@ -701,16 +700,28 @@
   flex-wrap: wrap;
 }
 .live-enable {
+  padding: 6px 9px;
+  min-height: 36px;
+  font-size: 13px;
+  white-space: nowrap;
   font-weight: 600;
   color: var(--text);
   cursor: pointer;
+  border-radius: 6px;
+}
+.live-enable:hover {
+  background: var(--surface-hover);
+}
+.live-enable:has(input:checked) {
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 .live-enable input {
   appearance: none;
   background: var(--text-faint);
   border-radius: 12px;
-  width: 30px;
-  height: 17px;
+  width: 36px;
+  height: 21px;
   padding: 3px;
   margin: 0;
   cursor: pointer;
@@ -719,15 +730,15 @@
   content: '';
   display: block;
   background: white;
-  width: 11px;
-  height: 11px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
 }
 .live-enable input:checked {
   background: var(--accent-solid);
 }
 .live-enable input:checked::before {
-  transform: translateX(13px);
+  transform: translateX(15px);
 }
 .live-frequency {
   flex: 1 1 110px;
@@ -789,7 +800,7 @@
 .composer-transport:has(.live-enable input:checked) .composer-playback {
   margin-left: auto;
 }
-.composer-transport .live-tuning:has(input:checked) {
+.composer-transport .live-tuning {
   order: 4;
   flex: 1 0 100%;
   max-width: 100%;
@@ -800,4 +811,47 @@
 }
 .composer-transport .live-tuning select {
   max-width: 100%;
+}
+
+@media (max-width: 1150px) {
+  .composer-transport:has(.live-enable) + .project-summary {
+    display: none;
+  }
+}
+@media (max-width: 790px) {
+  .composer-playback {
+    gap: 5px;
+  }
+  .composer-playback > div {
+    min-width: 0;
+    font-size: 11px;
+  }
+  .composer-playback .live-enable {
+    gap: 5px;
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .composer-playback .button {
+    min-width: 66px;
+    padding-inline: 8px;
+  }
+  .project-header:has(.composer-playback) {
+    gap: 10px;
+  }
+}
+@media (max-width: 710px) {
+  .composer-transport, .composer-transport:has(.live-enable input:checked) .composer-playback {
+    width: 100%;
+  }
+  .composer-playback > div {
+    margin-right: auto;
+  }
+}
+@media (max-width: 385px) {
+  .composer-playback .live-enable span {
+    display: none;
+  }
+  .composer-playback .live-enable::after {
+    content: 'Live';
+  }
 }
