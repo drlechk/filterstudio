@@ -15,6 +15,13 @@ type Adjustment = { base: Compiled; frequency: number; compiled: Compiled };
 function LiveValues({ model }: { model: WdfModel }) {
   const { t, number, language } = usePreferences();
   const locale = language === 'de' ? 'de-DE' : 'en-US';
+  // Keep the same significant digits even when a value exceeds the SI prefix range.
+  function display(value: number, unit?: string) {
+    const text = unit ? formatEngineering(value, unit, 6, locale) : number(value, 7);
+    if (text.length <= 13) return text;
+    const compact = value.toExponential(unit ? 5 : 6).replace('.', language === 'de' ? ',' : '.');
+    return unit ? compact + ' ' + unit : compact;
+  }
   return (
     <div className="live-values">
       <table>
@@ -22,10 +29,10 @@ function LiveValues({ model }: { model: WdfModel }) {
         <tbody>{model.elements.map(e => {
           const unit = e.kind === 'C' ? 'F' : e.kind === 'L' ? 'H' : 'Ω';
           return <tr key={e.id}>
-            <th>{e.label}</th>
-            <td>{formatEngineering(e.analogValue ?? e.value, unit, 6, locale)}</td>
-            <td>{formatEngineering(e.value, unit, 6, locale)}</td>
-            <td>{formatEngineering(e.resistance, 'Ω', 6, locale)}</td>
+            <th title={e.label}>{e.label}</th>
+            <td>{display(e.analogValue ?? e.value, unit)}</td>
+            <td>{display(e.value, unit)}</td>
+            <td>{display(e.resistance, 'Ω')}</td>
           </tr>;
         })}</tbody>
       </table>
@@ -33,7 +40,7 @@ function LiveValues({ model }: { model: WdfModel }) {
         <thead><tr><th>Adaptor</th><th>γ₁</th><th>γ₂</th><th>γ₃</th></tr></thead>
         <tbody>{model.adaptors.map(a => <tr key={a.id}>
           <th>{a.label}</th>
-          {a.ports.map(port => <td key={port.neighborId} title={String(port.coefficient)}>{number(port.coefficient, 7)}</td>)}
+          {a.ports.map(port => <td key={port.neighborId} title={String(port.coefficient)}>{display(port.coefficient)}</td>)}
         </tr>)}</tbody>
       </table>
     </div>

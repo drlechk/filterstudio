@@ -865,8 +865,8 @@
   color: var(--accent-text);
 }
 .live-values {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
   align-items: start;
   gap: 12px;
   margin-top: 8px;
@@ -874,17 +874,36 @@
   overflow: auto;
 }
 .live-values table {
-  width: auto;
-  flex: 1;
+  table-layout: fixed;
+  width: 100%;
 }
 .live-values th, .live-values td {
-  padding: 4px 7px;
+  padding: 4px 6px;
   font-size: 11px;
   text-align: right;
   white-space: nowrap;
 }
+.live-values td {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
 .live-values th:first-child {
+  width: 19%;
   text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 400px) {
+  .live-values {
+    grid-template-columns: minmax(320px, 1fr);
+  }
+  .live-values th:first-child {
+    width: 16%;
+  }
+  .live-values th, .live-values td {
+    font-size: 10px;
+    padding-inline: 2px;
+  }
 }
 .composer-transport:has(.live-enable input:checked) {
   display: contents;
