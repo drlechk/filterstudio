@@ -365,8 +365,8 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Hohe Abtastraten', 'High sample rates'),
           t(
-            'Bei MHz-Raten arbeiten nur interne Generatoren und Messungen. Pro realer Sekunde verarbeitet die Simulation 48 000 Modellsamples. Für Ton, Mikrofon und Streams wähle eine Audio-Rate. Ein Wechsel der Simulatorrate oder der Medienanschlüsse kann einen neuen Start erfordern. Beim Wechsel des Projekt-Tabs endet der Lauf.',
-            'At MHz rates only internal generators and analysis are available. The simulation processes 48,000 model samples per wall-clock second. Select an audio rate for monitoring, microphone and streams. Changing the simulator rate or media connections may require another start. Switching project tabs ends the session.',
+            'Bei MHz-Raten arbeiten nur interne Generatoren und Messungen. Pro realer Sekunde verarbeitet die Simulation 48 000 Modellsamples. Für Ton, Mikrofon und Streams wähle eine Audio-Rate. Ein manueller Wechsel der Simulatorrate beendet die Wiedergabe. Beim Wechsel des Projekt-Tabs endet der Lauf.',
+            'At MHz rates only internal generators and analysis are available. The simulation processes 48,000 model samples per wall-clock second. Select an audio rate for monitoring, microphone and streams. Manually changing the simulator rate stops playback. Switching project tabs ends the session.',
           ),
         ],
       ],
@@ -375,6 +375,13 @@ export function manual(t: Translator): Chapter[] {
       id: 'sources',
       title: t('Quellen, Layer und Pegel', 'Sources, layers and levels'),
       entries: [
+        [
+          t('Schnellauswahl im Composer', 'Quick selection in Composer'),
+          t(
+            'Klicke neben Start oder Stopp auf die Quelle, anfangs Sinus. Wähle das Signal und stelle den Pegel ein. Bei laufender Wiedergabe hörst du den Wechsel direkt. Wähle für eine Audiodatei zuerst die Datei aus oder bestätige eine eigene Stream-URL mit Enter. Der Link unten öffnet die Mischung und Analyse im Simulator.',
+            'Click the source next to Start or Stop, initially Sine. Choose a signal and adjust its level. Playback follows your selection. For a local file, choose the file first. Press Enter to confirm a custom stream URL. The link at the bottom opens mixing and analysis in Simulator.',
+          ),
+        ],
         [
           t('Testsignal wählen', 'Choose a test signal'),
           t(

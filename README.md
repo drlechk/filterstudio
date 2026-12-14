@@ -313,7 +313,7 @@ Branches share a sample rate. The first block sets the initial clock. All blocks
 
 ### Clock and audio
 
-The default clock follows the selected design or filter bank. **Audio · Auto (input)** checks the active microphone track at start. Without a microphone it checks the first enabled external source (MP3, ADTS AAC or WAV header when available), then falls back to the browser clock. The transport shows the selected rate and any fallback. Other inputs are converted to the shared rate by Web Audio. Restart after changing the clock source. The simulator can temporarily select a standard audio rate from 8 to 192 kHz, subject to browser support. This rebuilds the WDF using the actual component values at that sample rate. The prewarp frequency must be below Nyquist. Changing rates stops the session. If the previous tone would exceed Nyquist, check the replacement frequency in the source controls.
+The default clock follows the selected design or filter bank. **Audio · Auto (input)** checks the active microphone track at start. Without a microphone it checks the first enabled external source (MP3, ADTS AAC or WAV header when available), then falls back to the browser clock. The transport shows the selected rate and any fallback. Other inputs are converted to the shared rate by Web Audio. During playback, Auto detects a new clock source and resumes automatically. The simulator can temporarily select a standard audio rate from 8 to 192 kHz, subject to browser support. This rebuilds the WDF using the actual component values at that sample rate. The prewarp frequency must be below Nyquist. Changing rates stops the session. If the previous tone would exceed Nyquist, check the replacement frequency in the source controls.
 
 For non-audio rates such as 20 MHz, playback and external audio inputs are disabled. The simulation advances at 48,000 model samples per wall-clock second. Spectrum frequencies and scope times use model units. Generator cycle durations use wall-clock seconds. A MHz cutoff can be well outside the audible range even after choosing an audio sample rate.
 
@@ -321,12 +321,16 @@ Live processing uses an AudioWorklet on HTTPS or localhost. Each stereo channel 
 
 ### Sources and layers
 
+In Composer, click the source next to **Start** or **Stop** to change the signal, frequency and level. The card shares the simulator’s mixer. With multiple sources, select the one you want to edit. **More options and analysis in Simulator** opens the full mixer and analyzer.
+
+During playback the new signal or station plays automatically. For a local file, choose the file first. Press Enter or leave the field to confirm a custom stream URL. **Stop** cancels a pending switch.
+
 - Rename layers in their headers. Each source level is editable both as a percentage and in amplitude dB, with 100% equal to 0 dB.
 - **Add source** adds an operand to the layer. **Add layer** starts a new group. Choose +, − or × between operands. The mixer evaluates each layer from top to bottom and combines the layer results in the same order. For example, place S1 and S2 in Layer 1 with × and add Layer 2 with S3 to obtain (S1 × S2) + S3.
 - Use the arrows to reorder sources or layers. With multiple layers the assignment menu moves a source between them. The mixer skips disabled sources and empty layers. The first enabled operand sets the starting value at each level. Watch the expression and stereo RMS meters. Lower source levels if the mix clips.
 - Choose sine, triangle, square, sawtooth, white/pink/brown noise, a repeating linear or logarithmic sweep, impulse or step. A stopped generator mix has an 8192-sample preview. Press **Start** for continuous data and longer analysis windows.
 - Local audio files loop in the browser. ID3 title, artist and album appear in the source panel when available. Stream presets and custom direct MP3/AAC URLs use the browser's media decoder. The station must allow cross-origin audio access (CORS). Availability, codec support and HTTPS restrictions vary. Only starting an enabled stream contacts its provider. Short browser requests check for ICY station information and track titles while playing, refreshing every 30 seconds. Which metadata is readable depends on the provider and its CORS headers. There is no audio proxy or file upload.
-- Microphone input requires browser permission. Start with the microphone enabled or enable it during playback. Stop or disable the input to release it. Changing media connections can require restarting playback.
+- Microphone input requires browser permission. Start with the microphone enabled or enable it during playback. Stop or disable the input to release it. Switching to the microphone mutes monitoring to avoid feedback.
 
 ### Measuring signals
 

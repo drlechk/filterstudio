@@ -167,6 +167,180 @@ function MediaDetails({ source, live, initial }: { source: Source; live: boolean
   ) : null;
 }
 
+export function useSourceNames(): Record<Kind, string> {
+  const { t } = usePreferences();
+  return {
+    sine: t('Sinus', 'Sine'),
+    triangle: t('Dreieck', 'Triangle'),
+    square: t('Rechteck', 'Square'),
+    saw: t('Sägezahn', 'Sawtooth'),
+    linear: t('Linearer Sweep', 'Linear sweep'),
+    log: t('Logarithmischer Sweep', 'Logarithmic sweep'),
+    white: t('Weißes Rauschen', 'White noise'),
+    pink: t('Rosa Rauschen', 'Pink noise'),
+    brown: t('Braunes Rauschen', 'Brown noise'),
+    impulse: t('Impuls', 'Impulse'),
+    step: t('Sprung', 'Step'),
+    file: t('Audiodatei', 'Audio file'),
+    stream: 'MP3 / AAC Stream',
+    mic: t('Mikrofon', 'Microphone'),
+  };
+}
+
+export function SourceFields({ source: s, rate, set, children }: {
+  source: Source;
+  rate: number;
+  set: (patch: Partial<Source>) => void;
+  children?: React.ReactNode;
+}) {
+  const { t } = usePreferences();
+  const names = useSourceNames();
+  const title = t('Quelle ', 'Source ') + s.id;
+  const levelLabel = title + ' · ' + t('Pegel', 'Level');
+  const freq = t('Frequenz', 'Frequency');
+  const period = canListen(rate) ? t('Periode', 'Period') : t('Laufzeit pro Zyklus', 'Cycle duration');
+  return (
+    <>
+      <select
+        aria-label={title + ' · Signal'}
+        value={s.kind}
+        onChange={(e) => {
+          const kind = e.target.value as Kind;
+          set({
+            kind,
+            ...(sweep(kind) && !sweep(s.kind) ? { frequency: canListen(rate) ? 20 : rate / 2400 } : {}),
+          });
+        }}
+      >
+        {kinds.map((k) => (
+          <option value={k} key={k}>
+            {names[k]}
+          </option>
+        ))}
+      </select>
+      {(tonal(s.kind) || sweep(s.kind)) && (
+        <>
+          <div className="sim-row">
+            {sweep(s.kind) ? 'Start' : freq}
+            <PositiveInput
+              value={s.frequency}
+              label={title + ' · ' + freq}
+              unit="Hz"
+              max={rate * 0.49999}
+              onChange={(frequency) => set({ frequency })}
+            />
+          </div>
+          <input
+            type="range"
+            aria-label={title + ' · Hz'}
+            min={-5}
+            max={Math.log10(0.49999)}
+            step="any"
+            value={Math.log10(s.frequency / rate)}
+            onChange={(e) => set({ frequency: Number((rate * 10 ** +e.target.value).toPrecision(6)) })}
+          />
+        </>
+      )}
+      {sweep(s.kind) && (
+        <div className="sim-row">
+          {t('Ende', 'End')}
+          <PositiveInput
+            value={s.end}
+            label={title + ' · ' + t('Ende', 'End')}
+            max={rate * 0.49999}
+            unit="Hz"
+            onChange={(end) => set({ end })}
+          />
+        </div>
+      )}
+      {(sweep(s.kind) || s.kind === 'step' || s.kind === 'impulse') && (
+        <div className="sim-row">
+          {period}
+          <PositiveInput
+            value={s.seconds}
+            label={title + ' · ' + period}
+            min={0.01}
+            max={300}
+            unit="s"
+            onChange={(seconds) => set({ seconds })}
+          />
+        </div>
+      )}
+      {s.kind === 'file' && s.file && <small>{s.file.name}</small>}
+      {s.kind === 'file' && (
+        <input
+          type="file"
+          aria-label={title + ' · ' + names.file}
+          accept="audio/*,.mp3,.wav,.aac,.m4a"
+          onChange={(e) => set({ file: e.target.files?.[0] })}
+        />
+      )}
+      {s.kind === 'mic' && (
+        <small>
+          {t(
+            'Der Browser fragt bei der Aktivierung nach Mikrofonzugriff. Zum Abhören Kopfhörer verwenden, um Rückkopplung zu vermeiden.',
+            'Your browser requests access when the microphone is activated. Use headphones to avoid feedback.',
+          )}
+        </small>
+      )}
+      {s.kind === 'stream' && (
+        <>
+          <select
+            aria-label={title + ' · ' + t('Sender', 'Station')}
+            value={stations.find(([, url]) => url === s.url)?.[1] ?? ''}
+            onChange={(e) => set({ url: e.target.value })}
+          >
+            {stations.map(([name, url]) => (
+              <option key={url} value={url}>
+                {name}
+              </option>
+            ))}
+            <option value="">{t('Eigene URL', 'Custom URL')}</option>
+          </select>
+          <input
+            type="url"
+            aria-label={title + ' · URL'}
+            key={s.url}
+            defaultValue={s.url}
+            placeholder="https://…"
+            onBlur={(e) => {
+              const url = e.target.value.trim();
+              if (url !== s.url) set({ url });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+              if (e.key === 'Escape') e.currentTarget.value = s.url;
+            }}
+          />
+          <small>
+            {t(
+              'Direkter Audiostream mit CORS-Freigabe. Die Verbindung erfolgt direkt zum Sender.',
+              'Direct audio stream with CORS permission. Connects directly to the station.',
+            )}
+          </small>
+        </>
+      )}
+      {children}
+      <div className="sim-source-level">
+        <label className="sim-row">
+          {t('Pegel', 'Level')}
+          <input
+            type="range"
+            aria-label={levelLabel}
+            min="0"
+            max="100"
+            step="0.1"
+            value={s.level * 100}
+            onChange={(e) => set({ level: +e.target.value / 100 })}
+          />
+        </label>
+        <LevelField label={levelLabel} unit="%" value={s.level} set={(level) => set({ level })} />
+        <LevelField label={levelLabel} unit="dB" value={s.level} set={(level) => set({ level })} />
+      </div>
+    </>
+  );
+}
+
 export function Sources({
   radio,
   live,
@@ -200,22 +374,6 @@ export function Sources({
     next.splice(last + 1, 0, { ...source, layer, layerOp: next[last].layerOp });
     change(next);
   }
-  const names: Record<Kind, string> = {
-    sine: t('Sinus', 'Sine'),
-    triangle: t('Dreieck', 'Triangle'),
-    square: t('Rechteck', 'Square'),
-    saw: t('Sägezahn', 'Sawtooth'),
-    linear: t('Linearer Sweep', 'Linear sweep'),
-    log: t('Logarithmischer Sweep', 'Logarithmic sweep'),
-    white: t('Weißes Rauschen', 'White noise'),
-    pink: t('Rosa Rauschen', 'Pink noise'),
-    brown: t('Braunes Rauschen', 'Brown noise'),
-    impulse: t('Impuls', 'Impulse'),
-    step: t('Sprung', 'Step'),
-    file: t('Audiodatei', 'Audio file'),
-    stream: 'MP3 / AAC Stream',
-    mic: t('Mikrofon', 'Microphone'),
-  };
   return (
     <aside className="sidebar sim-sources">
       <h2>
@@ -289,9 +447,6 @@ export function Sources({
               {members.map((s, index) => {
                 const title = t('Quelle ', 'Source ') + s.id;
                 const set = (patch: Partial<Source>) => change(sources.map((x) => (x === s ? { ...x, ...patch } : x)));
-                const levelLabel = title + ' · ' + t('Pegel', 'Level');
-                const freq = t('Frequenz', 'Frequency');
-                const period = canListen(rate) ? t('Periode', 'Period') : t('Laufzeit pro Zyklus', 'Cycle duration');
                 return (
                   <section key={s.id} aria-label={title}>
                     {index > 0 && (
@@ -329,136 +484,11 @@ export function Sources({
                         </button>
                       )}
                     </div>
-                    <select
-                      aria-label={title + ' · Signal'}
-                      value={s.kind}
-                      onChange={(e) => {
-                        const kind = e.target.value as Kind;
-                        set({
-                          kind,
-                          ...(sweep(kind) && !sweep(s.kind) ? { frequency: canListen(rate) ? 20 : rate / 2400 } : {}),
-                        });
-                      }}
-                    >
-                      {kinds.map((k) => (
-                        <option value={k} key={k}>
-                          {names[k]}
-                        </option>
-                      ))}
-                    </select>
-                    {(tonal(s.kind) || sweep(s.kind)) && (
-                      <>
-                        <div className="sim-row">
-                          {sweep(s.kind) ? 'Start' : freq}
-                          <PositiveInput
-                            value={s.frequency}
-                            label={title + ' · ' + freq}
-                            unit="Hz"
-                            max={rate * 0.49999}
-                            onChange={(frequency) => set({ frequency })}
-                          />
-                        </div>
-                        <input
-                          type="range"
-                          aria-label={title + ' · Hz'}
-                          min={-5}
-                          max={Math.log10(0.49999)}
-                          step="any"
-                          value={Math.log10(s.frequency / rate)}
-                          onChange={(e) => set({ frequency: Number((rate * 10 ** +e.target.value).toPrecision(6)) })}
-                        />
-                      </>
-                    )}
-                    {sweep(s.kind) && (
-                      <div className="sim-row">
-                        {t('Ende', 'End')}
-                        <PositiveInput
-                          value={s.end}
-                          label={title + ' · ' + t('Ende', 'End')}
-                          max={rate * 0.49999}
-                          unit="Hz"
-                          onChange={(end) => set({ end })}
-                        />
-                      </div>
-                    )}
-                    {(sweep(s.kind) || s.kind === 'step' || s.kind === 'impulse') && (
-                      <div className="sim-row">
-                        {period}
-                        <PositiveInput
-                          value={s.seconds}
-                          label={title + ' · ' + period}
-                          min={0.01}
-                          max={300}
-                          unit="s"
-                          onChange={(seconds) => set({ seconds })}
-                        />
-                      </div>
-                    )}
-                    {s.kind === 'file' && s.file && <small>{s.file.name}</small>}
-                    {s.kind === 'file' && (
-                      <input
-                        type="file"
-                        aria-label={title + ' · ' + names.file}
-                        accept="audio/*,.mp3,.wav,.aac,.m4a"
-                        onChange={(e) => set({ file: e.target.files?.[0] })}
-                      />
-                    )}
-                    {s.kind === 'mic' && (
-                      <small>
-                        {t(
-                          'Der Browser fragt beim Start nach Mikrofonzugriff. Zum Abhören Kopfhörer verwenden, um Rückkopplung zu vermeiden.',
-                          'Your browser requests microphone access on start. Use headphones to avoid feedback.',
-                        )}
-                      </small>
-                    )}
-                    {s.kind === 'stream' && (
-                      <>
-                        <select
-                          aria-label={title + ' · ' + t('Sender', 'Station')}
-                          value={stations.find(([, url]) => url === s.url)?.[1] ?? ''}
-                          onChange={(e) => set({ url: e.target.value })}
-                        >
-                          {stations.map(([name, url]) => (
-                            <option key={url} value={url}>
-                              {name}
-                            </option>
-                          ))}
-                          <option value="">{t('Eigene URL', 'Custom URL')}</option>
-                        </select>
-                        <input
-                          type="url"
-                          aria-label={title + ' · URL'}
-                          value={s.url}
-                          placeholder="https://…"
-                          onChange={(e) => set({ url: e.target.value })}
-                        />
-                        <small>
-                          {t(
-                            'Direkter Audiostream mit CORS-Freigabe. Die Verbindung erfolgt direkt zum Sender.',
-                            'Direct audio stream with CORS permission. Connects directly to the station.',
-                          )}
-                        </small>
-                      </>
-                    )}
-                    {(s.kind === 'file' || s.kind === 'stream') && (
-                      <MediaDetails source={s} live={live} initial={radio?.id === s.id ? radio.info : undefined} />
-                    )}
-                    <div className="sim-source-level">
-                      <label className="sim-row">
-                        {t('Pegel', 'Level')}
-                        <input
-                          type="range"
-                          aria-label={levelLabel}
-                          min="0"
-                          max="100"
-                          step="0.1"
-                          value={s.level * 100}
-                          onChange={(e) => set({ level: +e.target.value / 100 })}
-                        />
-                      </label>
-                      <LevelField label={levelLabel} unit="%" value={s.level} set={(level) => set({ level })} />
-                      <LevelField label={levelLabel} unit="dB" value={s.level} set={(level) => set({ level })} />
-                    </div>
+                    <SourceFields source={s} rate={rate} set={set}>
+                      {(s.kind === 'file' || s.kind === 'stream') && (
+                        <MediaDetails source={s} live={live} initial={radio?.id === s.id ? radio.info : undefined} />
+                      )}
+                    </SourceFields>
                     {layers.length > 1 && (
                       <label className="sim-row">
                         {t('Zuordnung', 'Assign to')}

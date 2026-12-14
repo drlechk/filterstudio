@@ -7,6 +7,32 @@ export function signals(sources: Source[]): Signal[] {
   return sources.map(({ file: _file, url: _url, ...signal }) => signal);
 }
 
+export const incomplete = (s: Source) =>
+  (s.kind === 'file' && !s.file) || (s.kind === 'stream' && (!/^https?:\/\//i.test(s.url) || !URL.canParse(s.url)));
+
+export function clockInput(sources: Source[]) {
+  return sources.find((s) => s.enabled && s.kind === 'mic') ?? sources.find((s) => s.enabled && external(s.kind));
+}
+
+/** Only called during playback. Reuse the worklet unless its port count or input clock must change. */
+export function sourceTransition(
+  current: Source[],
+  next: Source[],
+  { audible, auto, pending }: { audible: boolean; auto: boolean; pending: boolean },
+) {
+  const active = next.filter((s) => s.enabled);
+  if (!active.length || (!audible && active.some((s) => external(s.kind)))) return 'stop';
+  if (active.some(incomplete)) return 'wait';
+  if (pending || current.length !== next.length) return 'restart';
+  if (auto) {
+    const before = clockInput(current);
+    const after = clockInput(next);
+    if (before?.id !== after?.id || before?.kind !== after?.kind ||
+        before?.url !== after?.url || before?.file !== after?.file) return 'restart';
+  }
+  return 'update';
+}
+
 export const requestMicrophone = () =>
   navigator.mediaDevices.getUserMedia({
     audio: {

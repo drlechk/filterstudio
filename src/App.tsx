@@ -2298,7 +2298,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
       <Suspense fallback={simulating ? <div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div> : null}>
         <Simulator onTunedBlock={setTunedBlock} active={active} visible={simulating} transport={transport} project={project}
           bank={bankVisible && !!project.bank} setBank={setRunBank} onPlaying={setPlayingBank}
-          pending={generatorDirty} onComposer={() => setMode?.("composer")} />
+          pending={generatorDirty} onComposer={() => setMode?.("composer")} onSimulator={() => simulate(bankVisible)} />
       </Suspense>
       <main className="studio-layout" inert={!analogVisible} aria-hidden={!analogVisible}>
         <aside className="sidebar">

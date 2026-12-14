@@ -7,8 +7,9 @@ import { formatEngineering } from '../lib/network';
 import { blockRate, blockEdge, compileFilter, branchesFor, type CompiledBlock, type Compiled } from '../lib/filter-bank';
 import { fileInfo, radioInfo, type MediaInfo } from './media-info';
 import { Sources, newSource, type LayerNames } from './Sources';
+import { QuickSources } from './QuickSources';
 import { audioEngine, audioRates, canListen, external, frame, sweep, type Source } from './audio';
-import { signals, startSession, requestMicrophone } from './session';
+import { clockInput, incomplete, sourceTransition, signals, startSession, requestMicrophone } from './session';
 import { db, level } from './analysis';
 import { AnalyzerFeed } from './feed';
 import { Analyzer } from './Analyzer';
@@ -21,6 +22,7 @@ type Props = {
   setBank: (value: boolean) => void;
   pending: boolean;
   onComposer: () => void;
+  onSimulator: () => void;
   active: boolean;
   visible: boolean;
   transport: HTMLDivElement | null;
@@ -38,6 +40,7 @@ export default function Simulator({
   bank: requestedBank,
   setBank,
   onComposer,
+  onSimulator,
   active,
   visible,
   transport,
@@ -153,6 +156,7 @@ export default function Simulator({
           setPlayback={setPlayback}
           notice={notice}
           transport={transport}
+          onSimulator={onSimulator}
           bank={bank}
           auto={auto}
           target={target}
@@ -222,9 +226,6 @@ export default function Simulator({
   );
 }
 
-const incomplete = (s: Source) =>
-  (s.kind === 'file' && !s.file) || (s.kind === 'stream' && !/^https?:\/\//i.test(s.url));
-
 function fitSources(sources: Source[], rate: number) {
   return sources.map((s) => ({
     ...s,
@@ -233,16 +234,13 @@ function fitSources(sources: Source[], rate: number) {
   }));
 }
 
-function clockInput(sources: Source[]) {
-  return sources.find((s) => s.enabled && s.kind === 'mic') ?? sources.find((s) => s.enabled && external(s.kind));
-}
-
 function Runner({
   onTunedBlock,
   setPlayback,
   projectRate,
   visible,
   transport,
+  onSimulator,
   notice,
   visited,
   feed,
@@ -264,6 +262,7 @@ function Runner({
   visible: boolean;
   visited: boolean;
   transport: Props['transport'];
+  onSimulator: Props['onSimulator'];
   notice: string;
   feed: AnalyzerFeed;
   project: Project;
@@ -298,7 +297,7 @@ function Runner({
   const [dry, setDry] = useState(false);
   const [volume, setVolume] = useState(0.2);
   const [muted, setMuted] = useState(true);
-  const [status, setStatus] = useState<'stopped' | 'starting' | 'live'>('stopped');
+  const [status, setStatus] = useState<'stopped' | 'starting' | 'waiting' | 'live'>('stopped');
   const [error, setError] = useState('');
   const session = useRef<ReturnType<typeof startSession> | null>(null);
 
@@ -308,16 +307,19 @@ function Runner({
   const enabled = sources.filter((s) => s.enabled);
   const unavailable = !audible && enabled.some((s) => external(s.kind));
   const missing = enabled.some(incomplete);
-  const stop = useCallback(() => {
+  const disconnect = useCallback(() => {
     preparing.current?.abort();
     preparing.current = null;
     session.current?.stop();
     session.current = null;
-    setStatus('stopped');
     setDetected(undefined);
-    setPlayback(undefined);
     setLevels([]);
-  }, [setPlayback]);
+  }, []);
+  const stop = useCallback(() => {
+    disconnect();
+    setStatus('stopped');
+    setPlayback(undefined);
+  }, [disconnect, setPlayback]);
   useEffect(() => {
     if (!active) return;
     window.addEventListener('pagehide', stop);
@@ -371,7 +373,7 @@ function Runner({
   }, [feed, snapshot]);
   useLayoutEffect(() => () => feed.publish(null), [feed]);
 
-  async function start() {
+  async function start(initial = controls) {
     setError('');
     setStatus('starting');
     setPlayback({ bank, auto, projectRate, compiled: base });
@@ -383,10 +385,10 @@ function Runner({
     const controller = new AbortController();
     preparing.current = controller;
     let prepared: { id: number; stream: MediaStream } | undefined;
-    const source = clockInput(sources);
+    const source = clockInput(initial.sources);
     try {
       let compiled = tuning.compiled,
-        adjusted = sources;
+        adjusted = initial.sources;
       if (auto) {
         let inputRate: number | undefined;
         let radio: { id: number; info: MediaInfo } | undefined;
@@ -417,12 +419,12 @@ function Runner({
         }
         setDetected({ label: note, radio });
         setPlayback({ bank, auto, projectRate, compiled: compiled.model.sampleRate === rate ? base : compiled });
-        adjusted = fitSources(sources, compiled.model.sampleRate);
+        adjusted = fitSources(initial.sources, compiled.model.sampleRate);
         setSources(adjusted);
       }
       session.current = startSession(
         compiled.model,
-        { ...controls, sources: adjusted },
+        { ...initial, sources: adjusted },
         (block) => {
           feed.emit(block);
           const now = performance.now();
@@ -458,51 +460,42 @@ function Runner({
     }
   }
   function change(next: Source[]) {
-    // External inputs have dedicated worklet ports, fixed at session creation.
-    const rewire = next.some((s, i) => {
-      const old = sources[i];
-      return (
-        (external(s.kind) && (s.id !== old?.id || s.kind !== old.kind || s.url !== old.url || s.file !== old.file)) ||
-        (old && external(old.kind) && old.kind !== s.kind)
-      );
-    });
-    const clockChanged = auto && (rewire || clockInput(next)?.id !== clockInput(sources)?.id);
-    if (clockChanged) setDetected(undefined);
-    if (
-      preparing.current ||
-      clockChanged ||
-      rewire ||
-      (sources.length !== next.length && sources.some((s) => external(s.kind))) ||
-      !next.some((s) => s.enabled) ||
-      next.some((s) => s.enabled && (incomplete(s) || (!audible && external(s.kind))))
-    )
-      stop();
-    if (
-      next.some(
-        (s) =>
-          s.kind === 'mic' && s.enabled && !sources.some((old) => old.id === s.id && old.kind === 'mic' && old.enabled),
-      )
-    )
-      setMuted(true);
+    const newMic = next.some(
+      (s) => s.kind === 'mic' && s.enabled &&
+        !sources.some((old) => old.id === s.id && old.kind === 'mic' && old.enabled),
+    );
+    if (newMic) setMuted(true);
     setError('');
-    setSources(clockChanged ? fitSources(next, base.model.sampleRate) : next);
+    setSources(next);
+    if (!running) return;
+
+    const action = sourceTransition(sources, next, { audible, auto, pending: !!preparing.current || status === 'waiting' });
+    if (action === 'stop') stop();
+    if (action === 'wait') {
+      disconnect();
+      setStatus('waiting');
+    }
+    if (action === 'restart') {
+      disconnect();
+      void start({ sources: next, dry, volume: newMic ? 0 : controls.volume });
+    }
+    // For an in-place switch the controls effect updates the existing session.
   }
   const input = t('Eingang', 'Input'),
     output = t('Ausgang', 'Output');
   const meters = previewLevels ?? levels;
-  const state = running
-    ? status === 'live'
-      ? 'Live'
-      : t('Startet …', 'Starting …')
-    : preview
-      ? t('Vorschau', 'Preview')
-      : t('Gestoppt', 'Stopped');
+  const state = {
+    live: 'Live',
+    waiting: t('Wartet auf Quelle', 'Waiting for source'),
+    starting: t('Startet …', 'Starting …'),
+    stopped: preview ? t('Vorschau', 'Preview') : t('Gestoppt', 'Stopped'),
+  }[status];
   const toggle = (
     <button
       className="button primary"
       disabled={!running && (!enabled.length || missing || unavailable)}
       title={running ? t('Wiedergabe stoppen', 'Stop playback') : t('Wiedergabe starten', 'Start playback')}
-      onClick={running ? stop : start}
+      onClick={running ? stop : () => void start()}
     >
       {running ? (
         <>
@@ -530,11 +523,11 @@ function Runner({
     error ||
     notice ||
     (missing
-      ? t('Datei oder Stream im Simulator wählen.', 'Select a file or stream in Simulator.')
+      ? t('Datei oder Stream-URL wählen.', 'Select a file or stream URL.')
       : unavailable
         ? t('Audio-Abtastrate im Simulator wählen.', 'Choose an audio rate in Simulator.')
         : !enabled.length
-          ? t('Quelle im Simulator aktivieren.', 'Enable a source in Simulator.')
+          ? t('Quelle aktivieren.', 'Enable a source.')
           : !audible
             ? t('Nur Simulation', 'Simulation only')
             : '');
@@ -546,16 +539,25 @@ function Runner({
         createPortal(
           <>
             <div className="composer-playback">
-              <div aria-live="polite">
-                <strong className={running ? 'sim-live' : ''}>{running ? state : 'Simulator'}</strong>
+              <div className="composer-status" aria-live="polite">
+                <strong className={status === 'live' ? 'sim-live' : ''}>{running ? state : 'Simulator'}</strong>
                 <span>
                   {target} · {formatEngineering(rate, 'Hz', 6)}
                   {running && enabled.some((s) => s.kind === 'mic') ? ' · Mic' : ''}
                 </span>
               </div>
               {tuning.toggle}
-              {audible && mute}
-              {toggle}
+              <div className="composer-controls">
+                {audible && mute}
+                <QuickSources
+                  sources={sources}
+                  rate={rate}
+                  change={change}
+                  layerNames={layerNames}
+                  onSimulator={onSimulator}
+                />
+                {toggle}
+              </div>
             </div>
             {tuning.panel}
             {hint && <small role="status">{hint}</small>}
@@ -575,7 +577,7 @@ function Runner({
         <section className="sim-card">
           <div className="sim-transport">
             {toggle}
-            <strong className={running ? 'sim-live' : ''}>{state}</strong>
+            <strong className={status === 'live' ? 'sim-live' : ''}>{state}</strong>
             {rateControl}
             {auto && (
               <span>
