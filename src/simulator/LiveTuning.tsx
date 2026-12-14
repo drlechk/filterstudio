@@ -9,11 +9,16 @@ import { frequencyAt, frequencyPosition, type FrequencyScale } from '../lib/plot
 import { usePreferences } from '../lib/preferences';
 import type { WdfModel } from '../lib/wdf';
 import { analogToDigitalFrequency } from '../lib/wdf-response';
+import { adaptorCoefficientPorts, portSubscript } from '../lib/wdf-signal-flow';
 import { adjustBlock, previousBlockKeys, tuningTargets, type Adjustment, type BankTuning } from './tuning';
 
-function LiveValues({ model }: { model: WdfModel }) {
+export function LiveValues({ model }: { model: WdfModel }) {
   const { t, number, language } = usePreferences();
   const locale = language === 'de' ? 'de-DE' : 'en-US';
+  const rows = model.adaptors.map(adaptor => ({
+    adaptor, ports: adaptorCoefficientPorts(adaptor).independent,
+  }));
+  const columns = Array.from({ length: Math.max(...rows.map(row => row.ports.length)) }, (_, i) => i);
   // Keep the same significant digits even when a value exceeds the SI prefix range.
   function display(value: number, unit?: string) {
     const text = unit ? formatEngineering(value, unit, 6, locale) : number(value, 7);
@@ -35,11 +40,19 @@ function LiveValues({ model }: { model: WdfModel }) {
           </tr>;
         })}</tbody>
       </table>
-      <table>
-        <thead><tr><th>Adaptor</th><th>γ₁</th><th>γ₂</th><th>γ₃</th></tr></thead>
-        <tbody>{model.adaptors.map(a => <tr key={a.id}>
-          <th>{a.label}</th>
-          {a.ports.map(port => <td key={port.neighborId} title={String(port.coefficient)}>{display(port.coefficient)}</td>)}
+      <table className="live-coefficients" aria-label={t('Unabhängige Adaptor-Koeffizienten', 'Independent adaptor coefficients')}>
+        <thead><tr><th>Adaptor</th>{columns.map(i => <th key={i}>γ{portSubscript(i)}</th>)}</tr></thead>
+        <tbody>{rows.map(({ adaptor, ports }) => <tr key={adaptor.id}>
+          <th scope="row" title={adaptor.adaptedPort === null ? t('Wurzeladaptor', 'Root adaptor')
+            : t(`Reflexionsfrei an Tor ${adaptor.adaptedPort + 1}`, `Reflection-free at port ${adaptor.adaptedPort + 1}`)}>
+            {adaptor.label}{adaptor.adaptedPort === null && t(' · Wurzel', ' · Root')}
+          </th>
+          {columns.map(i => {
+            const port = ports[i];
+            if (port === undefined) return <td key={i} />;
+            const value = adaptor.ports[port].coefficient;
+            return <td key={i} title={t('Tor', 'Port') + ` ${port + 1} · ${value}`}>{display(value)}</td>;
+          })}
         </tr>)}</tbody>
       </table>
     </div>

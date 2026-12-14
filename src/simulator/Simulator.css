@@ -965,6 +965,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.live-values .live-coefficients th:first-child {
+  width: 34%;
+}
 @container (max-width: 400px) {
   .live-values {
     grid-template-columns: minmax(320px, 1fr);
