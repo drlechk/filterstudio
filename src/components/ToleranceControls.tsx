@@ -154,81 +154,7 @@ export function ToleranceControls({
   const band = isBandResponse(spec.response);
   return (
     <div className="tolerance-controls">
-      <div className="spec-section-title">
-        <span>{t("Frequenzgrenzen", "Frequency edges")}</span>
-        <select
-          aria-label={t("Frequenzeinheit", "Frequency unit")}
-          value={frequencyUnit}
-          onChange={(e) => {
-            if (isFrequencyUnit(e.target.value)) onFrequencyUnitChange(e.target.value);
-          }}
-        >
-          {frequencyUnits.map((u) => (
-            <option key={u.symbol} value={u.symbol}>
-              {u.symbol}
-            </option>
-          ))}
-        </select>
-      </div>
-      {toleranceEdges(spec).map((edge) => (
-        <SpecSlider
-          key={`${edge.band}-${edge.index}`}
-          label={
-            edge.band === "passband"
-              ? band
-                ? edge.index === 0
-                  ? t("Untere Durchlassgrenze", "Lower passband edge")
-                  : t("Obere Durchlassgrenze", "Upper passband edge")
-                : t("Grenzfrequenz", "Passband edge")
-              : band
-                ? edge.index === 0
-                  ? t("Untere Sperrfrequenz", "Lower stopband edge")
-                  : t("Obere Sperrfrequenz", "Upper stopband edge")
-                : t("Sperrfrequenz", "Stopband edge")
-          }
-          symbol={edge.symbol}
-          value={edge.frequency}
-          min={1}
-          max={1e12}
-          step={0.001}
-          unit={frequencyUnit}
-          scale={frequencyUnitScale(frequencyUnit)}
-          logarithmic
-          onChange={(f) =>
-            onChange(moveToleranceEdge(spec, edge.band, edge.index, f))
-          }
-        />
-      ))}
-      <p className="spec-hint">
-        {t(
-          "Frequenzschieber logarithmisch · Werte auch direkt eingebbar.",
-          "Frequency sliders use a logarithmic scale · exact values can also be typed.",
-        )}
-      </p>
-      <div className="spec-section-title">
-        {t("Dämpfungsvorgaben", "Attenuation requirements")}
-      </div>
-      <SpecSlider
-        label={t("Max. Durchlassdämpfung", "Max. passband loss")}
-        symbol="Aₚ"
-        value={spec.passbandLoss}
-        min={MIN_PASSBAND_RIPPLE}
-        max={MAX_PASSBAND_RIPPLE}
-        step={0.001}
-        logarithmic
-        unit="dB"
-        onChange={(passbandLoss) => onChange({ ...spec, passbandLoss })}
-      />
-      <SpecSlider
-        label={t("Min. Sperrdämpfung", "Min. stopband attenuation")}
-        symbol="Aₛ"
-        value={spec.stopbandLoss}
-        min={20}
-        max={80}
-        step={1}
-        unit="dB"
-        onChange={(stopbandLoss) => onChange({ ...spec, stopbandLoss })}
-      />
+      <ToleranceInputs {...{ spec, frequencyUnit, onFrequencyUnitChange, onChange }} />
       {showSummary && <div
         className={`tolerance-order ${design.issue ? "is-warning" : ""}`}
         role="status"
@@ -286,5 +212,97 @@ export function ToleranceControls({
         )}
       </div>}
     </div>
+  );
+}
+
+export function ToleranceInputs({
+  spec, frequencyUnit, onFrequencyUnitChange, onChange, maxFrequency = 1e12,
+}: {
+  spec: ToleranceSpec;
+  frequencyUnit: FrequencyUnit;
+  onFrequencyUnitChange: (unit: FrequencyUnit) => void;
+  onChange: (spec: ToleranceSpec) => void;
+  maxFrequency?: number;
+}) {
+  const { t } = usePreferences();
+  const band = isBandResponse(spec.response);
+  return (
+    <>
+      <div className="spec-section-title">
+        <span>{t("Frequenzgrenzen", "Frequency edges")}</span>
+        <select
+          aria-label={t("Frequenzeinheit", "Frequency unit")}
+          value={frequencyUnit}
+          onChange={(e) => {
+            if (isFrequencyUnit(e.target.value)) onFrequencyUnitChange(e.target.value);
+          }}
+        >
+          {frequencyUnits.map((u) => (
+            <option key={u.symbol} value={u.symbol}>
+              {u.symbol}
+            </option>
+          ))}
+        </select>
+      </div>
+      {toleranceEdges(spec).map((edge) => (
+        <SpecSlider
+          key={`${edge.band}-${edge.index}`}
+          label={
+            edge.band === "passband"
+              ? band
+                ? edge.index === 0
+                  ? t("Untere Durchlassgrenze", "Lower passband edge")
+                  : t("Obere Durchlassgrenze", "Upper passband edge")
+                : t("Grenzfrequenz", "Passband edge")
+              : band
+                ? edge.index === 0
+                  ? t("Untere Sperrfrequenz", "Lower stopband edge")
+                  : t("Obere Sperrfrequenz", "Upper stopband edge")
+                : t("Sperrfrequenz", "Stopband edge")
+          }
+          symbol={edge.symbol}
+          value={edge.frequency}
+          min={1}
+          max={maxFrequency}
+          step={0.001}
+          unit={frequencyUnit}
+          scale={frequencyUnitScale(frequencyUnit)}
+          logarithmic
+          onChange={(f) =>
+            onChange(moveToleranceEdge(spec, edge.band, edge.index, f, maxFrequency))
+          }
+        />
+      ))}
+      <p className="spec-hint">
+        {t(
+          "Frequenzschieber logarithmisch · Werte auch direkt eingebbar.",
+          "Frequency sliders use a logarithmic scale · exact values can also be typed.",
+        )}
+      </p>
+      <div className="spec-section-title">
+        {t("Dämpfungsvorgaben", "Attenuation requirements")}
+      </div>
+      <SpecSlider
+        label={t("Max. Durchlassdämpfung", "Max. passband loss")}
+        symbol="Aₚ"
+        value={spec.passbandLoss}
+        min={MIN_PASSBAND_RIPPLE}
+        max={MAX_PASSBAND_RIPPLE}
+        step={0.001}
+        logarithmic
+        unit="dB"
+        onChange={(passbandLoss) => onChange({ ...spec, passbandLoss })}
+      />
+      <SpecSlider
+        label={t("Min. Sperrdämpfung", "Min. stopband attenuation")}
+        symbol="Aₛ"
+        value={spec.stopbandLoss}
+        min={20}
+        max={80}
+        step={1}
+        unit="dB"
+        onChange={(stopbandLoss) => onChange({ ...spec, stopbandLoss })}
+      />
+    </>
   );
 }

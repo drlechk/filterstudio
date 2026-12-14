@@ -182,3 +182,19 @@
 .filter-design .response-plot {
   min-width: 0;
 }
+.filter-design .design-mode {
+  margin: 0;
+}
+.filter-design .digital-mask {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.filter-design .digital-mask .response-heading {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.filter-design .design-panel .tolerance-order p {
+  color: var(--warning-text);
+}

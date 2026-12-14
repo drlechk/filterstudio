@@ -118,6 +118,7 @@ export function moveToleranceEdge(
   band: Edge["band"],
   index: number,
   frequency: number,
+  limit = MAX_MASK_FREQUENCY,
 ): ToleranceSpec {
   if (!Number.isFinite(frequency)) return spec;
   const edges = toleranceEdges(spec),
@@ -129,7 +130,7 @@ export function moveToleranceEdge(
   const max =
     position < edges.length - 1
       ? edges[position + 1].frequency / (1 + 1e-6)
-      : MAX_MASK_FREQUENCY;
+      : Math.min(MAX_MASK_FREQUENCY, limit);
   if (min > max) return spec;
   const values = [...spec[band]];
   values[index] = Math.max(min, Math.min(max, frequency));

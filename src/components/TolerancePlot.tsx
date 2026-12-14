@@ -5,9 +5,10 @@ import {
   decibels,
   magnitude,
   formatEngineering,
-  type NetworkAnalysis,
+  type Complex,
 } from "../lib/network";
 import { usePreferences } from "../lib/preferences";
+import { digitalMaskLimit } from "../lib/digital-tolerance";
 import { isBandResponse } from "../lib/frequency";
 import {
   moveToleranceEdge,
@@ -21,6 +22,8 @@ import { toleranceIssueLabels } from "./ToleranceControls";
 import { attenuationAt, attenuationDb, attenuationPosition, attenuationValue, frequencyAt, frequencyPosition, frequencyTicks, linearTicks } from "../lib/plot-scales";
 import { PlotScaleControls, type PlotScaleProps } from "./PlotScaleControls";
 
+type Response = { fRef?: number; evaluate: (f: number) => { s21: Complex } };
+
 type Drag = {
   edge?: Edge;
   loss?: "passbandLoss" | "stopbandLoss";
@@ -32,6 +35,8 @@ type Drag = {
 export function TolerancePlot({
   spec,
   design,
+  nyquist,
+  applied,
   preview,
   previewError,
   actual,
@@ -43,10 +48,12 @@ export function TolerancePlot({
   ...scales
 }: {
   spec: ToleranceSpec;
-  design: ToleranceDesign;
-  preview: NetworkAnalysis | null;
+  design?: ToleranceDesign;
+  nyquist?: number;
+  applied?: boolean;
+  preview: Response | null;
   previewError: string | null;
-  actual: NetworkAnalysis | null;
+  actual: Response | null;
   onChange: (spec: ToleranceSpec) => void;
   normalized: boolean;
   onNormalizedChange: (value: boolean) => void;
@@ -60,8 +67,10 @@ export function TolerancePlot({
   const svg = useRef<SVGSVGElement>(null),
     id = useId().replace(/:/g, "");
   const edges = toleranceEdges(spec);
-  const min = drag?.min ?? edges[0].frequency / 2,
-    max = drag?.max ?? edges[edges.length - 1].frequency * 2;
+  const limit = nyquist ? digitalMaskLimit(2 * nyquist) : 1e12;
+  const min = drag?.min ?? (nyquist && frequencyScale === "linear" ? 0 : edges[0].frequency / 2),
+    max = drag?.max ?? nyquist ?? edges[edges.length - 1].frequency * 2;
+  const currentLabel = nyquist ? t("Aktueller Filter", "Current filter") : t("Aktuelle Schaltung", "Current circuit");
   const reference = isBandResponse(spec.response)
     ? Math.sqrt(spec.passband[0] * spec.passband[1])
     : spec.passband[0];
@@ -77,7 +86,9 @@ export function TolerancePlot({
     drag?.maximumLoss ?? Math.ceil((spec.stopbandLoss + 20) / 10) * 10;
   const x = (f: number) =>
     left + frequencyPosition(f, min, max, frequencyScale) * plotW;
-  const y = (loss: number) => top + plotH * (1 - attenuationPosition(loss, maximumLoss, magnitudeScale));
+  // Reserve space below unity so FIR passband overshoot remains visible.
+  const lossHeight = nyquist ? plotH - 10 : plotH;
+  const y = (loss: number) => top + lossHeight * (1 - attenuationPosition(loss, maximumLoss, magnitudeScale));
   const yTicks = magnitudeScale === "db" ? Array.from({ length: maximumLoss / 10 + 1 }, (_, i) => i * 10)
     : [...new Set([1, ...linearTicks(1, attenuationValue(maximumLoss, "linear"))])];
   const lossText = (loss: number) => magnitudeScale === "db" ? `${number(loss)} dB` : `${number(attenuationValue(loss, "linear"), 5)}×`;
@@ -89,8 +100,12 @@ export function TolerancePlot({
       { length: 701 },
       (_, i) => frequencyAt(i / 700, min, max, frequencyScale),
     );
+    if (nyquist && frequencyScale === "log") {
+      // Retain enough high-frequency samples for long, linear-phase FIR filters.
+      for (let i = 1; i < 1024; i++) frequencies.push(min + i * (max - min) / 1024);
+    }
     frequencies.push(...spec.passband, ...spec.stopband);
-    if (preview && preview.fRef >= min && preview.fRef <= max)
+    if (preview?.fRef !== undefined && preview.fRef >= min && preview.fRef <= max)
       frequencies.push(preview.fRef);
     const sorted = [...new Set(frequencies)].sort((a, b) => a - b);
     return sorted.map((f) => {
@@ -104,7 +119,7 @@ export function TolerancePlot({
         actualPhase: validPhase(current),
       };
     });
-  }, [min, max, preview, actual, showActual, spec.passband, spec.stopband, frequencyScale]);
+  }, [min, max, nyquist, preview, actual, showActual, spec.passband, spec.stopband, frequencyScale]);
   const proposedPhases = phaseValues(rawSamples.map(sample => sample.proposedPhase), phaseMode);
   const actualPhases = phaseValues(rawSamples.map(sample => sample.actualPhase), phaseMode);
   const samples = rawSamples.map((sample, i) => ({ ...sample, proposedPhase: proposedPhases[i], actualPhase: actualPhases[i] }));
@@ -194,14 +209,14 @@ export function TolerancePlot({
           <i className="preview-swatch" />
           {t("Vorschau des Entwurfs", "Design preview")}
         </span>
-        <label>
+        {(!nyquist || actual) && <label>
           <input
             type="checkbox"
             checked={showActual}
             onChange={(e) => setShowActual(e.target.checked)}
           />
-          {t("Aktuelle Schaltung vergleichen", "Compare current circuit")}
-        </label>
+          {nyquist ? t("Aktuellen Filter vergleichen", "Compare current filter") : t("Aktuelle Schaltung vergleichen", "Compare current circuit")}
+        </label>}
       </div>
       <svg
         ref={svg}
@@ -223,12 +238,13 @@ export function TolerancePlot({
                 drag.edge.band,
                 drag.edge.index,
                 frequency,
+                limit,
               ),
             );
           else if (drag?.loss) {
             const low = drag.loss === "passbandLoss" ? MIN_PASSBAND_RIPPLE : 20,
               high = drag.loss === "passbandLoss" ? MAX_PASSBAND_RIPPLE : 80;
-            const raw = attenuationAt((top + plotH - p.y) / plotH, maximumLoss, magnitudeScale);
+            const raw = attenuationAt((top + lossHeight - p.y) / lossHeight, maximumLoss, magnitudeScale);
             const precision = drag.loss === "passbandLoss" ? 1e7 : 100;
             const loss = Math.max(low, Math.min(high, Math.round(raw * precision) / precision));
             onChange({ ...spec, [drag.loss]: loss });
@@ -273,7 +289,7 @@ export function TolerancePlot({
               x={x(from)}
               y={y(spec.stopbandLoss)}
               width={Math.max(0, x(to) - x(from))}
-              height={y(0) - y(spec.stopbandLoss)}
+              height={top + plotH - y(spec.stopbandLoss)}
               fill={`url(#${id}-hatch)`}
             />
           ))}
@@ -377,7 +393,7 @@ export function TolerancePlot({
             tabIndex={0}
             aria-label={`${edge.band === "passband" ? t("Grenzfrequenz", "Passband edge") : t("Sperrfrequenz", "Stopband edge")} ${edge.symbol}`}
             aria-valuemin={1}
-            aria-valuemax={1e12}
+            aria-valuemax={limit}
             aria-valuenow={edge.frequency}
             aria-valuetext={engineering(edge.frequency)}
             className="mask-frequency-handle"
@@ -395,8 +411,9 @@ export function TolerancePlot({
                     event.key === "Home"
                       ? 1
                       : event.key === "End"
-                        ? 1e12
+                        ? limit
                         : frequencyAt(frequencyPosition(edge.frequency, min, max, frequencyScale) + (event.key === "ArrowLeft" ? -.01 : .01), min, max, frequencyScale),
+                    limit,
                   ),
                 );
               }
@@ -435,7 +452,7 @@ export function TolerancePlot({
               strokeWidth="2"
             />
             <text
-              x={x(edge.frequency)}
+              x={nyquist ? Math.min(width - 55, Math.max(left + 40, x(edge.frequency))) : x(edge.frequency)}
               y={i % 2 ? top - 11 : top - 26}
               textAnchor="middle"
               className="mask-edge-label"
@@ -461,7 +478,7 @@ export function TolerancePlot({
                   ? t("Maximale Durchlassdämpfung", "Maximum passband loss")
                   : t("Minimale Sperrdämpfung", "Minimum stopband attenuation")
               }
-              aria-valuemin={pass ? 0.1 : 20}
+              aria-valuemin={pass ? MIN_PASSBAND_RIPPLE : 20}
               aria-valuemax={pass ? 3 : 80}
               aria-valuenow={spec[key]}
               aria-valuetext={magnitudeScale === "db" ? lossText(spec[key]) : `${lossText(spec[key])} (${number(spec[key])} dB)`}
@@ -472,7 +489,7 @@ export function TolerancePlot({
                   ["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)
                 ) {
                   event.preventDefault();
-                  const min = pass ? 0.1 : 20,
+                  const min = pass ? MIN_PASSBAND_RIPPLE : 20,
                     max = pass ? 3 : 80;
                   onChange({
                     ...spec,
@@ -524,10 +541,10 @@ export function TolerancePlot({
         })}
       </svg>
       <div className="mask-readout">
-        {hover && preview ? (
+        {hover !== null && preview ? (
           <span>
             f = {engineering(hover)} · A ={" "}
-            {magnitudeScale === "db" ? `${number(Math.max(0, -decibels(preview.evaluate(hover).s21)), 5)} dB`
+            {magnitudeScale === "db" ? `${number(-decibels(preview.evaluate(hover).s21), 5)} dB`
               : `${number(1 / magnitude(preview.evaluate(hover).s21), 6)}×`}
           </span>
         ) : (
@@ -546,13 +563,19 @@ export function TolerancePlot({
           "Passband: A ≤ Aₚ · stopband: A ≥ Aₛ",
         )}
       </p>
-      {design.issue ? (
+      {design?.issue ? (
         <p className="band-validation" role="status">
           {t(...toleranceIssueLabels[design.issue])}
         </p>
       ) : previewError ? (
         <p className="band-validation" role="status">
           {translate(previewError)}
+        </p>
+      ) : nyquist ? (
+        <p className="mask-footnote">
+          {applied ? t("Der aktuelle Filter erfüllt die Toleranzmaske.", "The current filter meets the mask.")
+            : t("„Entwurf übernehmen“ speichert die Maske und den Filter im Projekt.",
+                "Choose “Apply design” to store the mask and filter in the project.")}
         </p>
       ) : (
         <p className="mask-footnote">
@@ -562,7 +585,7 @@ export function TolerancePlot({
           )}
         </p>
       )}
-      {isBandResponse(spec.response) && (
+      {!nyquist && isBandResponse(spec.response) && (
         <p className="mask-footnote">
           {t(
             "Für die Bandtransformation bleiben beide Durchlassgrenzen fest; die strengere Sperrseite bestimmt den Prototypgrad. Übergangsbereiche sind frei.",
@@ -574,7 +597,7 @@ export function TolerancePlot({
         <div className="response-heading">
           <div>
             <h2>{t("Phasenverlauf S₂₁", "S₂₁ phase response")}</h2>
-            <p>{t(
+            <p>{nyquist ? t("Phase der digitalen Übertragung in Grad.", "Digital transfer phase in degrees.") : t(
               "Phase der Übertragung in Grad. Frequenzachse und Schaltungsvergleich gelten für beide Diagramme.",
               "Transmission phase in degrees. Both plots share the frequency axis and circuit comparison.",
             )}</p>
@@ -583,7 +606,7 @@ export function TolerancePlot({
         <PlotScaleControls {...scales} quantity="phase" />
         <div className="tolerance-legend">
           <span><i className="preview-swatch" />{t("Vorschau des Entwurfs", "Design preview")}</span>
-          {showActual && actual && <span><i className="actual-swatch" />{t("Aktuelle Schaltung", "Current circuit")}</span>}
+          {showActual && actual && <span><i className="actual-swatch" />{currentLabel}</span>}
         </div>
         <svg
           className="tolerance-plot"
@@ -623,7 +646,7 @@ export function TolerancePlot({
           {hoveredSample ? <span>
             f = {engineering(hoveredSample.f)}
             {preview && <> · {t("Entwurf", "Design")}: {hoveredSample.proposedPhase === null ? "—" : `${number(hoveredSample.proposedPhase, 6)}°`}</>}
-            {showActual && actual && <> · {t("Aktuelle Schaltung", "Current circuit")}: {hoveredSample.actualPhase === null ? "—" : `${number(hoveredSample.actualPhase, 6)}°`}</>}
+            {showActual && actual && <> · {currentLabel}: {hoveredSample.actualPhase === null ? "—" : `${number(hoveredSample.actualPhase, 6)}°`}</>}
           </span> : <span>{t("Bewege den Mauszeiger über das Diagramm, um Messwerte abzulesen.", "Hover over the plot to read exact values.")}</span>}
         </div>
         <p className="mask-footnote">{phaseMode === "unwrapped" ? t(

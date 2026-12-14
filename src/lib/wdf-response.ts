@@ -16,7 +16,7 @@ export function analogToDigitalFrequency(frequency: number, sampleRate: number, 
  * S21 normalization as the analog plots: S21 = 2 sqrt(R1/R2) Vout/Vs.
  * The root changes computation order, not this transfer function.
  */
-export function wdfTransfer(analog: NetworkAnalysis, sampleRate: number, prewarpFrequency?: number): (frequency: number) => Complex {
+export function wdfTransfer(analog: NetworkAnalysis, sampleRate: number, prewarpFrequency?: number, frequencyRatio = 1): (frequency: number) => Complex {
   const scale = wdfComponentScale(sampleRate, prewarpFrequency);
   const nyquist = sampleRate / 2;
   // At z=-1 the analog frequency is infinite. Take the rational limit exactly,
@@ -26,8 +26,10 @@ export function wdfTransfer(analog: NetworkAnalysis, sampleRate: number, prewarp
   return frequency => {
     if (!Number.isFinite(frequency) || frequency < 0 || frequency > nyquist) throw new Error('WDF: Die Frequenz muss zwischen 0 und der Nyquist-Frequenz liegen.');
     if (frequency === nyquist) return { re: limit, im: 0 };
-    if (frequency === prewarpFrequency) return analog.evaluate(frequency).s21;
-    return analog.evaluate(scale * sampleRate / Math.PI * Math.tan(Math.PI * (frequency / sampleRate))).s21;
+    // A uniform frequency shift changes the argument of the original
+    // analog cascade. Its normalized polynomials need no re-expansion.
+    if (frequency === prewarpFrequency) return analog.evaluate(frequency / frequencyRatio).s21;
+    return analog.evaluate(scale * sampleRate / Math.PI * Math.tan(Math.PI * (frequency / sampleRate)) / frequencyRatio).s21;
   };
 }
 

@@ -1,6 +1,7 @@
-import type { Branch, FilterBlock, Project } from './types';
+import type { Branch, DigitalDesign, FilterBlock, Project } from './types';
 import { designDigital, digitalResponse, edge, multiply } from './digital';
-import { analyzeNetwork, type Complex } from './network';
+import { designDigitalTolerance } from './digital-tolerance';
+import { analyzeNetwork, type Complex, type NetworkAnalysis } from './network';
 import { orderedSections } from './project';
 import { buildWdf, defaultWdfSampleRate } from './wdf';
 import { wdfTransfer } from './wdf-response';
@@ -9,17 +10,28 @@ import type { BlockModel, FilterModel } from '../simulator/processor';
 export const blockRate = (block: FilterBlock) =>
   block.digital?.sampleRate ?? block.wdf?.sampleRate ?? defaultWdfSampleRate(block.settings);
 export const blockEdge = (block: FilterBlock) =>
-  block.digital ? edge(block.digital) : (block.wdf?.prewarpFrequency ?? 0);
+  block.digital?.tolerance ? Math.max(...block.digital.tolerance.passband, ...block.digital.tolerance.stopband)
+    : block.digital ? edge(block.digital) : (block.wdf?.prewarpFrequency ?? 0);
 export const snapshotBlock = ({ bank: _bank, ...block }: Project): FilterBlock => block;
 export const branchesFor = (project: Project, bank: boolean): Branch[] =>
   bank ? (project.bank?.branches ?? []) : [{ gain: 1, blocks: [snapshotBlock(project)] }];
 export type Transfer = (f: number) => Complex;
-export type Compiled = { model: FilterModel; transfer: Transfer; branchTransfers: Transfer[] };
+export type CompiledBlock = { model: BlockModel; transfer: Transfer } & (
+  | { digital: DigitalDesign }
+  | { digital?: never; block: FilterBlock; analog: NetworkAnalysis }
+);
+type Path = { gain: number; chain: CompiledBlock[] };
+export type Compiled = { model: FilterModel; transfer: Transfer; branchTransfers: Transfer[]; paths: Path[] };
 
-function compileBlock(block: FilterBlock, rate: number): { model: BlockModel; transfer: Transfer } {
+export function compileDigital(digital: DigitalDesign): CompiledBlock {
+  const model = designDigital(digital);
+  return { digital, model, transfer: (f) => digitalResponse(model, (2 * Math.PI * f) / digital.sampleRate) };
+}
+
+function compileBlock(block: FilterBlock, rate: number): CompiledBlock {
   if (block.digital) {
-    const model = designDigital(block.digital, rate);
-    return { model, transfer: (f) => digitalResponse(model, (2 * Math.PI * f) / rate) };
+    const d = { ...block.digital, sampleRate: rate };
+    return compileDigital(d.tolerance && rate !== block.digital.sampleRate ? designDigitalTolerance(d, d.tolerance) : d);
   }
   const model = buildWdf(block, rate, block.wdf?.rootId);
   const analog = analyzeNetwork(orderedSections(block.nodes, block.wires), {
@@ -27,7 +39,7 @@ function compileBlock(block: FilterBlock, rate: number): { model: BlockModel; tr
     z1: block.settings.impedance,
     z2: block.z2,
   });
-  return { model, transfer: wdfTransfer(analog, rate, model.prewarpFrequency) };
+  return { block, analog, model, transfer: wdfTransfer(analog, rate, model.prewarpFrequency) };
 }
 
 // Buffered DSP blocks. Each WDF is independently terminated and S21-normalized.
@@ -36,6 +48,10 @@ export function compileFilter(project: Project, bank: boolean, rate: number): Co
     gain,
     chain: blocks.map((block) => compileBlock(block, rate)),
   }));
+  return assembleFilter(paths, bank, rate);
+}
+
+export function assembleFilter(paths: Path[], bank: boolean, rate: number): Compiled {
   if (!paths.length) throw Error('Die Filterbank ist leer.');
   const first = paths[0].chain[0].model;
   const model: FilterModel =
@@ -56,7 +72,7 @@ export function compileFilter(project: Project, bank: boolean, rate: number): Co
     }
     return total;
   };
-  return { model, transfer, branchTransfers };
+  return { paths, model, transfer, branchTransfers };
 }
 export function signalAnalysis(transfer: Transfer) {
   const zero = { re: 0, im: 0 };

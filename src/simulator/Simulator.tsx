@@ -12,6 +12,7 @@ import { signals, startSession, requestMicrophone } from './session';
 import { db, level } from './analysis';
 import { AnalyzerFeed } from './feed';
 import { Analyzer } from './Analyzer';
+import { useLiveTuning } from './LiveTuning';
 import './Simulator.css';
 
 type Props = {
@@ -155,7 +156,6 @@ export default function Simulator({
           feed={feed}
           project={project}
           active={active}
-          cutoff={bank ? 0 : (project.digital?.cutoff ?? project.settings.cutoff)}
           sources={settings.sources}
           layerNames={layerNames}
           renameLayer={(id, name) => setLayerNames({ ...layerNames, [id]: name })}
@@ -253,7 +253,6 @@ function Runner({
   setSources,
   layerNames,
   renameLayer,
-  cutoff,
 }: {
   setPlayback: (playback?: Playback) => void;
   projectRate: number;
@@ -263,7 +262,6 @@ function Runner({
   notice: string;
   feed: AnalyzerFeed;
   project: Project;
-  cutoff: number;
   sources: Source[];
   setSources: (sources: Source[]) => void;
   layerNames: LayerNames;
@@ -280,7 +278,8 @@ function Runner({
     label: string;
     radio?: { id: number; info: MediaInfo };
   }>();
-  const { model, transfer: analysis } = base;
+  const tuning = useLiveTuning(base, bank);
+  const { model, transfer: analysis } = tuning.compiled;
   const preparing = useRef<AbortController | null>(null);
   const rate = model.sampleRate;
   const audible = canListen(rate);
@@ -374,7 +373,7 @@ function Runner({
     let prepared: { id: number; stream: MediaStream } | undefined;
     const source = clockInput(sources);
     try {
-      let compiled = base,
+      let compiled = tuning.compiled,
         adjusted = sources;
       if (auto) {
         let inputRate: number | undefined;
@@ -400,12 +399,12 @@ function Runner({
         }
         try {
           if (!canListen(inputRate)) throw Error();
-          compiled = compileFilter(project, bank, inputRate);
+          if (inputRate !== rate) compiled = compileFilter(project, bank, inputRate);
         } catch {
           note += formatEngineering(inputRate, 'Hz', 6) + t(' nicht nutzbar → ', ' unavailable → ');
         }
         setDetected({ label: note, radio });
-        setPlayback({ bank, auto, projectRate, compiled });
+        setPlayback({ bank, auto, projectRate, compiled: compiled.model.sampleRate === rate ? base : compiled });
         adjusted = fitSources(sources, compiled.model.sampleRate);
         setSources(adjusted);
       }
@@ -544,6 +543,7 @@ function Runner({
               {audible && mute}
               {toggle}
             </div>
+            {tuning.panel}
             {hint && <small role="status">{hint}</small>}
           </>,
           transport,
@@ -599,6 +599,7 @@ function Runner({
               <output>{muted ? t('Stumm', 'Muted') : Math.round(volume * 100) + ' %'}</output>
             </div>
           </div>
+          {visible && tuning.panel}
           {!audible && (
             <p className="sim-note">
               {t(
@@ -612,7 +613,7 @@ function Runner({
                 )}
             </p>
           )}
-          {audible && cutoff >= rate / 2 && (
+          {audible && !bank && (tuning.frequency ?? project.settings.cutoff) >= rate / 2 && (
             <p className="sim-note">
               {t(
                 `Die Bezugsfrequenz liegt außerhalb des Audiobands bis ${formatEngineering(rate / 2, 'Hz')}. Für einen hörbaren Filtereffekt im Composer eine niedrigere Frequenz wählen.`,

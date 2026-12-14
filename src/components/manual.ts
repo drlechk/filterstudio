@@ -267,10 +267,17 @@ export function manual(t: Translator): Chapter[] {
           ),
         ],
         [
+          t('Entwurf mit Toleranzmaske', 'Design with a tolerance mask'),
+          t(
+            'Wähle Toleranzmaske und lege Durchlass- und Sperrgrenzen unter der halben Abtastrate fest. Die Linien und Kreise im Diagramm lassen sich verschieben. Gib die maximale Durchlassdämpfung und die minimale Sperrdämpfung in dB ein. IIR berechnet die kleinste passende gerade Butterworth-Ordnung bis 20. FIR setzt die Grenzfrequenzen in die Mitte der Übergänge und sucht mit dem gewählten Fenster die erste passende ungerade Länge bis 1025. „Entwurf übernehmen“ speichert Filter und Maske im Projekt. Bis dahin verwendet der Simulator den bisherigen Filter.',
+            'Choose Tolerance mask and place the passband and stopband edges below half the sample rate. Drag the lines and circles in the plot or enter the edges and attenuation limits directly. IIR selects the smallest suitable even Butterworth order up to 20. FIR uses transition midpoints and searches for the first matching odd length up to 1025 with the selected window. Choose “Apply design” to store the filter and mask in the project. Until then the simulator uses the current filter.',
+          ),
+        ],
+        [
           'IIR',
           t(
-            'Wähle eine gerade Ordnung von 2 bis 20. Tief- und Hochpass verwenden Butterworth-Abschnitte. Bandpass und Bandsperre verwenden kaskadierte Biquads mit angepasster Bandbreite. Jede Koeffizientenzeile enthält b₀, b₁, b₂, a₁ und a₂ bei a₀ = 1. Die Rückkopplung ermöglicht steile Übergänge mit wenigen Koeffizienten.',
-            'Choose an even order from 2 to 20. Low-pass and high-pass use Butterworth sections. Band-pass and band-stop use cascaded biquads with bandwidth compensation. Each row lists b₀, b₁, b₂, a₁ and a₂ with a₀ = 1. Feedback enables steep transitions with few coefficients.',
+            'Wähle eine gerade Ordnung von 2 bis 20. Tief- und Hochpass verwenden Butterworth-Abschnitte. Bei Bandpass und Bandsperre stehen die Biquad-Kaskade mit angepasster Bandbreite und die Butterworth-Transformation zur Wahl. Jede Koeffizientenzeile enthält b₀, b₁, b₂, a₁ und a₂ bei a₀ = 1. Die Rückkopplung ermöglicht steile Übergänge mit wenigen Koeffizienten.',
+            'Choose an even order from 2 to 20. Low-pass and high-pass use Butterworth sections. Band-pass and band-stop offer cascaded biquads with bandwidth compensation or a Butterworth transformation. Each row lists b₀, b₁, b₂, a₁ and a₂ with a₀ = 1. Feedback enables steep transitions with few coefficients.',
           ),
         ],
         [
@@ -318,6 +325,13 @@ export function manual(t: Translator): Chapter[] {
           t(
             'Composer und Simulator steuern denselben Lauf. Die Quellen laufen beim Wechsel weiter. Änderungen an Bauelementen und gültige digitale Einstellungen werden direkt übernommen. Generatorentwürfe hörst du nach Schaltung generieren. Bei einer offenen Verbindung läuft der letzte gültige Filter weiter. Eine im Composer geänderte Abtastrate gilt beim nächsten Start.',
             'Composer and Simulator share one session. Sources keep playing when you switch views. Component edits and valid digital settings take effect live. Generator drafts take effect after Generate circuit. An open connection keeps the last valid filter running. A sample rate changed in Composer takes effect at the next start.',
+          ),
+        ],
+        [
+          t('Live-Abstimmung', 'Live tuning'),
+          t(
+            'Aktiviere die Live-Abstimmung in Composer oder Simulator. Verschiebe beim Tief- oder Hochpass die Grenzfrequenz, beim Bandpass oder der Bandsperre die Mittenfrequenz. Der Schieber arbeitet logarithmisch. Für genaue Werte gibt es ein Eingabefeld. In einer Filterbank wählst du einen Block. Bei WDF zeigen die aufklappbaren Tabellen die aktuellen Bauteilwerte, Torwiderstände und Adaptor-Koeffizienten. Eine auf die Bezugsfrequenz eingestellte Vorverzerrung folgt der Verschiebung. Die Abstimmung ist temporär. Ausschalten stellt den ursprünglichen Filter wieder her.',
+            'Enable Live tuning in Composer or Simulator. Move the cutoff for a low-pass or high-pass, or the center frequency for a band-pass or band-stop. Use the logarithmic slider or type an exact value. In a filter bank, select one block. For WDF, expand the live tables to see component values, port resistances and adaptor coefficients. Prewarping matched to the reference follows the shift. Tuning is temporary. Switch it off to restore the original filter.',
           ),
         ],
         [

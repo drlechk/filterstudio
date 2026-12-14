@@ -2063,7 +2063,8 @@ const FilterWorkspace = memo(function FilterWorkspace({
               if (selected) return;
               if (project.digital) previousDigital.current = project.digital;
               const preset = previousDigital.current ?? defaultDigital;
-              commit({ ...project, digital: kind === "WDF" ? undefined : { ...preset, kind } });
+              const digital = kind === "WDF" ? undefined : preset.kind === kind ? preset : { ...preset, kind, tolerance: undefined };
+              commit({ ...project, digital });
             }}
           >
             {kind === "WDF" ? "Analog · WDF" : kind}

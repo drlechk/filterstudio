@@ -3,6 +3,10 @@ import type { Language } from "./preference-storage";
 /** Engine messages stay canonical German so open diagnostics can change language. */
 const english: Record<string, string> = {
   "Die Datei ist größer als 16 MB.": "The file is larger than 16 MB.",
+  "Die Toleranzmaske erfordert eine IIR-Ordnung über 20. Übergangsbereich verbreitern oder Dämpfungsvorgaben lockern.":
+    "The mask requires an IIR order above 20. Widen the transition band or relax the attenuation requirements.",
+  "Mit diesem Fenster und bis zu 1025 Koeffizienten wurde kein passender FIR-Filter gefunden. Fenster wechseln oder Übergangsbereich verbreitern.":
+    "No matching FIR filter was found with this window and up to 1025 taps. Change the window or widen the transition band.",
   "Ungültiger Digitalfilter.": "Invalid digital filter.",
   "Ungültige Filterbank.": "Invalid filter bank.",
   "Ungültige digitale Filterparameter.": "Invalid digital filter settings.",

@@ -1,13 +1,17 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, FolderOpen, Play, Plus, Redo2, Undo2, X } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
-import type { Branch, DigitalDesign, FilterBlock, Project } from '../lib/types';
+import type { Branch, DigitalDesign, FilterBlock, Project, ToleranceSpec } from '../lib/types';
 import { blockRate, compileFilter, signalAnalysis, snapshotBlock } from '../lib/filter-bank';
-import { bandDesign, designDigital } from '../lib/digital';
+import { bandDesign, designDigital, digitalReference, digitalResponse } from '../lib/digital';
 import { formatEngineering } from '../lib/network';
 import { downloadFile, parseProject } from '../lib/project';
 import type { FrequencyScale, MagnitudeScale } from '../lib/plot-scales';
 import type { PhaseMode } from '../lib/phase';
+import { defaultDigitalTolerance, designDigitalTolerance, digitalMaskLimit } from '../lib/digital-tolerance';
+import type { FrequencyUnit } from '../lib/frequency-units';
+import { ToleranceInputs } from './ToleranceControls';
+import { TolerancePlot } from './TolerancePlot';
 import { PositiveInput } from './PositiveInput';
 import { ResponsePlot } from './ResponsePlot';
 import './FilterDesigner.css';
@@ -39,14 +43,42 @@ function Hz({ label, value, update }: { label: string; value: number; update: (x
     </label>
   );
 }
-function DigitalControls({ design: d, update }: { design: DigitalDesign; update: (d: DigitalDesign) => void }) {
+type MaskDraft = Pick<DigitalDesign, 'sampleRate' | 'window'> & { spec: ToleranceSpec };
+
+function maskDraft(d?: DigitalDesign): MaskDraft | null {
+  return d?.tolerance ? { sampleRate: d.sampleRate, window: d.window, spec: d.tolerance } : null;
+}
+
+function DigitalControls({ design: d, update, draft, setDraft, candidate, error: maskError }: {
+  design: DigitalDesign;
+  update: (d: DigitalDesign) => void;
+  draft: MaskDraft | null;
+  setDraft: (draft: MaskDraft | null) => void;
+  candidate?: DigitalDesign;
+  error?: string;
+}) {
   const { t, translate } = usePreferences();
   const labels = useLabels();
   const [error, setError] = useState('');
   const [reset, setReset] = useState(0);
+  const [frequencyUnit, onFrequencyUnitChange] = useState<FrequencyUnit>('Hz');
+  const rate = draft?.sampleRate ?? d.sampleRate;
+  const response = draft?.spec.response ?? d.response;
+  const window = draft?.window ?? d.window;
   function change(patch: Partial<DigitalDesign>) {
-    const next = { ...d, ...patch };
+    const next = { ...d, tolerance: undefined, ...patch };
     try {
+      if (draft) {
+        if (patch.sampleRate && Math.max(...draft.spec.passband, ...draft.spec.stopband) >= next.sampleRate / 2)
+          throw Error('Grenzfrequenzen müssen aufsteigend unter der halben Abtastrate liegen.');
+        const spec = patch.response
+          ? { ...defaultDigitalTolerance({ ...next, sampleRate: rate }),
+              passbandLoss: draft.spec.passbandLoss, stopbandLoss: draft.spec.stopbandLoss }
+          : draft.spec;
+        setDraft({ spec, sampleRate: patch.sampleRate ?? rate, window: patch.window ?? window });
+        setError('');
+        return;
+      }
       designDigital(next);
       setError('');
       update(next);
@@ -61,20 +93,29 @@ function DigitalControls({ design: d, update }: { design: DigitalDesign; update:
         {d.kind} ·{' '}
         {d.kind === 'FIR'
           ? t('Fenstermethode', 'Windowed sinc')
-          : bandDesign(d)
+          : !draft && bandDesign(d) && d.bandMethod !== 'butterworth'
             ? t('Biquad-Kaskade', 'Biquad cascade')
             : 'Butterworth'}
       </h2>
+      <div className="segmented design-mode" role="group" aria-label={t('Entwurfsmodus', 'Design mode')}>
+        <button className={!draft ? 'active' : ''} aria-pressed={!draft}
+          onClick={() => { setError(''); setDraft(null); }}>{t('Parameter', 'Parameters')}</button>
+        <button className={draft ? 'active' : ''} aria-pressed={!!draft} disabled={digitalMaskLimit(rate) <= 1}
+          onClick={() => {
+            setError('');
+            if (!draft) setDraft(maskDraft(d) ?? { sampleRate: rate, window, spec: defaultDigitalTolerance(d) });
+          }}>{t('Toleranzmaske', 'Tolerance mask')}</button>
+      </div>
       <Hz
         key={'rate' + reset}
         label={t('Abtastrate', 'Sample rate')}
-        value={d.sampleRate}
+        value={rate}
         update={(sampleRate) => change({ sampleRate })}
       />
       <label>
         {t('Filtertyp', 'Filter type')}
         <select
-          value={d.response}
+          value={response}
           onChange={(e) => {
             const response = e.target.value as DigitalDesign['response'];
             change({
@@ -90,56 +131,89 @@ function DigitalControls({ design: d, update }: { design: DigitalDesign; update:
           ))}
         </select>
       </label>
-      <Hz
-        key={'edge' + reset}
-        label={bandDesign(d) ? t('Untere Grenzfrequenz', 'Lower edge') : t('Grenzfrequenz', 'Cutoff')}
-        value={d.cutoff}
-        update={(cutoff) => change({ cutoff })}
-      />
-      {bandDesign(d) && (
-        <Hz
-          key={'high' + reset}
-          label={t('Obere Grenzfrequenz', 'Upper edge')}
-          value={d.upper}
-          update={(upper) => change({ upper })}
-        />
-      )}
-      {d.kind === 'IIR' ? (
+      {d.kind === 'FIR' && (
         <label>
-          {t('Ordnung', 'Order')}
-          <select value={d.order} onChange={(e) => change({ order: +e.target.value })}>
-            {Array.from({ length: 10 }, (_, i) => (
-              <option key={i}>{2 * (i + 1)}</option>
+          {t('Fenster', 'Window')}
+          <select value={window} onChange={(e) => change({ window: e.target.value as DigitalDesign['window'] })}>
+            {['Hann', 'Hamming', 'Blackman'].map((w) => (
+              <option key={w}>{w}</option>
             ))}
           </select>
         </label>
+      )}
+      {draft ? (
+        <div className="tolerance-controls">
+          <small>{t('Nyquist-Frequenz', 'Nyquist frequency')} · {formatEngineering(rate / 2, 'Hz', 6)}</small>
+          <ToleranceInputs spec={draft.spec} maxFrequency={digitalMaskLimit(rate)}
+            {...{ frequencyUnit, onFrequencyUnitChange }} onChange={spec => setDraft({ ...draft, spec })} />
+          <div className={`tolerance-order ${maskError ? 'is-warning' : ''}`} role="status">
+            {maskError && <p>{translate(maskError)}</p>}
+            {candidate && <>
+              <span>{t('Ordnung', 'Order')}<b>{d.kind === 'IIR' ? candidate.order : candidate.taps - 1}</b></span>
+              {d.kind === 'FIR' && <>
+                <span>{t('Koeffizienten', 'Taps')}<b>{candidate.taps}</b></span>
+                <span>{t('Gruppenlaufzeit', 'Group delay')}<b>{(candidate.taps - 1) / 2} samples</b></span>
+              </>}
+              <small>{t('Grenzfrequenzen', 'Cutoff frequencies')} · {formatEngineering(candidate.cutoff, 'Hz', 6)}
+                {bandDesign(candidate) && ' – ' + formatEngineering(candidate.upper, 'Hz', 6)}</small>
+            </>}
+          </div>
+        </div>
       ) : (
         <>
-          <label>
-            {t('Koeffizienten (ungerade)', 'Taps (odd)')}
-            <PositiveInput
-              key={reset}
-              label="Taps"
-              value={d.taps}
-              unit=""
-              min={3}
-              max={1025}
-              step={2}
-              onChange={(taps) => change({ taps })}
+          <Hz
+            key={'edge' + reset}
+            label={bandDesign(d) ? t('Untere Grenzfrequenz', 'Lower edge') : t('Grenzfrequenz', 'Cutoff')}
+            value={d.cutoff}
+            update={(cutoff) => change({ cutoff })}
+          />
+          {bandDesign(d) && (
+            <Hz
+              key={'high' + reset}
+              label={t('Obere Grenzfrequenz', 'Upper edge')}
+              value={d.upper}
+              update={(upper) => change({ upper })}
             />
-          </label>
-          <label>
-            {t('Fenster', 'Window')}
-            <select value={d.window} onChange={(e) => change({ window: e.target.value as DigitalDesign['window'] })}>
-              {['Hann', 'Hamming', 'Blackman'].map((w) => (
-                <option key={w}>{w}</option>
-              ))}
-            </select>
-          </label>
-          <p>
-            {t('Gruppenlaufzeit', 'Group delay')} · {(d.taps - 1) / 2} samples ·{' '}
-            {formatEngineering((d.taps - 1) / (2 * d.sampleRate), 's')}
-          </p>
+          )}
+          {d.kind === 'IIR' && bandDesign(d) && (
+            <label>
+              {t('Bandtransformation', 'Band transformation')}
+              <select value={d.bandMethod ?? 'cascade'} onChange={e => change({ bandMethod: e.target.value as DigitalDesign['bandMethod'] })}>
+                <option value="cascade">{t('Biquad-Kaskade', 'Biquad cascade')}</option>
+                <option value="butterworth">Butterworth</option>
+              </select>
+            </label>
+          )}
+          {d.kind === 'IIR' ? (
+            <label>
+              {t('Ordnung', 'Order')}
+              <select value={d.order} onChange={(e) => change({ order: +e.target.value })}>
+                {Array.from({ length: 10 }, (_, i) => (
+                  <option key={i}>{2 * (i + 1)}</option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <>
+              <label>
+                {t('Koeffizienten (ungerade)', 'Taps (odd)')}
+                <PositiveInput
+                  key={reset}
+                  label="Taps"
+                  value={d.taps}
+                  unit=""
+                  min={3}
+                  max={1025}
+                  step={2}
+                  onChange={(taps) => change({ taps })}
+                />
+              </label>
+              <p>
+                {t('Gruppenlaufzeit', 'Group delay')} · {(d.taps - 1) / 2} samples ·{' '}
+                {formatEngineering((d.taps - 1) / (2 * d.sampleRate), 's')}
+              </p>
+            </>
+          )}
         </>
       )}
       {error && <p role="alert">{error}</p>}
@@ -360,15 +434,31 @@ export default function FilterDesigner(props: Props) {
         ? 0
         : max / 10000;
   const design = project.digital;
+  const [normalized, onNormalizedChange] = useState(false);
+  const [showActual, onShowActualChange] = useState(false);
+  const controls = useRef<HTMLDivElement>(null);
+  const [previous, setPrevious] = useState(design);
+  const [draft, setDraft] = useState(() => maskDraft(design));
+  if (previous !== design) {
+    setPrevious(design);
+    // Keep an open mask for comparison when switching IIR ↔ FIR.
+    setDraft(design?.kind !== previous?.kind && !design?.tolerance ? draft : maskDraft(design));
+  }
+  const mask = bank ? null : draft;
+  const preview = useMemo(() => {
+    if (!mask || !design) return {};
+    try {
+      const { spec, sampleRate, window } = mask;
+      const applied = design.tolerance === spec && design.sampleRate === sampleRate && design.window === window;
+      const candidate = applied ? design : designDigitalTolerance({ ...design, sampleRate, window }, spec);
+      const model = designDigital(candidate);
+      return { applied, candidate, analysis: signalAnalysis(f => digitalResponse(model, 2 * Math.PI * f / sampleRate)) };
+    } catch (e) {
+      return { error: (e as Error).message };
+    }
+  }, [mask, design]);
   const band = !bank && design && bandDesign(design) ? { lower: design.cutoff, upper: design.upper } : undefined;
-  const center = band
-    ? design!.kind === 'FIR'
-      ? (band.lower + band.upper) / 2
-      : (rate! / Math.PI) *
-        Math.atan(Math.sqrt(Math.tan((Math.PI * band.lower) / rate!) * Math.tan((Math.PI * band.upper) / rate!)))
-    : bank
-      ? -1
-      : design!.cutoff;
+  const center = !bank && design ? digitalReference(design) : -1;
   return (
     <main className="studio-layout filter-design">
       {bank ? (
@@ -376,8 +466,9 @@ export default function FilterDesigner(props: Props) {
       ) : (
         <aside className="sidebar">
           {props.filterSelector}
-          <div className="design-panel">
-            <DigitalControls design={project.digital!} update={(digital) => commit({ ...project, digital })} />
+          <div className="design-panel" ref={controls}>
+            <DigitalControls design={project.digital!} update={(digital) => commit({ ...project, digital })}
+              draft={draft} setDraft={setDraft} candidate={preview.candidate} error={preview.error} />
           </div>
         </aside>
       )}
@@ -389,13 +480,32 @@ export default function FilterDesigner(props: Props) {
           <button className="icon-button" disabled={!redo} onClick={redo} aria-label={t('Wiederholen', 'Redo')}>
             <Redo2 size={16} />
           </button>
-          <button className="button primary" disabled={!result.analysis} onClick={simulate}>
+          {mask && !preview.applied ? (
+            <button className="button primary" disabled={!preview.candidate}
+              onClick={() => {
+                const invalid = controls.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]');
+                if (invalid) invalid.focus();
+                else if (preview.candidate) commit({ ...project, digital: preview.candidate });
+              }}>
+              {t('Entwurf übernehmen', 'Apply design')}
+            </button>
+          ) : <button className="button primary" disabled={!result.analysis} onClick={simulate}>
             <Play size={14} />
             {t('Simulieren', 'Simulate')}
-          </button>
+          </button>}
         </div>
+        {mask && (
+          <section className="digital-mask">
+            <TolerancePlot spec={mask.spec} nyquist={mask.sampleRate / 2} applied={preview.applied}
+              preview={preview.analysis ?? null} previewError={preview.error ?? null}
+              actual={mask.sampleRate === rate && !preview.applied ? result.analysis ?? null : null}
+              onChange={spec => setDraft({ ...mask, spec })}
+              {...{ normalized, onNormalizedChange, showActual, onShowActualChange,
+                frequencyScale, onFrequencyScaleChange, magnitudeScale, onMagnitudeScaleChange, phaseMode, onPhaseModeChange }} />
+          </section>
+        )}
         {result.error && <p role="alert">{translate(result.error)}</p>}
-        {result.analysis && rate && (
+        {(!mask || preview.applied) && result.analysis && rate && (
           <section className="design-panel">
             <h2>{t('S-Parameter und Phase', 'S-parameters and phase')}</h2>
             <p>

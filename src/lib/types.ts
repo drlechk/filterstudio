@@ -57,6 +57,9 @@ export type DigitalDesign = {
   order: number;
   taps: number;
   window: "Hann" | "Hamming" | "Blackman";
+  /** Legacy band designs repeat a bandwidth-compensated biquad. */
+  bandMethod?: "butterworth" | "cascade";
+  tolerance?: ToleranceSpec;
 };
 export type FilterBlock = Omit<Project, 'bank'>;
 export type Branch = { gain: number; blocks: FilterBlock[] };

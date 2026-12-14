@@ -13,6 +13,13 @@ export const defaultDigital: DigitalDesign = {
 };
 export const bandDesign = (d: DigitalDesign) => d.response === 'bandpass' || d.response === 'bandstop';
 export const edge = (d: DigitalDesign) => (bandDesign(d) ? d.upper : d.cutoff);
+/** Center of the linear-phase FIR band or bilinear IIR band. */
+export function digitalReference(d: DigitalDesign) {
+  if (!bandDesign(d)) return d.cutoff;
+  if (d.kind === 'FIR') return (d.cutoff + d.upper) / 2;
+  const warp = (f: number) => Math.tan(Math.PI * f / d.sampleRate);
+  return d.sampleRate / Math.PI * Math.atan(Math.sqrt(warp(d.cutoff) * warp(d.upper)));
+}
 export type DigitalModel = { taps: number[] } | { sections: number[][] };
 
 const tau = 2 * Math.PI;
@@ -21,6 +28,7 @@ export function validateDigital(d: DigitalDesign, rate = d.sampleRate) {
     !['IIR', 'FIR'].includes(d.kind) ||
     !['lowpass', 'highpass', 'bandpass', 'bandstop'].includes(d.response) ||
     !['Hamming', 'Blackman', 'Hann'].includes(d.window) ||
+    (d.bandMethod !== undefined && !['butterworth', 'cascade'].includes(d.bandMethod)) ||
     !Number.isInteger(d.order) ||
     d.order < 2 ||
     d.order > 20 ||
@@ -43,7 +51,7 @@ export function validateDigital(d: DigitalDesign, rate = d.sampleRate) {
 }
 
 // Windowed sinc, odd length and exact symmetry. Normalize at a passband reference.
-function fir(d: DigitalDesign, rate: number) {
+export function windowedSinc(d: DigitalDesign, rate: number) {
   const m = (d.taps - 1) / 2;
   const taps = Array.from({ length: d.taps }, (_, i) => {
     const x = i - m,
@@ -60,13 +68,51 @@ function fir(d: DigitalDesign, rate: number) {
   });
   const f = d.response === 'highpass' ? rate / 2 : d.response === 'bandpass' ? (d.cutoff + d.upper) / 2 : 0;
   const norm = taps.reduce((sum, c, i) => sum + c * Math.cos(((tau * f) / rate) * (i - m)), 0);
-  if (norm < 1e-10) throw Error('Für diesen Frequenzbereich werden mehr FIR-Koeffizienten benötigt.');
+  if (norm < 1e-10) return null;
   return { taps: taps.map((v) => v / norm) };
+}
+
+function normalizeSection(b: number[], a0: number, a1: number, a2: number) {
+  const row = [...b, a1, a2].map((n) => n / a0);
+  if (!(Math.abs(row[4]) < 1 && Math.abs(row[3]) < 1 + row[4]))
+    throw Error('Abtastrate und Grenzfrequenzen liegen zu weit auseinander.');
+  return row;
+}
+
+// Transform an n-pole Butterworth prototype into n real biquads. The
+// reciprocal poles for band-stop give the same set of denominators.
+function butterworthBand(d: DigitalDesign, rate: number) {
+  const n = d.order / 2;
+  const lo = Math.tan(Math.PI * d.cutoff / rate);
+  const hi = Math.tan(Math.PI * d.upper / rate);
+  const center2 = lo * hi, width = hi - lo;
+  const numerator = d.response === 'bandpass'
+    ? [width, 0, -width]
+    : [1 + center2, 2 * (center2 - 1), 1 + center2];
+  // Bilinear transform of s² + a s + b.
+  const section = (a: number, b: number) =>
+    normalizeSection(numerator, 1 + a + b, 2 * (b - 1), 1 - a + b);
+  const sections: number[][] = [];
+  if (n % 2) sections.push(section(width, center2));
+  for (let i = 1; i <= Math.floor(n / 2); i++) {
+    // Solve s² - width·p·s + center² = 0 for each upper-half-plane
+    // prototype pole p. Use the root product to avoid cancellation.
+    const angle = Math.PI * (2 * i - 1) / (2 * n);
+    const x = -width * Math.sin(angle) / 2, y = width * Math.cos(angle) / 2;
+    const re = x * x - y * y - center2, im = 2 * x * y;
+    const v = Math.sqrt((Math.hypot(re, im) - re) / 2);
+    const real = x + im / (2 * v), imag = y + v;
+    const norm = real * real + imag * imag;
+    const ratio = center2 / norm;
+    sections.push(section(-2 * real, norm), section(-2 * real * ratio, center2 * ratio));
+  }
+  return { sections };
 }
 
 // Bilinear Butterworth SOS for low/high pass. For band filters map the
 // prewarped edges to each biquad's half-power points, compensating repeats.
 function iir(d: DigitalDesign, rate: number) {
+  if (bandDesign(d) && d.bandMethod === 'butterworth') return butterworthBand(d, rate);
   const count = d.order / 2,
     k = Math.tan((Math.PI * d.cutoff) / rate);
   const sections = Array.from({ length: count }, (_, i) => {
@@ -88,17 +134,17 @@ function iir(d: DigitalDesign, rate: number) {
       a2 = 1 - width + k * k;
       b = d.response === 'lowpass' ? [k * k, 2 * k * k, k * k] : [1, -2, 1];
     }
-    const row = [...b, a1, a2].map((n) => n / a0);
-    if (!(Math.abs(row[4]) < 1 && Math.abs(row[3]) < 1 + row[4]))
-      throw Error('Abtastrate und Grenzfrequenzen liegen zu weit auseinander.');
-    return row;
+    return normalizeSection(b, a0, a1, a2);
   });
   return { sections };
 }
 
 export function designDigital(d: DigitalDesign, rate = d.sampleRate): DigitalModel {
   validateDigital(d, rate);
-  return d.kind === 'FIR' ? fir(d, rate) : iir(d, rate);
+  if (d.kind === 'IIR') return iir(d, rate);
+  const model = windowedSinc(d, rate);
+  if (!model) throw Error('Für diesen Frequenzbereich werden mehr FIR-Koeffizienten benötigt.');
+  return model;
 }
 export const multiply = (a: Complex, b: Complex) => ({ re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re });
 export function digitalResponse(model: DigitalModel, w: number) {

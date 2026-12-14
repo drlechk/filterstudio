@@ -1,4 +1,5 @@
-import {validateDigital} from './digital';
+import { designDigital, validateDigital } from './digital';
+import { meetsDigitalMask } from './digital-tolerance';
 import type { DigitalDesign } from './types';
 import type { CircuitNode, CircuitWire, FilterSettings, Project, Section } from './types';
 import { bandEdges, isBandResponse, MIN_RELATIVE_BANDWIDTH } from './frequency';
@@ -131,7 +132,15 @@ export function parseProject(raw: unknown): Project {
     if (!object(raw.digital)) throw Error('Ungültiger Digitalfilter.');
     const { kind, response, sampleRate, cutoff, upper, order, taps, window } = raw.digital;
     digital = { kind, response, sampleRate, cutoff, upper, order, taps, window } as DigitalDesign;
+    if (raw.digital.bandMethod !== undefined) digital.bandMethod = raw.digital.bandMethod as DigitalDesign['bandMethod'];
     validateDigital(digital);
+    if (raw.digital.tolerance !== undefined) {
+      const spec = parseTolerance(raw.digital.tolerance);
+      if (spec.response !== digital.response || Math.max(...spec.passband, ...spec.stopband) >= digital.sampleRate / 2 ||
+          !meetsDigitalMask(designDigital(digital), spec, digital.sampleRate))
+        throw Error('Ungültiges Toleranzschema in der Datei.');
+      digital.tolerance = spec;
+    }
   }
   let bank: Project['bank'];
   if (raw.bank !== undefined) {

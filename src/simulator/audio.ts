@@ -109,8 +109,14 @@ export const frame = (size: number): Frame => Array.from({ length: 4 }, () => ne
 export function audioEngine({ model, signals }: AudioSetup) {
   let filters = [processor(model), processor(model)];
   let previous: typeof filters | undefined;
+  let pending: typeof filters | undefined;
   const fadeLength = Math.round(clockRate(model.sampleRate) * 0.01);
   let fade = 0;
+  function beginFade(next: typeof filters) {
+    previous = filters;
+    filters = next;
+    fade = fadeLength;
+  }
   let groups = groupSignals(signals);
   let generators = signals.map(() => generator(model.sampleRate));
   return {
@@ -119,9 +125,10 @@ export function audioEngine({ model, signals }: AudioSetup) {
     replaceFilter(next: FilterModel) {
       if (next.sampleRate !== model.sampleRate) throw Error('Filter clock mismatch');
       const replacement = [processor(next), processor(next)];
-      previous = filters;
-      filters = replacement;
-      fade = fadeLength;
+      // A fast drag can deliver several models during one fade. Keep only
+      // the latest and finish the current blend without jumping mid-ramp.
+      if (previous) pending = replacement;
+      else beginFade(replacement);
     },
     configure(next: Signal[]) {
       generators = next.map((s) => {
@@ -167,7 +174,13 @@ export function audioEngine({ model, signals }: AudioSetup) {
           const mix = fade / fadeLength;
           left += (previous[0](l) - left) * mix;
           right += (previous[1](r) - right) * mix;
-          if (--fade === 0) previous = undefined;
+          if (--fade === 0) {
+            previous = undefined;
+            if (pending) {
+              beginFade(pending);
+              pending = undefined;
+            }
+          }
         }
         block[2][j] = left;
         block[3][j] = right;

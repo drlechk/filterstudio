@@ -681,3 +681,123 @@
     margin-right: auto;
   }
 }
+.live-tuning {
+  min-width: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.sim-card > .live-tuning {
+  padding: 11px 19px;
+  border-bottom: 1px solid var(--border);
+}
+.live-tuning-row,
+.live-enable {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.live-tuning-row {
+  flex-wrap: wrap;
+}
+.live-enable {
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+.live-enable input {
+  appearance: none;
+  background: var(--text-faint);
+  border-radius: 12px;
+  width: 30px;
+  height: 17px;
+  padding: 3px;
+  margin: 0;
+  cursor: pointer;
+}
+.live-enable input::before {
+  content: '';
+  display: block;
+  background: white;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+.live-enable input:checked {
+  background: var(--accent-solid);
+}
+.live-enable input:checked::before {
+  transform: translateX(13px);
+}
+.live-frequency {
+  flex: 1 1 110px;
+  min-width: 84px;
+  accent-color: var(--accent-solid);
+  cursor: pointer;
+}
+.live-tuning .frequency-value-control {
+  width: 160px;
+}
+.live-tuning .number-field {
+  width: 100%;
+  height: 31px;
+}
+.live-tuning .number-field select {
+  min-height: 0;
+  padding: 0 4px;
+  border: none;
+  border-left: 1px solid var(--border);
+  border-radius: 0 4px 4px 0;
+  font-size: 11px;
+}
+.live-tuning-info, .live-tuning details, .live-tuning [role='alert'] {
+  margin-top: 7px;
+  font-size: 11px;
+}
+.live-tuning [role='alert'] {
+  color: var(--danger);
+}
+.live-tuning summary {
+  cursor: pointer;
+  color: var(--accent-text);
+}
+.live-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 12px;
+  margin-top: 8px;
+  max-height: 220px;
+  overflow: auto;
+}
+.live-values table {
+  width: auto;
+  flex: 1;
+}
+.live-values th, .live-values td {
+  padding: 4px 7px;
+  font-size: 11px;
+  text-align: right;
+  white-space: nowrap;
+}
+.live-values th:first-child {
+  text-align: left;
+}
+.composer-transport:has(.live-enable input:checked) {
+  display: contents;
+}
+.composer-transport:has(.live-enable input:checked) .composer-playback {
+  margin-left: auto;
+}
+.composer-transport .live-tuning:has(input:checked) {
+  order: 4;
+  flex: 1 0 100%;
+  max-width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.composer-transport .live-tuning select {
+  max-width: 100%;
+}
