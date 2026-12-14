@@ -2229,7 +2229,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
         tabIndex={0}
       >
       <div className="project-header">
-        <div>
+        <div className="project-identity">
           <div className="breadcrumb">
             <span>{t("Arbeitsbereich", "Workspace")}</span>
             <ChevronRight size={12} />

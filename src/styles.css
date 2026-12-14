@@ -576,10 +576,13 @@ button svg {
 }
 .project-header {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
-  padding: 23px 33px 24px;
-  gap: 20px;
+  padding: 14px 30px;
+  gap: 12px 20px;
+}
+.project-identity {
+  min-width: 262px;
 }
 .breadcrumb {
   display: flex;
@@ -587,7 +590,7 @@ button svg {
   gap: 8px;
   font-size: 12px;
   color: var(--text-muted);
-  margin-bottom: 9px;
+  margin-bottom: 4px;
 }
 .breadcrumb input {
   border: 0;
@@ -606,9 +609,11 @@ button svg {
   margin-left: -8px;
 }
 .project-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  display: grid;
+  gap: 2px;
+}
+.project-title h1 {
+  line-height: 1.2;
 }
 h1 {
   font-family: "Manrope Variable", sans-serif;
@@ -618,18 +623,14 @@ h1 {
   color: var(--text);
 }
 .order-badge {
-  background: var(--surface-subtle);
   color: var(--text-muted);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 550;
-  padding: 4px 7px;
 }
 .project-summary {
   display: flex;
   gap: 30px;
-  padding-top: 14px;
+  margin-left: auto;
 }
 .project-summary > span {
   font-size: 11px;
@@ -2444,7 +2445,11 @@ td:last-child {
     margin: 0 40px;
   }
   .project-header {
-    padding: 26px 42px;
+    padding-inline: 40px;
+    column-gap: 24px;
+  }
+  .project-identity {
+    min-width: 286px;
   }
   .app-header {
     padding: 0 42px;
@@ -2503,7 +2508,11 @@ td:last-child {
     grid-template-columns: 242px minmax(0, 1fr);
   }
   .project-header {
-    padding: 23px;
+    padding-inline: 20px;
+    column-gap: 15px;
+  }
+  .project-identity {
+    min-width: 242px;
   }
   .generator {
     padding: 21px 13px 8px;
@@ -2558,7 +2567,11 @@ td:last-child {
     margin: 0 15px;
   }
   .project-header {
-    padding: 20px 18px;
+    padding-inline: 15px;
+    column-gap: 13px;
+  }
+  .project-identity {
+    min-width: 0;
   }
   .family-option small {
     display: none;
@@ -2678,22 +2691,11 @@ td:last-child {
   .help-button {
     display: none;
   }
-  .project-header {
-    align-items: flex-start;
-    padding: 20px 17px;
-  }
-  .project-title {
-    gap: 9px;
-    flex-wrap: wrap;
-  }
   h1 {
     font-size: 21px;
   }
   .project-summary {
     display: none;
-  }
-  .breadcrumb {
-    margin-bottom: 8px;
   }
   .studio-layout {
     display: flex;
@@ -3260,7 +3262,6 @@ textarea::placeholder {
   .app-header .nav-item { gap: 4px; font-size: 11px; }
 }
 
-.project-header { flex-wrap: wrap; }
 .sidebar .filter-kind {
   display: grid;
   grid-template-columns: minmax(max-content, 1.8fr) 1fr 1fr;

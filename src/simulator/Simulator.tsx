@@ -509,11 +509,13 @@ function Runner({
       )}
     </button>
   );
+  const muteLabel = muted ? t('Ton einschalten', 'Unmute') : t('Stummschalten', 'Mute');
   const mute = (
     <button
       disabled={!audible}
-      className="icon-button"
-      aria-label={muted ? t('Ton einschalten', 'Unmute') : t('Stummschalten', 'Mute')}
+      className="icon-button monitor-mute"
+      title={muteLabel}
+      aria-label={muteLabel}
       onClick={() => setMuted(!muted)}
     >
       {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
@@ -538,7 +540,7 @@ function Runner({
         transport &&
         createPortal(
           <>
-            <div className="composer-playback">
+            <div className="composer-playback" role="group" aria-label={t('Wiedergabe und Abstimmung', 'Playback and tuning')}>
               <div className="composer-status" aria-live="polite">
                 <strong className={status === 'live' ? 'sim-live' : ''}>{running ? state : 'Simulator'}</strong>
                 <span>
