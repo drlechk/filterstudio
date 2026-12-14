@@ -3237,7 +3237,7 @@ textarea::placeholder {
 @media (min-width: 901px) and (max-width: 1030px) {
   .app-header nav .nav-item:last-child { display: none; }
 }
-@media (max-width: 900px) {
+@media (max-width: 970px) {
   .app-header {
     height: auto;
     flex-wrap: wrap;
@@ -3278,6 +3278,10 @@ textarea::placeholder {
 @media (max-width: 1000px) {
   .app-header { gap: 9px; }
   .app-header nav { gap: 10px; }
+}
+@media (min-width: 651px) and (max-width: 700px) {
+  .app-header { padding-inline: 12px; }
+  .app-header .brand { font-size: 20px; }
 }
 
 /* Keep the manual directly accessible when the full navigation is condensed. */

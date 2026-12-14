@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import { version } from "./package.json";
 const mathjaxPackage = createRequire(import.meta.url)("mathjax-full/package.json") as { version: string };
 export default defineConfig({
   plugins: [react(), {
@@ -14,6 +15,7 @@ export default defineConfig({
   }],
   // MathJax's source modules otherwise try to discover their version via Node's require().
   define: {
+    "import.meta.env.APP_VERSION": JSON.stringify(version),
     PACKAGE_VERSION: JSON.stringify(mathjaxPackage.version),
     __DEPLOY_TIME__: JSON.stringify(new Date(process.env.DEPLOY_TIME || Date.now()).toISOString()),
   },

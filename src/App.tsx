@@ -120,14 +120,16 @@ import type {
 import type { CompiledBlock } from "./lib/filter-bank";
 import { defaultDigital } from "./lib/digital";
 
-const DetachedAnalyzer = lazy(() => import("./simulator/DetachedAnalyzer"));
-const FilterDesigner = lazy(() => import("./components/FilterDesigner"));
+import { studioModules } from "./studio-modules";
+
+const DetachedAnalyzer = lazy(studioModules.analyzer);
+const FilterDesigner = lazy(studioModules.designer);
 type StudioMode = "composer" | "bank" | "simulator";
-const Simulator = lazy(() => import("./simulator/Simulator"));
-const ManualPage = lazy(() => import("./components/ManualPage"));
+const Simulator = lazy(studioModules.simulator);
+const ManualPage = lazy(studioModules.manual);
 const openManual = (section: string) => window.open(`?manual#${section}`, "_blank", "noopener");
-const AcknowledgementsPage = lazy(() => import("./components/AcknowledgementsPage"));
-const CircuitExportDialog = lazy(() => import("./components/CircuitExportDialog"));
+const AcknowledgementsPage = lazy(studioModules.credits);
+const CircuitExportDialog = lazy(studioModules.exportDialog);
 const isAcknowledgementsPage = () => window.location.hash.startsWith("#acknowledgements");
 
 const familyNames: Record<FilterFamily, string> = {
@@ -2090,7 +2092,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </span>
           <span>
             filter<span className="brand-light">studio</span>
-            <sup>β</sup>
+            <sup>v{import.meta.env.APP_VERSION}</sup>
           </span>
         </a>
         <nav aria-label={t("Hauptnavigation", "Main navigation")}>

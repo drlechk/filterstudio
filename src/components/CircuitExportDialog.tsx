@@ -7,6 +7,7 @@ import { circuitSvg } from "../lib/circuit-export-svg";
 import { downloadFile } from "../lib/project";
 import { usePreferences } from "../lib/preferences";
 import type { ExportPlotContext, ExportPlotSelection } from "../lib/export-plots";
+import { studioModules } from "../studio-modules";
 import "./CircuitExportDialog.css";
 
 export default function CircuitExportDialog({ project, analysis, plotContext, onClose }: {
@@ -39,7 +40,7 @@ export default function CircuitExportDialog({ project, analysis, plotContext, on
   async function downloadPdf() {
     setBusy(true); setError("");
     try {
-      const { circuitPdf } = await import("../lib/circuit-pdf");
+      const { circuitPdf } = await studioModules.pdf();
       const pdf = await circuitPdf(project, options, analysis, plotContext);
       downloadFile(`${filename}.pdf`, pdf);
     } catch {

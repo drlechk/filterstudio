@@ -111,6 +111,7 @@ export default function ManualPage() {
           </span>
           <span>
             filter<span className="brand-light">studio</span>
+            <sup>v{import.meta.env.APP_VERSION}</sup>
           </span>
         </a>
         <select

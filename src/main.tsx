@@ -1,16 +1,28 @@
-import React from "react";
+import React, { useEffect } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { PreferencesProvider } from "./lib/preferences";
-import "@xyflow/react/dist/style.css";
-import "katex/dist/katex.min.css";
-import "@fontsource-variable/dm-sans/wght.css";
-import "@fontsource-variable/manrope/wght.css";
-import "./styles.css";
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
+
+function Studio({ onReady }: { onReady: () => void }) {
+  useEffect(onReady, [onReady]);
+  return (
     <PreferencesProvider>
       <App />
     </PreferencesProvider>
-  </React.StrictMode>,
-);
+  );
+}
+
+export function mount(root: HTMLElement) {
+  return new Promise<void>((resolve, reject) => {
+    ReactDOM.createRoot(root, {
+      onUncaughtError(error) {
+        console.error(error);
+        reject(error);
+      },
+    }).render(
+      <React.StrictMode>
+        <Studio onReady={resolve} />
+      </React.StrictMode>,
+    );
+  });
+}
