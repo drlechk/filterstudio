@@ -116,6 +116,7 @@ import type {
   ToleranceSpec,
 } from "./lib/types";
 
+import type { BankTuning } from "./simulator/tuning";
 import type { CompiledBlock } from "./lib/filter-bank";
 import { defaultDigital } from "./lib/digital";
 
@@ -474,7 +475,9 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const building = mode === "bank";
   const [runBank, setRunBank] = useState(false);
   const [playingBank, setPlayingBank] = useState<boolean | null>(null);
+  const [bankTuning, setBankTuning] = useState<BankTuning>();
   const [tunedBlock, setTunedBlock] = useState<CompiledBlock>();
+  const [targetSlot, setTargetSlot] = useState<HTMLSpanElement | null>(null);
   const [transport, setTransport] = useState<HTMLDivElement | null>(null);
   const [localProject, setProject] = useState<Project>(startingProject);
   const project = detached?.snapshot.project ?? localProject;
@@ -2247,7 +2250,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </div>
           {bankVisible || project.digital ? <div className="project-title">
             <h1>{bankVisible ? t("Filterbank", "Filter bank") : project.digital!.kind + " · " + responseLabels[project.digital!.response]}</h1>
-            <span className="order-badge">{bankVisible ? t(`${project.bank?.branches.length ?? 0} Zweige`,`${project.bank?.branches.length ?? 0} branches`) : formatEngineering(project.digital!.sampleRate,"Hz",6)}</span>
+            <span className="order-badge">{bankVisible ? t(`${project.bank?.branches.length ?? 0} Zweige`,`${project.bank?.branches.length ?? 0} branches`) : formatEngineering(project.digital!.sampleRate,"Hz",6)}<span ref={setTargetSlot} /></span>
           </div> : <>
           <div className="project-title">
             <h1>
@@ -2262,6 +2265,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                     `Order ${filterDegree(project.settings)}`,
                   )
                 : t("RLC-Kaskade", "RLC cascade")}
+              <span ref={setTargetSlot} />
             </span>
           </div>
           </>}
@@ -2285,11 +2289,11 @@ const FilterWorkspace = memo(function FilterWorkspace({
         </div>}
       </div>
       {active && (building || (!simulating && project.digital)) && <Suspense fallback={<div aria-busy="true"/>}>
-        <FilterDesigner tunedBlock={tunedBlock} project={project} bank={building} filterSelector={filterSelector} openFilters={() => openFilters?.(tabId) ?? []} commit={commit}
+        <FilterDesigner bankTuning={bankTuning} tunedBlock={tunedBlock} project={project} bank={building} filterSelector={filterSelector} openFilters={() => openFilters?.(tabId) ?? []} commit={commit}
           undo={history.length ? undo : undefined} redo={future.length ? redo : undefined}/>
       </Suspense>}
       <Suspense fallback={simulating ? <div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div> : null}>
-        <Simulator onTunedBlock={setTunedBlock} active={active} visible={simulating} transport={transport} project={project}
+        <Simulator onBankTuning={setBankTuning} onTunedBlock={setTunedBlock} active={active} visible={simulating} transport={transport} targetSlot={targetSlot} project={project}
           bank={bankVisible && !!project.bank} setBank={setRunBank} onPlaying={setPlayingBank}
           filterLabel={project.digital ? responseLabels[project.digital.response] : matchesPrototype
             ? title + " · " + t(`${filterDegree(project.settings)}. Ordnung`, `Order ${filterDegree(project.settings)}`)

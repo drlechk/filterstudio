@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, FolderOpen, Network, Plus, Redo2, Undo2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Copy, FolderOpen, Network, Plus, Redo2, SlidersHorizontal, Undo2, X } from 'lucide-react';
+import { blockKey, type BankTuning } from '../simulator/tuning';
 import { usePreferences } from '../lib/preferences';
 import type { Branch, DigitalDesign, FilterBlock, Project, ToleranceSpec } from '../lib/types';
 import { blockRate, compileFilter, signalAnalysis, snapshotBlock, type CompiledBlock } from '../lib/filter-bank';
@@ -20,6 +21,7 @@ import './FilterDesigner.css';
 type Props = {
   project: Project;
   tunedBlock?: CompiledBlock;
+  bankTuning?: BankTuning;
   bank: boolean;
   filterSelector: ReactNode;
   openFilters: () => Project[];
@@ -234,8 +236,8 @@ function HistoryActions({ undo, redo }: Pick<Props, 'undo' | 'redo'>) {
   </>;
 }
 
-function BankEditor({ project, commit, openFilters, undo, redo }: Props) {
-  const { t, translate } = usePreferences();
+function BankEditor({ project, commit, openFilters, undo, redo, bankTuning }: Props) {
+  const { t, translate, language } = usePreferences();
   const labels = useLabels();
   const file = useRef<HTMLInputElement>(null);
   const [imported, setImported] = useState<Project[]>([]);
@@ -253,7 +255,7 @@ function BankEditor({ project, commit, openFilters, undo, redo }: Props) {
     save(branches.map((b, j) => (i === j ? { ...b, ...patch } : b)).filter((b) => b.blocks.length));
   }
   function add(i?: number) {
-    const block = snapshotBlock(selected);
+    const block = structuredClone(snapshotBlock(selected));
     if (i === undefined) save([...branches, { gain: 1, blocks: [block] }]);
     else edit(i, { blocks: [...branches[i].blocks, block] });
   }
@@ -373,11 +375,37 @@ function BankEditor({ project, commit, openFilters, undo, redo }: Props) {
                 />
               </div>
               <div className="bank-chain">
-                {blocks.map((block, j) => (
-                  <div className="bank-stage" key={j}>
-                    <strong>{block.name}</strong>
-                    <span>{description(block)}</span>
+                {blocks.map((block, j) => {
+                  const key = blockKey(i, j);
+                  const index = bankTuning?.targets.findIndex(item => item.key === key) ?? -1;
+                  const frequency = bankTuning?.adjustment?.frequencies.get(key);
+                  const target = bankTuning?.targets[index];
+                  const tune = t(`Zweig ${i + 1} · Block ${j + 1} abstimmen`, `Tune branch ${i + 1} · Block ${j + 1}`);
+                  const copy = t(`Zweig ${i + 1} · Block ${j + 1} duplizieren`, `Duplicate branch ${i + 1} · Block ${j + 1}`);
+                  const selected = bankTuning?.selected === key;
+                  const design = block.digital ?? block.settings;
+                  const label = target?.band ? t('Mittenfrequenz', 'Center') : t('Grenzfrequenz', 'Cutoff');
+                  return <div className="bank-stage" key={j}>
+                    <button className="bank-tune" disabled={!target} title={target ? tune : undefined}
+                      aria-label={target ? tune : block.name} aria-pressed={selected}
+                      onClick={() => bankTuning?.select(index)}>
+                      <span className="bank-id">Block {j + 1} · {block.digital?.kind ?? 'WDF'} · {labels[design.response]}</span>
+                      <strong>{block.name}</strong>
+                      {target && <span className={frequency !== undefined ? 'bank-live' : undefined}>
+                        {label} · {formatEngineering(frequency ?? target.reference, 'Hz', 6, language === 'de' ? 'de-DE' : 'en-US')}
+                      </span>}
+                      {target && <span className="bank-tune-action">
+                        <SlidersHorizontal size={13} />
+                        {selected ? t('Ausgewählt', 'Selected') : t('Abstimmen', 'Tune block')}
+                        {frequency !== undefined && <b>Live</b>}
+                      </span>}
+                    </button>
                     <div>
+                      <button disabled={full} aria-label={copy} title={copy} onClick={() => {
+                        const next = blocks.slice();
+                        next.splice(j + 1, 0, structuredClone(block));
+                        edit(i, { blocks: next });
+                      }}><Copy size={14} /></button>
                       <button disabled={!j} aria-label={t('Nach links', 'Move left')} onClick={() => move(j, -1)}>
                         <ArrowLeft size={14} />
                       </button>
@@ -395,8 +423,8 @@ function BankEditor({ project, commit, openFilters, undo, redo }: Props) {
                         <X size={14} />
                       </button>
                     </div>
-                  </div>
-                ))}
+                  </div>;
+                })}
                 <button
                   className="button secondary"
                   disabled={full}
@@ -421,14 +449,15 @@ export default function FilterDesigner(props: Props) {
   const [magnitudeScale, onMagnitudeScaleChange] = useState<MagnitudeScale>('db');
   const [phaseMode, onPhaseModeChange] = useState<PhaseMode>('unwrapped');
   const [dbRange, onDbRangeChange] = useState(0);
-  const rate = bank ? project.bank?.sampleRate : blockRate(project);
+  const liveBank = bank ? props.bankTuning?.adjustment?.compiled : undefined;
+  const rate = bank ? liveBank?.model.sampleRate ?? project.bank?.sampleRate : blockRate(project);
   const [path, setPath] = useState(-1);
   const selection = bank && project.bank?.branches[path] ? path : -1;
   const [span, setSpan] = useState<{ min: number; max: number }>();
   const result = useMemo(() => {
     if (!rate) return {};
     try {
-      const { model, transfer, branchTransfers } = compileFilter(project, bank, rate);
+      const { model, transfer, branchTransfers } = liveBank ?? compileFilter(project, bank, rate);
       return {
         analysis: { ...signalAnalysis(transfer), fRef: !bank && project.digital ? digitalReference(project.digital) : undefined },
         branches: branchTransfers.map(signalAnalysis),
@@ -437,7 +466,7 @@ export default function FilterDesigner(props: Props) {
     } catch (e) {
       return { error: (e as Error).message };
     }
-  }, [project, bank, rate]);
+  }, [project, bank, rate, liveBank]);
   const block = result.block;
   const design = project.digital;
   const [normalized, onNormalizedChange] = useState(false);
@@ -502,7 +531,7 @@ export default function FilterDesigner(props: Props) {
   const analysis = live ? liveAnalysis : mask ? preview.analysis : result.branches?.[selection] ?? result.analysis;
   const band = active && bandDesign(active) ? { lower: active.cutoff, upper: active.upper } : undefined;
   const center = active ? digitalReference(active) : -1;
-  const status = pending ? t('Vorschau', 'Preview') : live ? 'Live' : undefined;
+  const status = pending ? t('Vorschau', 'Preview') : live || liveBank ? 'Live' : undefined;
   // Keep the plot in place if dragging a mask edge makes the draft infeasible.
   const flowModel = model ?? (block && !('elements' in block) ? block : undefined);
   const flowStatus = model ? status : t('Aktueller Filter', 'Current filter');

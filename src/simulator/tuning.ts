@@ -1,3 +1,4 @@
+import type { FilterBank, FilterBlock } from '../lib/types';
 import { bandDesign, digitalReference } from '../lib/digital';
 import { assembleFilter, compileDigital, type Compiled, type CompiledBlock } from '../lib/filter-bank';
 import { isBandResponse } from '../lib/frequency';
@@ -8,10 +9,40 @@ export type TuningTarget = {
   path: number;
   index: number;
   name: string;
+  key: string;
   band: boolean;
   reference: number;
   min: number;
   max: number;
+};
+
+export const blockKey = (path: number, index: number) => `${path}:${index}`;
+
+// The editor keeps existing block objects when it changes order or gain.
+// A newly inserted copy has its own object, even for an identical design.
+export function previousBlockKeys(previous: FilterBank, next: FilterBank) {
+  const keys = new Map<FilterBlock, string>();
+  previous.branches.forEach(({ blocks }, path) => blocks.forEach((block, index) =>
+    keys.set(block, blockKey(path, index))));
+  const result = new Map<string, string>();
+  next.branches.forEach(({ blocks }, path) => blocks.forEach((block, index) => {
+    const key = keys.get(block);
+    if (key !== undefined) result.set(blockKey(path, index), key);
+  }));
+  return result;
+}
+
+export type Adjustment = {
+  base: Compiled;
+  compiled: Compiled;
+  frequencies: ReadonlyMap<string, number>;
+};
+
+export type BankTuning = {
+  adjustment?: Adjustment;
+  targets: TuningTarget[];
+  selected?: string;
+  select: (index: number) => void;
 };
 
 export function tuningTargets(base: Compiled): TuningTarget[] {
@@ -24,7 +55,7 @@ export function tuningTargets(base: Compiled): TuningTarget[] {
     // FIR edges move in Hz. IIR edges move in the prewarped domain.
     const max = d?.kind === 'FIR' && band ? ceiling * reference / d.upper : ceiling;
     return [{
-      path, index, name: d ? d.kind : stage.block.name, band, reference,
+      path, index, key: blockKey(path, index), name: d ? d.kind : stage.block.name, band, reference,
       min: Math.min(1, reference), max: Math.max(max, reference),
     }];
   }));
@@ -64,16 +95,26 @@ function shift(stage: CompiledBlock, rate: number, reference: number, frequency:
   return { ...stage, model, transfer: wdfTransfer(analog, rate, model.prewarpFrequency, ratio) };
 }
 
-/** Always start from the unmodified model, even on long, rapid sweeps. */
-export function tuneFilter(base: Compiled, target: TuningTarget, frequency: number): Compiled {
+// Rebuild only the edited stage from its original design. Other stages keep
+// their current live models, even when the bank contains identical copies.
+export function adjustBlock(base: Compiled, target: TuningTarget, frequency: number, previous?: Adjustment): Adjustment | undefined {
   if (!Number.isFinite(frequency) || frequency < target.min || frequency > target.max)
     throw Error('Grenzfrequenzen müssen aufsteigend unter der halben Abtastrate liegen.');
-  if (frequency === target.reference) return base;
+  const current = previous?.base === base ? previous : undefined;
+  const frequencies = new Map(current?.frequencies);
+  if (frequency === target.reference) frequencies.delete(target.key);
+  else frequencies.set(target.key, frequency);
+  if (!frequencies.size) return undefined;
   const rate = base.model.sampleRate;
-  const paths = base.paths.slice();
+  const paths = (current?.compiled ?? base).paths.slice();
   const path = paths[target.path];
   const chain = path.chain.slice();
-  chain[target.index] = shift(chain[target.index], rate, target.reference, frequency);
+  const original = base.paths[target.path].chain[target.index];
+  chain[target.index] = frequency === target.reference ? original : shift(original, rate, target.reference, frequency);
   paths[target.path] = { ...path, chain };
-  return assembleFilter(paths, 'branches' in base.model, rate);
+  return { base, frequencies, compiled: assembleFilter(paths, 'branches' in base.model, rate) };
+}
+
+export function tuneFilter(base: Compiled, target: TuningTarget, frequency: number): Compiled {
+  return adjustBlock(base, target, frequency)?.compiled ?? base;
 }

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { FrequencyInput } from '../components/FrequencyInput';
+import type { FilterBank } from '../lib/types';
 import type { Compiled } from '../lib/filter-bank';
 import type { FrequencyUnit } from '../lib/frequency-units';
 import { formatEngineering } from '../lib/network';
@@ -8,9 +9,7 @@ import { frequencyAt, frequencyPosition, type FrequencyScale } from '../lib/plot
 import { usePreferences } from '../lib/preferences';
 import type { WdfModel } from '../lib/wdf';
 import { analogToDigitalFrequency } from '../lib/wdf-response';
-import { tuneFilter, tuningTargets } from './tuning';
-
-type Adjustment = { base: Compiled; frequency: number; compiled: Compiled };
+import { adjustBlock, previousBlockKeys, tuningTargets, type Adjustment, type BankTuning } from './tuning';
 
 function LiveValues({ model }: { model: WdfModel }) {
   const { t, number, language } = usePreferences();
@@ -47,7 +46,7 @@ function LiveValues({ model }: { model: WdfModel }) {
   );
 }
 
-export function useLiveTuning(base: Compiled, bank: boolean) {
+export function useLiveTuning(base: Compiled, bank?: FilterBank) {
   const { t, translate, language } = usePreferences();
   const [enabled, setEnabled] = useState(false);
   const [index, setIndex] = useState(0);
@@ -58,18 +57,31 @@ export function useLiveTuning(base: Compiled, bank: boolean) {
   const [adjustment, setAdjustment] = useState<Adjustment>();
   const [error, setError] = useState('');
   const targets = useMemo(() => tuningTargets(base), [base]);
+  const [previous, setPrevious] = useState({ bank, targets });
   const target = targets[index] ?? targets[0];
   const format = (f: number) => formatEngineering(f, 'Hz', 6, language === 'de' ? 'de-DE' : 'en-US');
 
-  function reset() {
+  const select = useCallback((next: number) => {
+    setIndex(next);
+    setEnabled(true);
+    setInputRevision(n => n + 1);
+    setError('');
+  }, []);
+  const current = adjustment?.base === base ? adjustment : undefined;
+  const compiled = current?.compiled ?? base;
+  const selected = enabled ? target?.key : undefined;
+  const bankTuning = useMemo<BankTuning | undefined>(() => bank && targets.length
+    ? { adjustment: current, targets, selected, select } : undefined,
+    [bank, current, targets, selected, select]);
+
+  function resetAll() {
     setAdjustment(undefined);
     setInputRevision(n => n + 1);
     setError('');
   }
   function change(frequency: number) {
     try {
-      const compiled = tuneFilter(base, target, frequency);
-      setAdjustment({ base, compiled, frequency });
+      setAdjustment(adjustBlock(base, target, frequency, current));
       setError('');
     } catch (e) {
       // The active model and its analyzer reference stay together on failure.
@@ -78,16 +90,34 @@ export function useLiveTuning(base: Compiled, bank: boolean) {
     }
   }
 
-  // Never apply a stale ladder to an edited circuit. A clock change during
-  // automatic source detection can retain the requested physical frequency.
-  if (adjustment && adjustment.base !== base) {
-    reset();
-    if (target && adjustment.base.model.sampleRate !== base.model.sampleRate) change(adjustment.frequency);
+  // Preserve the selected instance and its settings across insertions,
+  // moves, gain edits and clock changes. Never transfer them to a new copy.
+  if (previous.targets !== targets || previous.bank !== bank) {
+    setPrevious({ bank, targets });
+    const keys = bank && previous.bank ? previousBlockKeys(previous.bank, bank) : undefined;
+    if (keys) {
+      const oldKey = previous.targets[index]?.key;
+      const next = targets.findIndex(item => keys.get(item.key) === oldKey);
+      setIndex(Math.max(0, next));
+    }
+    resetAll();
+    if (adjustment && (keys || (!bank && !previous.bank && adjustment.base.model.sampleRate !== base.model.sampleRate))) {
+      let restored: Adjustment | undefined;
+      for (const item of targets) {
+        const key = keys ? keys.get(item.key) : item.key;
+        const hz = key && adjustment.frequencies.get(key);
+        if (!hz) continue;
+        try {
+          restored = adjustBlock(base, item, hz, restored);
+        } catch (e) {
+          setError((e as Error).message);
+        }
+      }
+      setAdjustment(restored);
+    }
   }
-  const current = adjustment?.base === base ? adjustment : undefined;
-  const compiled = current?.compiled ?? base;
-  if (!target) return { compiled, toggle: null, panel: null, frequency: undefined };
-  const frequency = current?.frequency ?? target.reference;
+  if (!target) return { compiled, toggle: null, panel: null, picker: null, frequency: undefined, bankTuning };
+  const frequency = current?.frequencies.get(target.key) ?? target.reference;
   const stage = compiled.paths[target.path].chain[target.index];
   const model = stage.model;
   const label = target.band ? t('Mittenfrequenz', 'Center frequency') : t('Grenzfrequenz', 'Cutoff frequency');
@@ -99,19 +129,39 @@ export function useLiveTuning(base: Compiled, bank: boolean) {
   const toggle = (
     <label className="live-enable">
       <input type="checkbox" role="switch" aria-label={t('Live-Abstimmung', 'Live tuning')} checked={enabled}
-        onChange={e => { reset(); setEnabled(e.target.checked); }} />
+        onChange={e => { resetAll(); setEnabled(e.target.checked); }} />
       <span>{t('Live-Abstimmung', 'Live tuning')}</span>
     </label>
   );
+  const blockSelect = bank && (
+    <label className="live-block-select">
+      {t('Filterblock', 'Filter block')}
+      <select className="live-block" aria-label={t('Filterblock', 'Filter block')}
+        value={targets.indexOf(target)} onChange={e => select(+e.target.value)}>
+        {targets.map((item, i) => {
+          const block = bank.branches[item.path]?.blocks[item.index];
+          const hz = current?.frequencies.get(item.key);
+          return <option key={item.key} value={i}>
+            {t('Zweig', 'Branch')} {item.path + 1} · Block {item.index + 1} · {format(hz ?? item.reference)}
+            {' · '}{block?.digital?.kind ?? 'WDF'} · {block?.name ?? item.name}{hz !== undefined && ' · Live'}
+          </option>;
+        })}
+      </select>
+    </label>
+  );
+  const picker = bank && <div className="live-tuning live-picker">
+    <div className="live-tuning-row">
+      {blockSelect}
+      <span>{label} · <strong>{format(frequency)}</strong></span>
+      <button type="button" className="button secondary" onClick={() => select(targets.indexOf(target))}>
+        {t('Abstimmen', 'Tune block')}
+      </button>
+    </div>
+  </div>;
   const panel = enabled && (
     <div className="live-tuning">
       <div className="live-tuning-row">
-        {bank && <select aria-label={t('Filterblock', 'Filter block')} value={targets.indexOf(target)}
-          onChange={e => { reset(); setIndex(+e.target.value); }}>
-          {targets.map((item, i) => <option key={i} value={i}>
-            {t('Zweig', 'Branch')} {item.path + 1} · {item.index + 1} · {item.name}
-          </option>)}
-        </select>}
+        {blockSelect}
         <span>{label}</span>
         <div className="live-slider">
           <input className="live-frequency" aria-label={label} type="range"
@@ -127,7 +177,12 @@ export function useLiveTuning(base: Compiled, bank: boolean) {
         <FrequencyInput key={inputRevision} label={label} value={frequency} min={target.min} max={target.max}
           unit={unit} onUnitChange={setUnit} onChange={change} />
         <button type="button" className="icon-button" title={t('Zurücksetzen', 'Reset') + ' · ' + format(target.reference)}
-          aria-label={t('Frequenz zurücksetzen', 'Reset frequency')} onClick={reset}><RotateCcw size={15} /></button>
+          aria-label={t('Frequenz zurücksetzen', 'Reset frequency')} onClick={() => {
+            change(target.reference);
+            setInputRevision(n => n + 1);
+          }}><RotateCcw size={15} /></button>
+        {bank && targets.length > 1 && <button type="button" className="button secondary live-reset-all"
+          disabled={!current} onClick={resetAll}>{t('Alle zurücksetzen', 'Reset all')}</button>}
       </div>
       <div className="live-tuning-info">
         {t('Temporär · Ausschalten stellt den Entwurf wieder her.', 'Temporary · switch off to restore the design.')}
@@ -141,5 +196,5 @@ export function useLiveTuning(base: Compiled, bank: boolean) {
       </details>}
     </div>
   );
-  return { compiled, toggle, panel, frequency };
+  return { compiled, toggle, panel, picker, frequency, bankTuning };
 }

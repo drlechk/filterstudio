@@ -20,9 +20,9 @@ export function createOpenApi(operations: Operation[]) {
       },
     };
   }
-  paths["/api/health"] = { get: { operationId: "health", summary: "Server health", tags: ["Server"], responses: { "200": { description: "Server is running", content: { "application/json": { schema: schema(z.object({ status: z.literal("ok"), name: z.literal("Filterstudio"), version: z.literal("1.5.4"), authentication: z.literal("none") })) } } } } } };
+  paths["/api/health"] = { get: { operationId: "health", summary: "Server health", tags: ["Server"], responses: { "200": { description: "Server is running", content: { "application/json": { schema: schema(z.object({ status: z.literal("ok"), name: z.literal("Filterstudio"), version: z.literal("1.5.5"), authentication: z.literal("none") })) } } } } } };
   return {
-    openapi: "3.1.0", info: { title: "Filterstudio API", version: "1.5.4", description: "Local filter design, analysis and live browser control. No authentication or API keys. All frequencies in Hz; component values in SI units. Browser projects are in memory and are not saved by the server. Cross-field validation uses the same project parser as the editor. MCP tools at /mcp share these operations; /mcp is JSON-RPC, not a REST endpoint." },
+    openapi: "3.1.0", info: { title: "Filterstudio API", version: "1.5.5", description: "Local filter design, analysis and live browser control. No authentication or API keys. All frequencies in Hz; component values in SI units. Browser projects are in memory and are not saved by the server. Cross-field validation uses the same project parser as the editor. MCP tools at /mcp share these operations; /mcp is JSON-RPC, not a REST endpoint." },
     servers: [{ url: "/" }], security: [], paths,
   };
 }

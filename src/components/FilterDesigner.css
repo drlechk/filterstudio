@@ -100,11 +100,12 @@
   gap: 26px;
 }
 .bank-stage {
-  min-width: 148px;
+  flex: 0 0 198px;
+  min-width: 0;
   position: relative;
   display: grid;
   gap: 4px;
-  padding: 10px 12px 5px;
+  padding: 0 0 5px;
   font-size: 11px;
   border-radius: 6px;
   border: 1px solid var(--border-strong);
@@ -138,7 +139,7 @@
   background: var(--accent-soft);
   color: var(--accent-text);
 }
-.bank-stage button:disabled {
+.bank-stage div button:disabled {
   opacity: 0.3;
 }
 @media (max-width: 750px) {
@@ -307,4 +308,50 @@
   .flow-toggle span {
     display: none;
   }
+}
+button.bank-tune {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  padding: 10px 11px 8px;
+  text-align: left;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.bank-stage .bank-tune:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.bank-stage .bank-tune strong {
+  max-width: 174px;
+}
+.bank-stage > div {
+  padding: 3px 8px 0;
+  border-top: 1px solid var(--border);
+}
+.bank-id {
+  font-weight: 600;
+}
+.bank-tune-action {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  color: var(--accent-text);
+  font-weight: 650;
+}
+.bank-tune-action b {
+  margin-left: auto;
+  color: var(--success-text);
+}
+.bank-stage:has(button[aria-pressed='true']) {
+  border-color: var(--accent-border);
+}
+.bank-stage button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.bank-stage .bank-live {
+  color: var(--success-text);
+  font-weight: 650;
 }
