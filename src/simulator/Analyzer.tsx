@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Camera, GripHorizontal, RotateCcw, Columns2, Copy, Download, Info, Pause, Play, Plus, Rows2, Ruler, Trash2, X } from 'lucide-react';
+import { Timer, Camera, GripHorizontal, RotateCcw, Columns2, Copy, Download, Info, Pause, Play, Plus, Rows2, Ruler, Trash2, X } from 'lucide-react';
 import { formatEngineering, magnitude } from '../lib/network';
+import { colorMaps, colorRamp, type ColorMap } from './color-maps';
 import { savePlot } from './plot-export';
 import { MarkerComparison } from './MarkerComparison';
 import { addMarker, markerColor, markerName, moveNearest, zoomMarkers } from './markers';
@@ -33,7 +34,6 @@ import {
   bounds,
   draw,
   frequency,
-  gradient,
   appendHistory,
   historyValues,
   type History,
@@ -83,6 +83,8 @@ export function Analyzer({
   const [duration, setDuration] = useState(initial?.duration ?? 512);
   const [plotHeight, setPlotHeight] = useState(initial?.plotHeight);
   const drag = useRef<{ start: number; height: number } | null>(null);
+  const [colorMap, setColorMap] = useState<ColorMap>(initial?.colorMap ?? 'Studio');
+  const [signalColors, setSignalColors] = useState(initial?.signalColors ?? false);
   const [historySeconds, setHistorySeconds] = useState(initial?.historySeconds ?? 5);
   const historySamples = historySeconds * clockRate(rate);
   const [requestedMin, setMin] = useState(initial?.min ?? 0);
@@ -167,6 +169,8 @@ export function Analyzer({
         autoTime,
         duration,
         historySeconds,
+        colorMap,
+        signalColors,
         plotHeight,
         min: requestedMin,
         max: requestedMax,
@@ -196,6 +200,7 @@ export function Analyzer({
   }, [scope, auto, data, scale, tap]);
   const levels = { min: levelWindow.min * verticalScale, max: levelWindow.max * verticalScale };
   const plot: Plot = {
+    colorMap: timeView && !(view === 'waterfall' && signalColors) ? colorMap : undefined,
     horizontal, view, tap, min: low, max: scope ? (samples - 1) / rate : max,
     log, linear, levels, rate, step, markers,
   };
@@ -385,7 +390,7 @@ export function Analyzer({
       : [`FFT ${transform.size * config.padding}`, config.window + (config.parameter == null ? '' : ' ' + config.parameter),
          `${config.overlap}% ${t('Überlappung', 'overlap')}`, `Δf ${format(step, 'Hz')}`,
          config.padding > 1 && 'Padding ×' + config.padding, config.removeDC && t('ohne DC', 'DC removed'),
-         timeView && 'Δt ' + format(historySamples / rate, 's')].filter(Boolean).join(' · ');
+         timeView && 'Δt ' + format(historySamples / rate, 's'), plot.colorMap].filter(Boolean).join(' · ');
     const settings = [
       t('Filter', 'Filter') + '   /   ' + frame.filterLabel,
       t('Quelle', 'Source') + '   /   ' + frame.sourceLabel,
@@ -488,6 +493,36 @@ export function Analyzer({
                 )}
               </>
             )}
+            {timeView && (
+              <>
+                <label className="sim-history" title={view === 'waterfall'
+                  ? t('Zeitfenster · Aktuelles Spektrum vorne', 'Time span · Latest spectrum in front')
+                  : t('Zeitfenster · Aktuelles Spektrum oben', 'Time span · Latest spectrum at the top')}>
+                  <Timer size={15} aria-hidden="true" />
+                  <span>{t('Zeitfenster', 'Time span')}</span>
+                  <input type="range" min="0.5" max="60" step="0.5" value={historySeconds}
+                    aria-label={t('Zeitfenster', 'Time span')}
+                    aria-valuetext={number(historySeconds) + ' s'}
+                    onChange={e => setHistorySeconds(+e.target.value)} />
+                  <output>{number(historySeconds)} s</output>
+                </label>
+                <select
+                  className="sim-colormap"
+                  aria-label={t('Farbskala', 'Color map')}
+                  title={t('Farbskala', 'Color map')}
+                  style={{ backgroundImage: plot.colorMap ? colorRamp(plot.colorMap) : undefined }}
+                  value={plot.colorMap ?? 'signal'}
+                  onChange={e => {
+                    const value = e.target.value;
+                    setSignalColors(value === 'signal');
+                    if (value !== 'signal') setColorMap(value as ColorMap);
+                  }}
+                >
+                  {colorMaps.map(map => <option key={map} value={map}>{map === 'Gray' ? t('Grau', 'Gray') : map}</option>)}
+                  {view === 'waterfall' && <option value="signal">Signal</option>}
+                </select>
+              </>
+            )}
             <button
               aria-pressed={!!markers.length}
               onClick={() => {
@@ -495,7 +530,7 @@ export function Analyzer({
                 setMarkers(markers.length ? [] : [0.25, 0.75]);
               }}
             >
-              <Ruler size={14} /> A/B
+              <Ruler className="sim-tool-icon" size={14} /> A/B
             </button>
             <button
               aria-label={t('Anzeige einfrieren', 'Freeze display')}
@@ -511,29 +546,14 @@ export function Analyzer({
             </button>
             <button type="button" disabled={!measured} onClick={screenshot}
               title={t('Diagramm mit Messdaten als PNG speichern', 'Save plot with measurement details as PNG')}>
-              <Camera size={14} /> PNG
+              <Camera className="sim-tool-icon" size={14} /> PNG
             </button>
             <button disabled={!measured} onClick={csv}>
-              <Download size={14} />
+              <Download className="sim-tool-icon" size={14} />
               CSV
             </button>
           </div>
           {exportError && <p className="sim-note" role="alert">{t('PNG konnte nicht erstellt werden.', 'Could not create PNG.')}</p>}
-          {timeView && (
-            <div className="sim-history">
-              <label>
-                {t('Zeitfenster', 'Time span')}
-                <input type="range" min="0.5" max="60" step="0.5" value={historySeconds}
-                  aria-valuetext={number(historySeconds) + ' s'}
-                  onChange={e => setHistorySeconds(+e.target.value)} />
-                <output>{number(historySeconds)} s</output>
-              </label>
-              {rate !== clockRate(rate) && <span>{t('Modellzeit', 'Model time')} · {formatEngineering(historySamples / rate, 's')}</span>}
-              <span>{view === 'waterfall'
-                ? t('Aktuelles Spektrum vorne · ältere Kurven hinten', 'Latest spectrum in front · earlier traces behind')
-                : t('Aktuelles Spektrum oben · ältere Werte unten', 'Latest spectrum at the top · earlier readings below')}</span>
-            </div>
-          )}
           {sweep && (
             <p className="sim-note">
               {sweepReady
@@ -651,10 +671,11 @@ export function Analyzer({
               );
             })}
             {curve && <span className="sim-curve">|S₂₁| · {linear ? '×' : 'dB'}</span>}
-            {view === 'spectrogram' && (
+            {timeView && rate !== clockRate(rate) && <span>{t('Modellzeit', 'Model time')} · {formatEngineering(historySamples / rate, 's')}</span>}
+            {plot.colorMap && (
               <span className="sim-scale">
                 {levelFormat(levels.min)}
-                <i style={{ background: gradient }} />
+                <i style={{ background: colorRamp(plot.colorMap) }} />
                 {levelFormat(levels.max)} {unit}
               </span>
             )}

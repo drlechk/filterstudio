@@ -1,3 +1,4 @@
+import { applyStops, paletteFor, type ColorMap } from './color-maps';
 import { markerName, markerColor } from './markers';
 import { formatEngineering } from '../lib/network';
 import { db, hold, type Pair } from './analysis';
@@ -25,6 +26,7 @@ export type View = 'line' | 'bars' | 'spectrogram' | 'waterfall' | 'scope' | 'sw
 export type Tap = 'both' | 'in' | 'out';
 export type Plot = {
   view: View;
+  colorMap?: ColorMap;
   tap: Tap;
   min: number;
   max: number;
@@ -86,17 +88,6 @@ export function bin(plot: Plot, x: number) {
   return Math.round(axis(plot, x) / plot.step);
 }
 
-export const heat = ['#11172d', '#2a3f77', '#256c88', '#41988a', '#b6c977', '#f4c160', '#f57148', '#fff2dd'];
-export const gradient = `linear-gradient(to right,${heat.join(',')})`;
-const palette = Array.from({ length: 256 }, (_, i) => {
-  const x = (i / 255) * (heat.length - 1),
-    j = Math.min(heat.length - 2, Math.floor(x));
-  return [1, 3, 5].map((k) => {
-    const a = parseInt(heat[j].slice(k, k + 2), 16);
-    return Math.round(a + (x - j) * (parseInt(heat[j + 1].slice(k, k + 2), 16) - a));
-  });
-});
-
 // Cache the raster per canvas. Painting every spectrogram cell as a separate
 // CSS-colored rectangle is costly, especially with two synchronized panels.
 const rasters = new WeakMap<HTMLCanvasElement, { buffer: HTMLCanvasElement; pixels: ImageData }>();
@@ -112,8 +103,9 @@ export function bounds(canvas: Pick<HTMLCanvasElement, 'clientWidth' | 'clientHe
 }
 
 function spectrogram(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, area: ReturnType<typeof bounds>,
-  slices: ReturnType<typeof timeSlices>, historyLength: number, channel: number, relative: (value: number) => number) {
+  slices: ReturnType<typeof timeSlices>, historyLength: number, channel: number, map: ColorMap, relative: (value: number) => number) {
   if (!slices.length) return;
+  const palette = paletteFor(map);
   const { left, top, width, height } = area;
   const columns = slices[0].values[channel].length;
   let raster = rasters.get(canvas);
@@ -201,7 +193,8 @@ export function draw(
   if (!heatmap)
     for (let j = 0; j <= 6; j++) {
       const pos = top + (height * j) / 6;
-      line(left, pos, left + width, pos, color('plot-grid'));
+      // In the waterfall the level grid belongs to the rear plane only.
+      line(left + dx, pos - dy, left + width + dx, pos - dy, color('plot-grid'));
       ctx.fillText(String(+levelAt(levels, 1 - j / 6).toPrecision(yDigits)), left - 8, pos + 4, left - 9);
     }
   const slices = heatmap || waterfall ? timeSlices(history, historySamples) : [];
@@ -218,15 +211,15 @@ export function draw(
   const ticks = Math.max(1, Math.min(10, Math.floor(width / 82)));
   for (let i = 0; i <= ticks; i++) {
     const x = left + (width * i) / ticks;
-    line(x, top, x, top + height, color('plot-grid'));
-    if (waterfall) {
-      line(x, top + height, x + dx, top + height - dy, color('plot-grid'));
-      line(x + dx, top - dy, x + dx, top + height - dy, color('plot-grid-minor'));
-    }
+    line(x + dx, top - dy, x + dx, top + height - dy, color('plot-grid'));
+    if (waterfall) line(x, top + height, x + dx, top + height - dy, color('plot-grid-minor'));
     ctx.textAlign = i === ticks ? 'right' : w < 225 && i === 0 ? 'left' : 'center';
     ctx.fillText(formatEngineering(axis(plot, i / ticks), scope ? 's' : 'Hz', digits), x, h - 10);
   }
-  if (heatmap) spectrogram(canvas, ctx, area, slices, history.length, channel, relative);
+  if (heatmap) spectrogram(canvas, ctx, area, slices, history.length, channel, plot.colorMap ?? 'Studio', relative);
+  const waterfallColor = (offset: number) => plot.colorMap
+    ? applyStops(ctx.createLinearGradient(0, top + height - offset, 0, top - offset), plot.colorMap)
+    : colors[channel];
   if (waterfall) {
     const floor = top + height;
     ctx.save();
@@ -249,10 +242,10 @@ export function draw(
       area.lineTo(x + width, floor - offset);
       area.lineTo(x, floor - offset);
       ctx.fill(area);
-      ctx.fillStyle = ctx.strokeStyle = colors[channel];
-      ctx.globalAlpha = 0.12 - 0.08 * age;
+      ctx.fillStyle = ctx.strokeStyle = waterfallColor(offset);
+      ctx.globalAlpha = plot.colorMap ? 0.32 : 0.12 - 0.08 * age;
       ctx.fill(area);
-      ctx.globalAlpha = 0.85 - 0.55 * age;
+      ctx.globalAlpha = plot.colorMap ? 1 : 0.85 - 0.55 * age;
       ctx.stroke(path);
       ctx.globalAlpha = 1;
     }
@@ -279,7 +272,7 @@ export function draw(
       if (show(ch)) {
         for (const data of [peaks, rows]) {
           if (!data) continue;
-          ctx.strokeStyle = ctx.fillStyle = colors[ch];
+          ctx.strokeStyle = ctx.fillStyle = waterfall && data === rows ? waterfallColor(0) : colors[ch];
           ctx.setLineDash(data === peaks ? [5, 3] : []);
           ctx.lineWidth = data === peaks ? 1 : 1.7;
           ctx.beginPath();

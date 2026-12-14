@@ -2,6 +2,7 @@ import { openDetachedView, type Destination } from '../lib/detached-window';
 import type { Frame } from './audio';
 import type { Transfer } from '../lib/filter-bank';
 import type { FftConfig } from './analysis';
+import type { ColorMap } from './color-maps';
 import type { MarkerOperation } from './markers';
 import type { Tap, View, LevelWindows } from './plot';
 
@@ -20,6 +21,8 @@ export type ViewSettings = {
   autoTime: boolean;
   duration: number;
   historySeconds: number;
+  colorMap: ColorMap;
+  signalColors: boolean;
   plotHeight?: number;
   min: number;
   max: number;

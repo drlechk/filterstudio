@@ -114,21 +114,20 @@ export default function Simulator({
         ? t('Neue Abtastrate ab dem nächsten Start.', 'New sample rate applies on next start.')
         : '';
   const targetControl = project.bank && (
-    <label>
-      {t('Simulation von', 'Simulate')}{' '}
-      <select
-        value={bank ? 'bank' : 'filter'}
-        onChange={(e) => {
-          setPlayback(undefined);
-          setBank(e.target.value === 'bank');
-        }}
-      >
-        <option value="filter">Composer · {project.digital?.kind ?? 'WDF'}</option>
-        <option value="bank">
-          {t('Filterbank', 'Filter bank')} · {project.bank.branches.length} Σ
-        </option>
-      </select>
-    </label>
+    <select
+      title={t('Simulation von', 'Simulate')}
+      aria-label={t('Simulation von', 'Simulate')}
+      value={bank ? 'bank' : 'filter'}
+      onChange={(e) => {
+        setPlayback(undefined);
+        setBank(e.target.value === 'bank');
+      }}
+    >
+      <option value="filter">Composer · {project.digital?.kind ?? 'WDF'}</option>
+      <option value="bank">
+        {t('Filterbank', 'Filter bank')} · {project.bank.branches.length} Σ
+      </option>
+    </select>
   );
   return (
     <main className="sim" hidden={!visible || !active}>
@@ -181,6 +180,7 @@ export default function Simulator({
           targetControl={targetControl}
           rateControl={
             <select
+              title={t('Abtastrate', 'Sample rate')}
               aria-label={t('Abtastrate', 'Sample rate')}
               value={auto ? -1 : rate === projectRate ? 0 : rate}
               onChange={(e) => {
@@ -189,16 +189,16 @@ export default function Simulator({
               }}
             >
               <option value={0}>
-                {bank ? target : 'Composer'} · {formatEngineering(projectRate, 'Hz', 6)}
+                {!project.bank && 'Composer · '}{formatEngineering(projectRate, 'Hz', 6)}
               </option>
               <option value={-1} disabled={prewarp >= 96000}>
-                Audio · {t('Auto (Eingang)', 'Auto (input)')}
+                {t('Auto (Eingang)', 'Auto (input)')}
               </option>
               {audioRates
                 .filter((r) => r !== projectRate)
                 .map((r) => (
                   <option key={r} value={r} disabled={r <= 2 * prewarp}>
-                    Audio · {formatEngineering(r, 'Hz', 6)}
+                    {formatEngineering(r, 'Hz', 6)}
                   </option>
                 ))}
             </select>
@@ -287,6 +287,7 @@ function Runner({
   const { t } = usePreferences();
   const [detected, setDetected] = useState<{
     label: string;
+    fallback: boolean;
     radio?: { id: number; info: MediaInfo };
   }>();
   const tuning = useLiveTuning(base, bank);
@@ -435,13 +436,15 @@ function Runner({
           void probe.close();
           note += 'Browser · ';
         }
+        let fallback = false;
         try {
           if (!canListen(inputRate)) throw Error();
           if (inputRate !== rate) compiled = compileFilter(project, bank, inputRate);
         } catch {
+          fallback = true;
           note += formatEngineering(inputRate, 'Hz', 6) + t(' nicht nutzbar → ', ' unavailable → ');
         }
-        setDetected({ label: note, radio });
+        setDetected({ label: note, fallback, radio });
         setPlayback({ filterLabel, bank, auto, projectRate, compiled: compiled.model.sampleRate === rate ? base : compiled });
         adjusted = fitSources(initial.sources, compiled.model.sampleRate);
         setSources(adjusted);
@@ -507,6 +510,8 @@ function Runner({
   }
   const input = t('Eingang', 'Input'),
     output = t('Ausgang', 'Output');
+  const rateText = formatEngineering(rate, 'Hz', 6);
+  const clockHint = auto && detected ? detected.label + rateText : rateText;
   const meters = previewLevels ?? levels;
   const state = {
     live: 'Live',
@@ -565,10 +570,10 @@ function Runner({
           <>
             <div className="composer-playback" role="group" aria-label={t('Wiedergabe und Abstimmung', 'Playback and tuning')}>
               <div className="playback-row">
-                <div className="composer-status" aria-live="polite">
+                <div className="composer-status" aria-live="polite" title={target + ' · ' + clockHint}>
                   <strong className={status === 'live' ? 'sim-live' : ''}>{visible || running ? state : 'Simulator'}</strong>
                   <span>
-                    {target} · {formatEngineering(rate, 'Hz', 6)}
+                    {visible ? (auto ? rateText : target) : target + ' · ' + rateText}
                     {running && enabled.some((s) => s.kind === 'mic') ? ' · Mic' : ''}
                   </span>
                 </div>
@@ -578,6 +583,7 @@ function Runner({
                   <input
                     disabled={!audible}
                     aria-label={t('Lautstärke', 'Volume')}
+                    title={t('Lautstärke', 'Volume') + ' · ' + Math.round(volume * 100) + ' %'}
                     type="range"
                     min="0"
                     max="100"
@@ -589,6 +595,22 @@ function Runner({
                   />
                   <output>{muted ? t('Stumm', 'Muted') : Math.round(volume * 100) + ' %'}</output>
                 </div>
+                {visible && (
+                  <div className="sim-transport">
+                    {targetControl}
+                    {rateControl}
+                    <select
+                      disabled={!audible}
+                      aria-label={t('Abhören', 'Monitor')}
+                      title={t('Abhören', 'Monitor') + ' · ' + (dry ? t('Direkt', 'Dry') : target)}
+                      value={dry ? 'in' : 'out'}
+                      onChange={(e) => setDry(e.target.value === 'in')}
+                    >
+                      <option value="out">{output}</option>
+                      <option value="in">{input}</option>
+                    </select>
+                  </div>
+                )}
                 <div className="composer-controls">
                   <QuickSources
                     sources={sources}
@@ -600,32 +622,6 @@ function Runner({
                   {toggle}
                 </div>
               </div>
-              {visible && (
-                <div className="sim-transport">
-                  {targetControl}
-                  <label>{t('Abtastrate', 'Sample rate')} {rateControl}</label>
-                  {auto && <span>
-                    {detected?.label ?? t('Beim Start · ', 'On start · ')}
-                    {formatEngineering(rate, 'Hz', 6)}
-                  </span>}
-                  <label>
-                    {t('Abhören', 'Monitor')}
-                    <select
-                      disabled={!audible}
-                      aria-label={t('Abhören', 'Monitor')}
-                      value={dry ? 'in' : 'out'}
-                      onChange={(e) => setDry(e.target.value === 'in')}
-                    >
-                      <option value="out">
-                        {output} · {target}
-                      </option>
-                      <option value="in">
-                        {input} · {t('Direkt', 'Dry')}
-                      </option>
-                    </select>
-                  </label>
-                </div>
-              )}
             </div>
             {tuning.panel}
             {!visible && hint && <small role="status">{hint}</small>}
@@ -643,6 +639,11 @@ function Runner({
       />
       <div className="sim-main">
         <section className="sim-card">
+          {auto && detected?.fallback && (
+            <p className="sim-note" role="status">
+              {t('Automatische Abtastrate', 'Automatic sample rate')} · {clockHint}
+            </p>
+          )}
           {!audible && (
             <p className="sim-note">
               {t(

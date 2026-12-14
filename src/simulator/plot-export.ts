@@ -1,7 +1,8 @@
 import { downloadFile } from '../lib/project';
 import type { Pair } from './analysis';
 import type { Layout } from './feed';
-import { draw, heat, type History, type Plot, type Tap } from './plot';
+import { applyStops } from './color-maps';
+import { draw, type History, type Plot, type Tap } from './plot';
 
 type Capture = {
   plot: Plot;
@@ -114,10 +115,10 @@ export async function savePlot(capture: Capture) {
   ctx.textAlign = 'right';
   const unit = plot.linear || plot.view === 'scope' ? 'FS' : 'dBFS';
   const level = (n: number) => String(+n.toPrecision(5));
-  if (plot.view === 'spectrogram') {
+  if (plot.colorMap) {
     const x = width - margin - 230;
     const gradient = ctx.createLinearGradient(x, 0, x + 120, 0);
-    heat.forEach((c, i) => gradient.addColorStop(i / (heat.length - 1), c));
+    applyStops(gradient, plot.colorMap);
     ctx.fillText(level(plot.levels.min), x - 10, height - 24);
     ctx.fillStyle = gradient;
     ctx.fillRect(x, height - 34, 120, 10);

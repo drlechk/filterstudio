@@ -358,8 +358,8 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Takt wählen', 'Choose a clock'),
           t(
-            'Audio · Auto prüft beim Start zuerst das aktive Mikrofon, sonst die erste aktive externe Quelle und danach die Browserrate. Weitere Eingänge werden an den gemeinsamen Takt angepasst. Bei einer ungeeigneten Rate beachte die angezeigte Ersatzrate. Manuell stehen Audio-Raten von 8 bis 192 kHz je nach Gerät bereit.',
-            'Audio · Auto checks the active microphone at start, then the first enabled external source if there is no microphone, then the browser clock. Other inputs adapt to the selected rate. Check the displayed fallback if a rate is unavailable. Manual audio rates range from 8 to 192 kHz depending on device support.',
+            'Auto (Eingang) prüft beim Start zuerst das aktive Mikrofon, sonst die erste aktive externe Quelle und danach die Browserrate. Weitere Eingänge werden an den gemeinsamen Takt angepasst. Bei einer ungeeigneten Rate beachte die angezeigte Ersatzrate. Manuell stehen Audio-Raten von 8 bis 192 kHz je nach Gerät bereit.',
+            'Auto (input) checks the active microphone at start, then the first enabled external source if there is no microphone, then the browser clock. Other inputs adapt to the selected rate. Check the displayed fallback if a rate is unavailable. Manual audio rates range from 8 to 192 kHz depending on device support.',
           ),
         ],
         [
@@ -428,6 +428,13 @@ export function manual(t: Translator): Chapter[] {
           t(
             'Im Spektrogramm steht die Farbe für den Pegel. Die neueste Messung liegt oben. Im Wasserfall zeigt die Höhe den Pegel, die neueste Kurve liegt vorne. Wähle mit Zeitfenster zwischen 0,5 und 60 Sekunden. Bei langsamer Simulation steht die entsprechende Modellzeit daneben. Beide Ansichten teilen den Verlauf. Ein längeres Fenster füllt sich während der Aufnahme. Messpunkte beziehen sich auf das aktuelle Spektrum oder die gespeicherten Maxima.',
             'In Spectrogram, color represents level and the newest spectrum is at the top. In Waterfall, height represents level and the newest trace is at the front. Set Time span from 0.5 to 60 seconds. Slowed simulations also show the corresponding model time. Both views share their history. Longer windows fill as data arrives. Markers refer to the current spectrum or held peaks.',
+          ),
+        ],
+        [
+          t('Farbskala wechseln', 'Choose a color map'),
+          t(
+            'Wähle die Farbskala neben dem Zeitregler. Im Wasserfall und Spektrogramm steht dieselbe Farbe für denselben Pegel. Die Legende zeigt die Grenzen des gewählten Pegelbereichs. Der Wasserfall bietet zusätzlich „Signal“ für die getrennten Farben von Eingang und Ausgang. Du kannst die Skala auch bei eingefrorener Anzeige wechseln. PNG übernimmt die Auswahl.',
+            'Choose a color map next to the time slider. The same color represents the same level in Waterfall and Spectrogram. The legend follows the selected level range. In Waterfall, Signal restores the separate input and output colors. You can change maps on a frozen display. PNG captures use the selected map.',
           ),
         ],
         [
