@@ -1,6 +1,7 @@
 import workletUrl from './wdf.worklet.ts?worker&url';
 import { canListen, clockRate, external, type Frame, type Source, type Signal } from './audio';
 import type { FilterModel } from './processor';
+import type { Factor } from './oversampling';
 import type { Translator } from '../lib/preferences';
 
 export function signals(sources: Source[]): Signal[] {
@@ -48,6 +49,7 @@ export type Controls = { sources: Source[]; dry: boolean; volume: number };
 
 export function startSession(
   model: FilterModel,
+  factor: Factor,
   controls: Controls,
   receive: (b: Frame) => void,
   fail: (message: string) => void,
@@ -55,8 +57,9 @@ export function startSession(
   t: Translator,
   prepared?: { id: number; stream: MediaStream },
 ) {
-  const audible = canListen(model.sampleRate);
-  const context = new AudioContext({ sampleRate: clockRate(model.sampleRate) });
+  const rate = model.sampleRate / factor;
+  const audible = canListen(rate);
+  const context = new AudioContext({ sampleRate: clockRate(rate) });
   const master = context.createGain();
   master.gain.value = 0;
   master.connect(context.destination);
@@ -130,12 +133,13 @@ export function startSession(
     }
   }
 
-  function replaceFilter(next: FilterModel) {
+  function replaceFilter(next: FilterModel, multiple: Factor) {
     // Moving a component or renaming a project must not reset filter state.
-    if (closed || next === model || JSON.stringify(next) === JSON.stringify(model)) return;
-    if (next.sampleRate !== model.sampleRate) throw Error('Filter clock mismatch');
+    if (closed || (multiple === factor && (next === model || JSON.stringify(next) === JSON.stringify(model)))) return;
+    if (next.sampleRate !== rate * multiple) throw Error('Filter clock mismatch');
     model = next;
-    node?.port.postMessage({ model });
+    factor = multiple;
+    node?.port.postMessage({ model, factor });
   }
 
   function update(next: Controls) {
@@ -174,7 +178,7 @@ export function startSession(
         numberOfInputs: controls.sources.length,
         numberOfOutputs: 1,
         outputChannelCount: [2],
-        processorOptions: { model, signals: signals(controls.sources) },
+        processorOptions: { model, factor, signals: signals(controls.sources) },
       });
       node.onprocessorerror = () => {
         if (!closed) fail(t('Signalverarbeitung abgebrochen.', 'Signal processing stopped.'));

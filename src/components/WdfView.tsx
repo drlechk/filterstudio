@@ -11,7 +11,9 @@ import type { FrequencyUnit } from '../lib/frequency-units';
 import { formatEngineering } from '../lib/network';
 import { downloadFile } from '../lib/project';
 import type { Project } from '../lib/types';
+import { formatUnitValue } from '../lib/unit-values';
 import { analogToDigitalFrequency } from '../lib/wdf-response';
+import { adaptorCoefficientPorts, portSubscript } from '../lib/wdf-signal-flow';
 import { buildWdf, defaultWdfSampleRate, exportWdf, MAX_WDF_SAMPLE_RATE, type WdfAdaptor, type WdfElement, type WdfModel, type WdfSettings } from '../lib/wdf';
 import { wdfLadderLayout, type PortSide, type WdfLayoutMode } from '../lib/wdf-layout';
 import './WdfView.css';
@@ -179,18 +181,22 @@ function AdaptorDetails({ adaptor, model, onRoot }: { adaptor: WdfAdaptor; model
   const { t, number, language } = usePreferences();
   const name = (id: string) => model.adaptors.find(n => n.id === id)?.label ?? model.elements.find(n => n.id === id)?.label ?? id;
   const root = adaptor.id === model.rootId;
+  const { independent } = adaptorCoefficientPorts(adaptor);
   return <aside className="wdf-inspector" aria-label={t('Adaptordetails', 'Adaptor details')}>
     <div className="wdf-inspector-title"><strong>{adaptor.label} · {adaptorKindName(adaptor.kind, t)}</strong>
       <button className="button" disabled={root} onClick={() => onRoot(adaptor.id)}>{root ? t('Wurzelelement', 'Root element') : t('Als Wurzel festlegen', 'Set as root')}</button></div>
     <p>{root ? t('An der Wurzel ist kein Tor als reflexionsfrei vorgegeben.', 'No port is constrained to be reflection-free at the root.')
       : t(`Tor ${adaptor.adaptedPort! + 1} ist zur Wurzel hin angepasst (ρ = 0).`, `Port ${adaptor.adaptedPort! + 1} is adapted toward the root (ρ = 0).`)}</p>
     <div className="wdf-table-scroll"><table><caption>{t('Torwiderstände und Koeffizienten', 'Port resistances and coefficients')}</caption><thead><tr>
-      <th>{t('Tor → Element', 'Port → element')}</th><th>Rᵢ / Ω</th><th>γᵢ</th><th>ρᵢ</th>
-    </tr></thead><tbody>{adaptor.ports.map((port, i) => <tr key={i} className={i === adaptor.adaptedPort ? 'adapted' : ''}>
-      <th>{i + 1}{i === adaptor.adaptedPort ? '*' : ''} → {name(port.neighborId)}</th>
-      <td title={String(port.resistance)}>{formatEngineering(port.resistance, '', 7, language)}</td>
-      <td title={String(port.coefficient)}>{number(port.coefficient, 8)}</td><td>{number(port.reflection, 6)}</td>
-    </tr>)}</tbody></table></div>
+      <th>{t('Tor → Element', 'Port → element')}</th><th>Rᵢ / Ω</th><th>{t('Signalfluss', 'Signal flow')}</th>
+    </tr></thead><tbody>{adaptor.ports.map((port, i) => {
+      const index = independent.indexOf(i);
+      return <tr key={i} className={i === adaptor.adaptedPort ? 'adapted' : ''}>
+        <th>{i + 1}{i === adaptor.adaptedPort ? '*' : ''} → {name(port.neighborId)}</th>
+        <td title={String(port.resistance)}>{formatEngineering(port.resistance, '', 7, language)}</td>
+        <td>{index >= 0 && `γ${portSubscript(index)} = ${formatUnitValue(port.coefficient, 1, language)}`}</td>
+      </tr>;
+    })}</tbody></table></div>
     <div className="wdf-matrix-section"><strong className="wdf-matrix-title">{t('Streumatrix', 'Scattering matrix')} · b = S a</strong>
     <div className="wdf-matrix" aria-label={t('Numerische Streumatrix', 'Numerical scattering matrix')}>
       {adaptor.matrix.map((row, i) => <div key={i}>{row.map((value, j) => <span key={j} title={`S${i + 1}${j + 1} = ${value}`}>{number(value, 7)}</span>)}</div>)}
@@ -273,8 +279,8 @@ export function WdfView({ project, onChange, representation = 'adaptors' }: {
       <WdfEquation model={model} precision={project.componentPrecision} />
     </>}
     <details className="wdf-method"><summary>{t('Wellenvariablen, Anpassung und Frequenzabbildung', 'Wave variables, adaptation and frequency mapping')}</summary>
-      <p>{t('Der Signalflussgraph verwendet die kompakten Adaptor-Strukturen aus Tabelle 4 (S. 9–10) in „Einführung in Wellendigitalfilter“, Lech Kolonko, WS 2025/26. Ein reflexionsfreier Dreitoradaptor benötigt einen Gamma-Multiplikator, ein allgemeiner Dreitoradaptor zwei. Gemeinsame Summen und Differenzen werden wiederverwendet. Die Torpolarität der analogen Schaltung bleibt durch explizite −1-Multiplikatoren erhalten. Der innere Aufbau folgt der Vorlage; die Wellenleitungen werden zu den Außenanschlüssen geführt. Im Signalflussgraphen heißen die unabhängigen Koeffizienten je Adaptor γ₁ beziehungsweise γ₁ und γ₂. Nur ihre Werte stehen im Adaptorblock. In der Tortabelle und den Torformeln bezieht sich der Gamma-Index auf die Tornummer.',
-        'The signal-flow graph uses the compact adaptor structures from Table 4 (pp. 9–10) of “Einführung in Wellendigitalfilter”, Lech Kolonko, winter semester 2025/26. An adapted three-port adaptor needs one gamma multiplier; a general three-port adaptor needs two. Shared sums and differences are reused. Explicit −1 multipliers preserve the analog circuit’s port polarity. The internal arrangement follows the reference; wave leads are routed to the external ports. Within each signal-flow adaptor, the independent coefficients are named γ₁ or γ₁ and γ₂. Only their values appear in the adaptor block. In the port table and port formulas, the gamma index refers to the port number.')}</p>
+      <p>{t('Der Signalflussgraph verwendet die kompakten Adaptor-Strukturen aus Tabelle 4 (S. 9–10) in „Einführung in Wellendigitalfilter“, Lech Kolonko, WS 2025/26. Ein reflexionsfreier Dreitoradaptor benötigt einen Gamma-Multiplikator, ein allgemeiner Dreitoradaptor zwei. Gemeinsame Summen und Differenzen werden wiederverwendet. Die Torpolarität der analogen Schaltung bleibt durch explizite −1-Multiplikatoren erhalten. Der innere Aufbau folgt der Vorlage; die Wellenleitungen werden zu den Außenanschlüssen geführt. Die Tabellen und der Signalflussgraph nummerieren nur die unabhängigen Koeffizienten je Adaptor als γ₁ und gegebenenfalls γ₂. In den folgenden Formeln steht der Index i für die Tornummer.',
+        'The signal-flow graph uses the compact adaptor structures from Table 4 (pp. 9–10) of “Einführung in Wellendigitalfilter”, Lech Kolonko, winter semester 2025/26. An adapted three-port adaptor needs one gamma multiplier; a general three-port adaptor needs two. Shared sums and differences are reused. Explicit −1 multipliers preserve the analog circuit’s port polarity. The internal arrangement follows the reference; wave leads are routed to the external ports. The tables and signal-flow graph label only the independent coefficients of each adaptor as γ₁ and, where needed, γ₂. In the formulas below, i denotes the port number.')}</p>
       <p>{t('Die T-Markierung am b-Anschluss kennzeichnet das reflexionsfreie Tor (ρ = 0). Punkte kennzeichnen echte Verzweigungen. Leitungssprünge kennzeichnen Kreuzungen ohne Verbindung. Ein- und rücklaufende Wellen werden auf getrennten Leitungen geführt. C wird zu z⁻¹, L zu z⁻¹ mit anschließendem Vorzeichenwechsel −1. Angepasste Widerstände reflektieren 0. Am Lastwiderstand gilt Vout = aR₂ / 2.',
         'The T mark at the b connection identifies the reflection-free port (ρ = 0). Dots mark actual branches. Wire bridges mark crossings without a connection. Incident and reflected waves use separate routes. C becomes z⁻¹; L becomes z⁻¹ followed by a sign change of −1. Matched resistors reflect 0. At the load, Vout = aR₂ / 2.')}</p>
       <p>{t('Spannungswellen: a = v + Ri, b = v − Ri. Die Doppellinien führen die beiden Wellenrichtungen. An jedem verbundenen Tor gilt a₁ = b₂ und a₂ = b₁. Die Quelle enthält R₁; die Ausgangsspannung wird an R₂ abgegriffen.',

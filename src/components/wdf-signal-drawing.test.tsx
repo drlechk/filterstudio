@@ -8,7 +8,6 @@ import { PreferencesProvider } from '../lib/preferences';
 import { buildWdf } from '../lib/wdf';
 import { createCircuit, defaultSettings } from '../lib/project';
 import { portSubscript } from '../lib/wdf-signal-flow';
-import { formatNumber } from '../lib/preference-storage';
 
 const model = buildWdf({ settings: defaultSettings, z2: 50, ...createCircuit([
   { id: 'l', kind: 'L', connection: 'shunt', value: .002 },
@@ -57,9 +56,9 @@ it('labels only the independent coefficients γ₁ and γ₂ and matches their f
         expect(html).not.toContain('γ₃');
         independent.forEach((port, i) => {
           const label = `γ${portSubscript(i)}`;
-          expect(footer).toContain(`${label} = ${formatNumber(port.coefficient, 'en', 6)}`);
+          expect(footer).toContain(`${label} = ${port.coefficient}`);
           expect(footer).toContain(`data-coefficient="${port.coefficient}"`);
-          expect(html).toContain(`aria-label="−${label} = ${formatNumber(-port.coefficient, 'en', 6)}"`);
+          expect(html).toContain(`aria-label="−${label} = ${-port.coefficient}"`);
           expect(drawing.compact.multipliers[i]).toMatchObject({ expression: `−${label}`, coefficient: -port.coefficient });
         });
       }

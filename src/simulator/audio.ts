@@ -1,4 +1,5 @@
 import { processor, type FilterModel } from './processor';
+import { conversionDelay, oversample, type Factor } from './oversampling';
 export const audioRates = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, 176400, 192000];
 export const canListen = (rate: number) => audioRates.includes(rate);
 // Outside audio rates only the wall clock is slowed down. The WDF, phase
@@ -101,30 +102,37 @@ export function groupSignals(signals: Signal[]) {
 
 const combine = (a: number, b: number, op: Operation) => (op === '+' ? a + b : op === '−' ? a - b : a * b);
 
-export type AudioSetup = { model: FilterModel; signals: Signal[] };
+export type AudioSetup = { model: FilterModel; signals: Signal[]; factor?: Factor };
 export type Frame = Float32Array[]; // in L, in R, out L, out R
 export const frame = (size: number): Frame => Array.from({ length: 4 }, () => new Float32Array(size));
 
 /** Identical WDF and generator paths for the stopped preview and the AudioWorklet. */
-export function audioEngine({ model, signals }: AudioSetup) {
-  let filters = [processor(model), processor(model)];
+export function audioEngine({ model, signals, factor = 1 }: AudioSetup) {
+  const rate = model.sampleRate / factor;
+  const stereo = (filter: FilterModel, multiple: Factor) => ({
+    left: oversample(processor(filter), multiple),
+    right: oversample(processor(filter), multiple),
+    delay: conversionDelay(multiple),
+  });
+  let filters = stereo(model, factor);
   let previous: typeof filters | undefined;
   let pending: typeof filters | undefined;
-  const fadeLength = Math.round(clockRate(model.sampleRate) * 0.01);
+  const fadeLength = Math.round(clockRate(rate) * 0.01);
   let fade = 0;
   function beginFade(next: typeof filters) {
     previous = filters;
     filters = next;
-    fade = fadeLength;
+    fade = fadeLength + next.delay;
   }
   let groups = groupSignals(signals);
-  let generators = signals.map(() => generator(model.sampleRate));
+  let generators = signals.map(() => generator(rate));
   return {
     // Keep source phases, sweeps and input connections running while the new
     // filter settles. Blend both stereo paths over 10 ms of playback.
-    replaceFilter(next: FilterModel) {
-      if (next.sampleRate !== model.sampleRate) throw Error('Filter clock mismatch');
-      const replacement = [processor(next), processor(next)];
+    replaceFilter(next: FilterModel, multiple: Factor = factor) {
+      if (next.sampleRate !== rate * multiple) throw Error('Filter clock mismatch');
+      factor = multiple;
+      const replacement = stereo(next, multiple);
       // A fast drag can deliver several models during one fade. Keep only
       // the latest and finish the current blend without jumping mid-ramp.
       if (previous) pending = replacement;
@@ -135,7 +143,7 @@ export function audioEngine({ model, signals }: AudioSetup) {
         const i = signals.findIndex((prev) => prev.id === s.id);
         return i >= 0 && s.kind === signals[i].kind && s.enabled === signals[i].enabled
           ? generators[i]
-          : generator(model.sampleRate);
+          : generator(rate);
       });
       groups = groupSignals(next);
       signals = next;
@@ -168,12 +176,12 @@ export function audioEngine({ model, signals }: AudioSetup) {
         const j = offset + i;
         block[0][j] = l;
         block[1][j] = r;
-        let left = filters[0](l),
-          right = filters[1](r);
+        let left = filters.left(l),
+          right = filters.right(r);
         if (previous) {
-          const mix = fade / fadeLength;
-          left += (previous[0](l) - left) * mix;
-          right += (previous[1](r) - right) * mix;
+          const mix = Math.min(1, fade / fadeLength);
+          left += (previous.left(l) - left) * mix;
+          right += (previous.right(r) - right) * mix;
           if (--fade === 0) {
             previous = undefined;
             if (pending) {

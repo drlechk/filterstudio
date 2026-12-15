@@ -4,6 +4,8 @@ import { db } from './analysis';
 import { AudioLines, ArrowUp, ChevronDown, Layers, Pencil, Plus, Power, X } from 'lucide-react';
 import { PositiveInput } from '../components/PositiveInput';
 import { usePreferences } from '../lib/preferences';
+import { formatEngineering } from '../lib/network';
+import { factors, type Factor } from './oversampling';
 import {
   canListen,
   external,
@@ -341,7 +343,37 @@ export function SourceFields({ source: s, rate, set, children }: {
   );
 }
 
+export function OversamplingControl({ factor, change, rate, filterRate }: {
+  factor: Factor;
+  change: (factor: Factor) => void;
+  rate: number;
+  filterRate?: number;
+}) {
+  const { t, language } = usePreferences();
+  const hz = (value: number) => formatEngineering(value, 'Hz', 6, language);
+  return (
+    <div className="sim-oversampling">
+      <label className="sim-row">
+        <strong>Oversampling</strong>
+        <select value={factor} onChange={e => change(Number(e.target.value) as Factor)}>
+          {factors.map(n => <option key={n} value={n}>{n === 1 ? t('Aus', 'Off') : n + '×'}</option>)}
+        </select>
+      </label>
+      {filterRate && filterRate !== rate && (
+        <div className="sim-rates" aria-live="polite">
+          <small>{t('Eingang', 'Input')}<strong>{hz(rate)}</strong></small>
+          <span>↑</span>
+          <small>Filter<strong>{hz(filterRate)}</strong></small>
+          <span>↓</span>
+          <small>{t('Ausgang', 'Output')}<strong>{hz(rate)}</strong></small>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Sources({
+  oversamplingControl,
   radio,
   live,
   sources,
@@ -350,6 +382,7 @@ export function Sources({
   layerNames,
   renameLayer,
 }: {
+  oversamplingControl: React.ReactNode;
   radio?: { id: number; info: MediaInfo };
   live: boolean;
   layerNames: LayerNames;
@@ -380,6 +413,7 @@ export function Sources({
         <AudioLines size={17} />
         {t('Eingangssignale', 'Input signals')}
       </h2>
+      {oversamplingControl}
       <div className="sim-formula">
         <span>{t('Eingang', 'Input')}</span>
         <strong>{expression(sources)}</strong>

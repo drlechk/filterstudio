@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { WdfView } from './WdfView';
 import { PreferencesProvider } from '../lib/preferences';
 import { createCircuit, defaultSettings } from '../lib/project';
+import { buildWdf } from '../lib/wdf';
+import { compactAdaptor } from '../lib/wdf-signal-flow';
 import type { Project } from '../lib/types';
 
 const project: Project = { version: 1, name: 'WDF test', settings: { ...defaultSettings, cutoff: 1e6 }, z2: 50, sweep: { min: 1e5, max: 1e7, points: 501 },
@@ -28,6 +30,17 @@ it('exposes sample rate, every root including resonators, port coefficients, and
   expect(html).toContain('Symbolic difference equation · Vout / Vₛ');
   expect(html).toContain('Difference equation with numerical values');
   expect(html).toContain('LaTeX');
+});
+
+it('labels only the independent port coefficients in the inspector, in signal-flow order', () => {
+  for (const root of buildWdf(project, 96000).adaptors) {
+    const model = buildWdf(project, 96000, root.id);
+    const adaptor = model.adaptors.find(a => a.id === root.id)!;
+    const html = render({ ...project, wdf: { sampleRate: 96000, rootId: root.id } });
+    const table = html.split('Port resistances and coefficients')[1].split('</table>')[0];
+    const values = [...table.matchAll(/<td>(γ. = [^<]+)<\/td>/g)].map(match => match[1]);
+    expect(values).toEqual(compactAdaptor(adaptor).multipliers.map(node => `${node.expression!.slice(1)} = ${-node.coefficient!}`));
+  }
 });
 
 it('offers the same default ladder and optional tree in the signal-flow representation', () => {

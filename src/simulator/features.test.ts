@@ -4,6 +4,21 @@ import { markerName, addMarker, moveNearest, zoomMarkers } from './markers';
 import { AnalyzerFeed } from './feed';
 import { frame } from './audio';
 
+it('detects the source clock from a WAV fmt chunk after a padded metadata chunk', () => {
+  const wav = new Uint8Array(54);
+  const view = new DataView(wav.buffer);
+  const ascii = (s: string) => new TextEncoder().encode(s);
+  wav.set(ascii('RIFF'));
+  view.setUint32(4, wav.length - 8, true);
+  wav.set(ascii('WAVEJUNK'), 8);
+  view.setUint32(16, 1, true);
+  wav.set(ascii('fmt '), 22);
+  view.setUint32(26, 16, true);
+  view.setUint32(34, 32000, true);
+  wav.set(ascii('data'), 46);
+  expect(mediaInfo(wav)).toEqual({ codec: 'WAV', rate: 32000 });
+});
+
 it('reads tag versions 2.3/2.4, Unicode fields, legacy fallbacks and MPEG sample rates', () => {
   const bytes = (s: string) => Array.from(new TextEncoder().encode(s));
   const title = [3, ...bytes('Grüße')],

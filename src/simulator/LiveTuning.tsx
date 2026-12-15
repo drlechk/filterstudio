@@ -7,24 +7,24 @@ import type { FrequencyUnit } from '../lib/frequency-units';
 import { formatEngineering } from '../lib/network';
 import { frequencyAt, frequencyPosition, type FrequencyScale } from '../lib/plot-scales';
 import { usePreferences } from '../lib/preferences';
+import { formatUnitValue } from '../lib/unit-values';
 import type { WdfModel } from '../lib/wdf';
 import { analogToDigitalFrequency } from '../lib/wdf-response';
 import { adaptorCoefficientPorts, portSubscript } from '../lib/wdf-signal-flow';
 import { adjustBlock, previousBlockKeys, tuningTargets, type Adjustment, type BankTuning } from './tuning';
 
 export function LiveValues({ model }: { model: WdfModel }) {
-  const { t, number, language } = usePreferences();
+  const { t, language } = usePreferences();
   const locale = language === 'de' ? 'de-DE' : 'en-US';
   const rows = model.adaptors.map(adaptor => ({
     adaptor, ports: adaptorCoefficientPorts(adaptor).independent,
   }));
   const columns = Array.from({ length: Math.max(...rows.map(row => row.ports.length)) }, (_, i) => i);
   // Keep the same significant digits even when a value exceeds the SI prefix range.
-  function display(value: number, unit?: string) {
-    const text = unit ? formatEngineering(value, unit, 6, locale) : number(value, 7);
+  function display(value: number, unit: string) {
+    const text = formatEngineering(value, unit, 6, locale);
     if (text.length <= 13) return text;
-    const compact = value.toExponential(unit ? 5 : 6).replace('.', language === 'de' ? ',' : '.');
-    return unit ? compact + ' ' + unit : compact;
+    return value.toExponential(5).replace('.', language === 'de' ? ',' : '.') + ' ' + unit;
   }
   return (
     <div className="live-values">
@@ -51,7 +51,7 @@ export function LiveValues({ model }: { model: WdfModel }) {
             const port = ports[i];
             if (port === undefined) return <td key={i} />;
             const value = adaptor.ports[port].coefficient;
-            return <td key={i} title={t('Tor', 'Port') + ` ${port + 1} · ${value}`}>{display(value)}</td>;
+            return <td key={i} title={t('Tor', 'Port') + ` ${port + 1} · ${value}`}>{formatUnitValue(value, 1, language)}</td>;
           })}
         </tr>)}</tbody>
       </table>

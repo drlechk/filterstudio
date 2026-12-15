@@ -11,9 +11,9 @@ function coefficients(model: WdfModel) {
   return html.split('class="live-coefficients"')[1];
 }
 
-it('shows only the signal-flow multipliers for each possible root, including a resonator', () => {
+it.each([.002, 1e-18])('shows the exact signal-flow multipliers for every root with L = %s H', inductance => {
   const project = { settings: defaultSettings, z2: 50, ...createCircuit([
-    { id: 'l', kind: 'L', connection: 'series', value: 0.002 },
+    { id: 'l', kind: 'L', connection: 'series', value: inductance },
     { id: 'lc', kind: 'LC', connection: 'shunt', resonator: 'series', value: 0.002, value2: 2e-6 },
   ]) };
   for (const root of buildWdf(project, 48000).adaptors) {
@@ -28,6 +28,8 @@ it('shows only the signal-flow multipliers for each possible root, including a r
       const isRoot = adaptor.id === root.id;
       expect(row).toContain(adaptor.label + (isRoot ? ' · Root' : '') + '</th>');
       const values = Array.from(row.matchAll(/<td title="Port \d+ · ([^"]+)">/g), match => Number(match[1]));
+      const displayed = Array.from(row.matchAll(/<td[^>]*>([^<]+)<\/td>/g), match => Number(match[1]));
+      expect(displayed).toEqual(values);
       expect(values).toHaveLength(isRoot ? 2 : 1);
       expect(values).toEqual(compactAdaptor(adaptor).multipliers.map(node => -node.coefficient!));
     });

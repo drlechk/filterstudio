@@ -3,6 +3,7 @@ import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Edg
 import { Maximize, Focus } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
 import { formatEngineering } from '../lib/network';
+import { formatUnitValue } from '../lib/unit-values';
 import type { WdfAdaptor, WdfElement, WdfModel } from '../lib/wdf';
 import { buildWdfSignalFlow } from '../lib/wdf-signal-flow';
 import { AdaptorSignalDrawing, SignalDelay, SIGNAL_DELAY_SIZE, SignalMatchedPort, SignalMultiplier } from './WdfSignalDrawing';
@@ -110,7 +111,7 @@ function arrowTail(end: Point, previous: Point, length = 14) {
   return { x: end.x + Math.sign(previous.x - end.x) * length, y: end.y + Math.sign(previous.y - end.y) * length };
 }
 export function SignalNode({ data }: NodeProps<GraphNode>) {
-  const { t, number, language } = usePreferences();
+  const { t, language } = usePreferences();
   const marker = `signal-arrow-${useId().replace(/[^\w-]/g, '')}`;
   const { adaptor, element, drawing } = data;
   const markerDef = <defs><marker id={marker} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" /></marker></defs>;
@@ -120,7 +121,7 @@ export function SignalNode({ data }: NodeProps<GraphNode>) {
         <span>{drawing.compact.multipliers.length} γ · {data.root ? t('Wurzel', 'Root') : t(`Tor ${adaptor.adaptedPort! + 1} angepasst`, `Port ${adaptor.adaptedPort! + 1} adapted`)}</span></div>
       <svg {...displaySize(drawing)} viewBox={`0 0 ${drawing.width} ${drawing.height}`} aria-label={t(`Signalfluss ${adaptor.label}`, `${adaptor.label} signal flow`)}>
         {markerDef}
-        <AdaptorSignalDrawing drawing={drawing} adaptedPort={adaptor.adaptedPort} marker={marker} format={value => number(value, 6)} />
+        <AdaptorSignalDrawing drawing={drawing} adaptedPort={adaptor.adaptedPort} marker={marker} format={value => formatUnitValue(value, 1, language)} />
         <g className="wdf-signal-coefficients">
           {drawing.compact.multipliers.map((multiplier, i) => {
             const bottom = drawing.ports.some(p => p.side === 'bottom');
@@ -128,10 +129,11 @@ export function SignalNode({ data }: NodeProps<GraphNode>) {
               : 24 + i * (drawing.width - 48) / drawing.compact.multipliers.length;
             // The graph multiplies by −γ; the footer states the value of γ.
             const coefficient = -multiplier.coefficient!;
-            const value = coefficient !== 0 && Math.abs(coefficient) < .0001
-              ? coefficient.toLocaleString(language === 'de' ? 'de-DE' : 'en-US', { notation: 'scientific', maximumSignificantDigits: 6 })
-              : number(coefficient, 6);
-            return <text key={multiplier.id} x={x} y={drawing.height - 24} textAnchor={bottom && i === 1 ? 'end' : 'start'} data-coefficient={coefficient}>
+            const value = formatUnitValue(coefficient, 1, language);
+            // Leave the central channel clear for the two bottom wave pins.
+            const textLength = bottom && value.length >= 22 ? drawing.width / 2 - 160 : undefined;
+            return <text key={multiplier.id} x={x} y={drawing.height - 24} textAnchor={bottom && i === 1 ? 'end' : 'start'}
+              textLength={textLength} lengthAdjust="spacingAndGlyphs" data-coefficient={coefficient}>
               <title>{String(coefficient)}</title>{multiplier.expression!.slice(1)} = {value}</text>;
           })}
         </g>

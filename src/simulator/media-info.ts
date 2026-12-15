@@ -46,7 +46,8 @@ export function mediaInfo(data: Uint8Array, tail?: Uint8Array): MediaInfo {
   if (text(data.subarray(0, 4)) === 'RIFF' && text(data.subarray(8, 12)) === 'WAVE') {
     const view = new DataView(data.buffer, data.byteOffset, data.length);
     for (let j = 12; j + 16 <= data.length; ) {
-      if (text(data.subarray(j, j + 4)) === 'fmt ')
+      // The trailing space is part of the four-byte RIFF chunk ID.
+      if (String.fromCharCode(...data.subarray(j, j + 4)) === 'fmt ' && view.getUint32(j + 4, true) >= 16)
         return { ...info, codec: 'WAV', rate: view.getUint32(j + 12, true) };
       const n = view.getUint32(j + 4, true);
       j += 8 + n + (n % 2);
