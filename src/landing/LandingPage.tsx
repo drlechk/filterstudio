@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   AudioLines,
   CircuitBoard,
+  Coffee,
   Download,
   FileText,
   GitFork,
@@ -454,6 +455,22 @@ export function LandingPage() {
           <Workflow />
           <Reports />
         </div>
+        <aside className="wrap support" aria-labelledby="support-title">
+          <div>
+            <h2 id="support-title">{t("Dir gefällt Filterstudio?", "Enjoying Filterstudio?")}</h2>
+            <p>
+              {t(
+                "Mit einem Kaffee hilfst du mir, Filterstudio weiterzuentwickeln. Vielen Dank!",
+                "Your support helps me keep improving Filterstudio. Thank you!",
+              )}
+            </p>
+          </div>
+          <a href="https://buymeacoffee.com/drlechk" target="_blank" rel="noopener noreferrer">
+            <Coffee aria-hidden="true" />
+            {t("Spendier mir einen Kaffee", "Buy me a coffee")}
+            <ArrowUpRight aria-hidden="true" />
+          </a>
+        </aside>
       </main>
       <footer className="wrap">
         <Logo />

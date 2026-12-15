@@ -16,6 +16,8 @@ it.each(["en", "de"])("offers both study downloads and themed previews in %s", (
     );
     expect(html).toContain('href="?studio"');
     expect(html).toContain('href="?manual"');
+    expect(html).toContain('href="https://buymeacoffee.com/drlechk"');
+    expect(html).toContain(language === "de" ? "Spendier mir einen Kaffee" : "Buy me a coffee");
     expect(html).toContain(language === "de" ? "Wellendigitalfilter" : "wave digital filter");
     const shots = Array.from(html.matchAll(/<img [^>]+>/g), (match) => match[0]);
     expect(shots.length).toBeGreaterThan(5);

@@ -23,6 +23,10 @@ Filterstudio is a browser lab for learning how filters work and designing your o
 | Run a checkout, test or contribute | [Developer guide](docs/development/README.md) |
 | Check sources and permissions | [References](docs/references/README.md) · [Frameworks and licenses](docs/licenses/README.md) |
 
+## Support Filterstudio
+
+If Filterstudio helps you learn or design filters, you can [☕ buy me a coffee](https://buymeacoffee.com/drlechk). Thanks for supporting my work!
+
 ## License
 
 [Filterstudio by drlechk and contributors](https://github.com/drlechk/filterstudio) is source-available under the [Filterstudio No-Sale License 1.0](LICENSE). You may use, modify and share it with attribution under the license terms. Selling the software is prohibited. Your designs and exports remain yours. See [NOTICE](NOTICE).

@@ -442,6 +442,38 @@ li:before {
 .pair p {
   max-width: 510px;
 }
+.support {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(32px, 4vw, 56px) 0;
+  border-top: 1px solid var(--rule);
+}
+.support h2 {
+  font-size: clamp(25px, 2.4vw, 32px);
+  letter-spacing: -0.045em;
+  margin-bottom: 10px;
+}
+.support p {
+  font-size: 16px;
+}
+.support a {
+  flex-shrink: 0;
+  padding: 13px 18px;
+  border-radius: 11px;
+  border: 1px solid var(--accent);
+  color: var(--ink);
+  font-weight: 700;
+}
+.support a svg {
+  color: var(--accent);
+}
+.support a:hover,
+.support a:focus-visible {
+  background: var(--soft);
+  transform: translateY(-2px);
+}
 footer.wrap {
   height: auto;
   min-height: 150px;
@@ -664,6 +696,10 @@ footer > div {
   .details h3 {
     font-size: 25px;
     margin-top: 15px;
+  }
+  .support {
+    flex-direction: column;
+    text-align: center;
   }
   footer.wrap {
     flex-direction: column;
