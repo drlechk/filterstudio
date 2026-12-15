@@ -11,6 +11,10 @@ Filterstudio is a browser lab for learning how filters work and designing your o
 
 **[Download the offline edition](https://github.com/drlechk/filterstudio/releases/latest)** · Save the file named `FilterStudio-<version>.html` and double-click it to open the editor. The manual, examples and exporters are included. No installation or local server is needed.
 
+If Filterstudio helps you learn or design filters, a coffee helps me keep developing it. Thank you!
+
+<a href="https://buymeacoffee.com/drlechk"><img src=".github/buy-me-a-coffee.png" width="180" alt="Buy me a coffee"></a>
+
 ## Start here
 
 | I want to… | Read |
@@ -22,10 +26,6 @@ Filterstudio is a browser lab for learning how filters work and designing your o
 | Automate Filterstudio locally | [REST, Swagger and MCP](docs/api/README.md) |
 | Run a checkout, test or contribute | [Developer guide](docs/development/README.md) |
 | Check sources and permissions | [References](docs/references/README.md) · [Frameworks and licenses](docs/licenses/README.md) |
-
-## Support Filterstudio
-
-If Filterstudio helps you learn or design filters, you can [☕ buy me a coffee](https://buymeacoffee.com/drlechk). Thanks for supporting my work!
 
 ## License
 
