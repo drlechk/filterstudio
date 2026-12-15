@@ -527,6 +527,20 @@ export function manual(t: Translator): Chapter[] {
           ),
         ],
         [
+          t('Eigene Audiodatei öffnen', 'Open your own audio file'),
+          t(
+            'Klicke in der Schnellwahl oder im Simulator neben dem Signal auf „Datei“ oder ziehe eine Aufnahme auf die Signalzeile. Starte die Wiedergabe und wähle unter „Abhören“ den Ausgang. Vergleiche ihn per Bypass mit dem Original. Die Datei läuft in Schleife. Über „Datei ersetzen“ oder das × neben dem Namen wechselst oder entfernst du sie. Für eine zweite Aufnahme füge eine weitere Quelle hinzu. Die Datei bleibt in diesem Tab, wird nicht hochgeladen und beim Neuladen oder Schließen freigegeben. Projektdateien enthalten keine Aufnahmen.',
+            'Click File beside the signal in the quick menu or Simulator, or drop a recording onto the signal row. Start playback and choose Output under Monitor. Use Bypass to compare the sound with the original. The file loops. Choose Replace file or the × beside the name to change or remove it. Add another source for a second recording. Files stay in this tab, are never uploaded and are released when you reload or close the tab. Saved projects exclude recordings.',
+          ),
+        ],
+        [
+          t('Audioformate', 'Audio formats'),
+          t(
+            'Je nach Browser und Betriebssystem kannst du unter anderem MP3, WAV, FLAC, AAC, M4A, Ogg Vorbis, Opus und WebM öffnen. Zusätzliche lokale Decoder unterstützen Varianten von WAV, AIFF/AIFC, CAF, AMR, GSM, WavPack, True Audio und Musepack. Entscheidend ist die Kodierung in der Datei. Wenn eine Aufnahme nicht funktioniert, exportiere sie als PCM-WAV.',
+            'Browser and operating system support varies for MP3, WAV, FLAC, AAC, M4A, Ogg Vorbis, Opus and WebM. Additional local decoders handle variants of WAV, AIFF/AIFC, CAF, AMR, GSM, WavPack, True Audio and Musepack. Playback depends on the codec inside the file. If a recording fails, try exporting it as PCM WAV.',
+          ),
+        ],
+        [
           t('Radiosender suchen', 'Find radio stations'),
           t(
             'Wähle „MP3 / AAC Stream“ im Simulator oder in der Schnellwahl. Gib einen Sendernamen oder ein Thema ein und drücke Enter oder die Lupe. Die Tasten Downtempo, Ambient und Lounge starten eine Genresuche. Radio Browser erhält den Suchbegriff erst beim Absenden. Die Treffer zeigen Land, Format und verfügbare Bitrate. Beim Auswählen prüft der Browser die Verbindung direkt zum Sender. Schlägt die Prüfung fehl, bleibt die bisherige Quelle ausgewählt.',
@@ -536,8 +550,8 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Datei, Radio und Mikrofon', 'File, radio and microphone'),
           t(
-            'Audiodateien laufen lokal in Schleife. Verfügbare ID3-Felder erscheinen bei der Quelle. Wähle für Radio einen Sender oder gib eine direkte MP3-/AAC-URL ein. ICY-Informationen sind vom Sender und der CORS-Freigabe abhängig. Für das Mikrofon nutze HTTPS oder localhost und erlaube den Zugriff beim Start. Verwende Kopfhörer gegen Rückkopplung. Stopp gibt das Mikrofon frei.',
-            'Audio files loop locally. Available ID3 fields appear with the source. Pick a station or enter a direct MP3/AAC URL. ICY metadata depends on the station and its CORS permissions. For microphone input use HTTPS or localhost and grant access at start. Use headphones to prevent feedback. Stop releases the microphone.',
+            'Verfügbare ID3-Felder erscheinen bei der Quelle. Wähle für Radio einen Sender oder gib eine direkte MP3-/AAC-URL ein. ICY-Informationen sind vom Sender und der CORS-Freigabe abhängig. Für das Mikrofon nutze HTTPS oder localhost und erlaube den Zugriff beim Start. Verwende Kopfhörer gegen Rückkopplung. Stopp gibt das Mikrofon frei.',
+            'Available ID3 fields appear with the source. Pick a station or enter a direct MP3/AAC URL. ICY metadata depends on the station and its CORS permissions. For microphone input use HTTPS or localhost and grant access at start. Use headphones to prevent feedback. Stop releases the microphone.',
           ),
         ],
       ],

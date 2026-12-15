@@ -67,6 +67,7 @@ export function QuickSources({ sources, rate, change, layerNames, onSimulator }:
         className="source-trigger"
         popoverTarget={id}
         aria-haspopup="dialog"
+        aria-expanded={open}
         aria-label={label + ' · ' + summary}
         title={label + ' · ' + summary}
       >

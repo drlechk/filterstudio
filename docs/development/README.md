@@ -4,7 +4,7 @@
 
 ## Check out the project
 
-Use Git, npm and Node.js 24 to match CI. The supported Node.js ranges are `^22.12.0 || ^24.0.0 || >=26`.
+Use Git, npm and Node.js 24 to match CI. The project runtime supports `^22.12.0 || ^24.0.0 || >=26`. On Node.js 22 the development tools need 22.13 or later for ESLint 10.
 
 ```sh
 git clone https://github.com/drlechk/filterstudio.git
@@ -31,6 +31,22 @@ For a focused run, pass a test file to Vitest through npm.
 npm run test -- src/landing/LandingPage.test.tsx
 ```
 
+## Check browser compatibility without launching a browser
+
+```sh
+npm run check:compat
+npm run compat:targets
+npm run test -- src/simulator/stream-decoder.test.ts
+```
+
+The first command runs locally after `npm ci`. The Pages and standalone workflows run it before testing and building. A compatibility error fails the job and identifies the source file and line.
+
+- **Browser APIs.** [Browserslist](https://github.com/browserslist/browserslist) resolves `baseline widely available` in [package.json](../../package.json). The second command prints the current targets. [eslint-plugin-compat](https://github.com/amilajack/eslint-plugin-compat) checks Web APIs and JavaScript built-ins in browser sources under `src/`, including TSX and the audio worklet. Server code, declarations and test files are excluded.
+- **Styles.** [ESLint CSS](https://github.com/eslint/css/blob/main/docs/rules/use-baseline.md) checks stylesheets against Baseline Widely Available. Use `@supports` for enhancements. The [ESLint configuration](../../eslint.config.js) lists optional styling that can fall back to browser defaults. Keep essential selectors separate from optional ones.
+- **Syntax.** The production builds use Vite's JavaScript syntax target. Transpilation alone cannot provide a missing browser API. The target lists can change with time and dependency updates.
+
+Static checks cannot verify permissions, media routing, codec behavior, every dynamically accessed method or code inside dependencies. The final command exercises the radio path with simulated WebCodecs and audio nodes, including missing APIs, fragmented MP3 and AAC frames, stereo scheduling and cancellation. The existing offline release test separately checks the packaged HTML.
+
 ## Build the standalone HTML
 
 ```sh
@@ -49,7 +65,7 @@ The [standalone release workflow](../../.github/workflows/standalone.yml) runs w
 1. Fork the repository if you need a writable remote. Clone your fork in place of the URL above, then create a branch with `git switch -c improve-sweep-plot`.
 2. Use the [implementation map](../implementation/README.md) to find the module and its tests. For a bug, add a small case that reproduces it. For numerical changes, record the expected result, units, tolerance and source.
 3. Check interface changes in English and German, in both themes and on a narrow screen. Update the relevant guide and keep examples reproducible.
-4. Run `npm run acknowledgements:check`, `npm run test` and `npm run build`. Inspect the result with `npm run preview`.
+4. Run `npm run acknowledgements:check`, `npm run check:compat`, `npm run test` and `npm run build`. Inspect the result with `npm run preview`.
 5. Review your diff, commit the intended files and push your branch with `git push -u origin HEAD`. Open a pull request against `main`. Describe the behavior, include test results and add screenshots for visible changes.
 
 ## Maintain the documentation

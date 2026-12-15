@@ -184,6 +184,7 @@ header .controls {
   line-height: 1.25;
 }
 .switch button[aria-pressed="true"],
+.filter-views button[aria-pressed="true"],
 .tabs button[aria-pressed="true"] {
   background: var(--soft);
   box-shadow:
@@ -308,6 +309,7 @@ h1 em {
 }
 .gallery {
   margin: 54px auto 0;
+  scroll-margin-top: 24px;
   max-width: 1050px;
 }
 .tabs {
@@ -320,7 +322,7 @@ h1 em {
   font-weight: 550;
 }
 .tabs button {
-  padding: 10px 15px;
+  padding: 10px 12px;
   border-radius: 9px;
   white-space: nowrap;
 }
@@ -373,6 +375,21 @@ h1 em {
 }
 .frame .shot {
   aspect-ratio: 1.68;
+}
+.frame:has(.filter-views) .shot {
+  aspect-ratio: 2060 / 1473;
+}
+.filter-views {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 0 8px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.filter-views button {
+  padding: 9px 12px;
+  border-radius: 9px;
 }
 .pair {
   display: grid;
@@ -495,7 +512,9 @@ dialog img {
 }
 dialog::backdrop {
   background: #06090fd6;
-  backdrop-filter: blur(8px);
+}
+@supports (backdrop-filter: blur(8px)) {
+  dialog::backdrop { backdrop-filter: blur(8px); }
 }
 .close {
   position: fixed;
@@ -566,10 +585,12 @@ footer > div {
     padding: 9px;
   }
 }
-@media (max-width: 920px) {
+@media (max-width: 1000px) {
   header nav {
     display: none;
   }
+}
+@media (max-width: 920px) {
   article,
   article.reverse {
     display: flex;
@@ -642,6 +663,15 @@ footer > div {
   .frame {
     padding: 4px;
     border-radius: 14px;
+  }
+  .filter-views {
+    font-size: 12px;
+    padding-bottom: 4px;
+  }
+  .filter-views button {
+    padding: 8px 6px;
+    min-height: 38px;
+    text-wrap: balance;
   }
   .shot {
     border-radius: 10px;

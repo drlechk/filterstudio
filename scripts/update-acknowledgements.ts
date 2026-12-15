@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { acknowledgements, acknowledgementGroups, referenceLibraries } from "../src/lib/acknowledgements";
 
@@ -51,7 +51,20 @@ const startIndex = readme.indexOf(start), endIndex = readme.indexOf(end);
 if ((startIndex >= 0) !== (endIndex >= 0) || (startIndex >= 0 && endIndex < startIndex)) throw new Error("Invalid README acknowledgements markers.");
 const updatedReadme = startIndex < 0 ? `${readme.trimEnd()}\n\n${start}\n${section}\n${end}\n` : `${readme.slice(0, startIndex)}${start}\n${section}\n${end}${readme.slice(endIndex + end.length)}`;
 const fullInventory = ["# Third-party packages", "", "Generated from `package-lock.json` by `npm run acknowledgements`. Versions and license identifiers refer to the locked packages; see the linked package pages for upstream source and full notices. Includes optional platform-specific packages, which may not be installed on every machine.", "", "| Package | Version | Dependency | Usage | License identifier |", "| --- | --- | --- | --- | --- |", ...packages.map(p => `| [${p.name}](${p.url}) | ${p.version} | ${p.direct ? "Direct" : "Transitive"} | ${p.development ? "Development" : "Runtime / shared"} | ${p.license} |`), ""].join("\n");
-const output = { [creditsPath]: updatedReadme, "THIRD_PARTY_PACKAGES.md": fullInventory, "src/data/third-party-packages.json": `${JSON.stringify(packages, null, 2)}\n` };
+// Both the static build and the single-file edition already ship NOTICE.
+const audioMarker = "Third-party notices for local audio decoders";
+const notices = new Map<string, string[]>();
+for (const name of direct.filter(name => name.startsWith("@audio/decode-"))) {
+  const dir = `node_modules/${name}/`;
+  for (const file of readdirSync(new URL(dir, root)).filter(f => f.startsWith("LICENSE")).sort()) {
+    const license = read(dir + file).replace(/[ \t]+$/gm, "").trim();
+    notices.set(license, [...(notices.get(license) ?? []), name + " / " + file]);
+  }
+}
+const notice = [read("NOTICE").split(audioMarker)[0].trimEnd(), audioMarker,
+  ...Array.from(notices, ([license, files]) => files.join("\n") + "\n\n" + license),
+].join("\n\n") + "\n";
+const output = { NOTICE: notice, [creditsPath]: updatedReadme, "THIRD_PARTY_PACKAGES.md": fullInventory, "src/data/third-party-packages.json": `${JSON.stringify(packages, null, 2)}\n` };
 const check = process.argv.includes("--check");
 for (const [path, content] of Object.entries(output)) {
   const url = new URL(path, root);

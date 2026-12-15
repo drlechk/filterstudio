@@ -1,3 +1,5 @@
+import { localBuffer } from './local-audio';
+
 export type MediaInfo = {
   title?: string;
   artist?: string;
@@ -54,8 +56,50 @@ export function mediaInfo(data: Uint8Array, tail?: Uint8Array): MediaInfo {
     }
     return info;
   }
-  // Don't misidentify payload bytes in other containers as MPEG sync words.
-  if (text(data.subarray(4, 8)) === 'ftyp' || ['OggS', 'fLaC', 'FORM'].includes(text(data.subarray(0, 4)))) return info;
+  // Read the original clock without decoding an entire local recording.
+  // Container data can otherwise look like an MPEG sync word.
+  const signature = text(data.subarray(end, end + 4));
+  const view = new DataView(data.buffer, data.byteOffset, data.length);
+  if (signature === 'wvpk') {
+    const rates = [6000, 8000, 9600, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200, 96000, 192000];
+    const rate = end + 28 <= data.length ? rates[(view.getUint32(end + 24, true) >>> 23) & 15] : undefined;
+    return { ...info, codec: 'WavPack', rate };
+  }
+  if (signature === 'TTA1') {
+    const rate = end + 14 <= data.length ? view.getUint32(end + 10, true) : undefined;
+    return { ...info, codec: 'True Audio', rate };
+  }
+  if (signature === 'fLaC') {
+    // The first STREAMINFO block stores a 20-bit sample rate.
+    const rate = end + 22 <= data.length ? view.getUint32(end + 18) >>> 12 : undefined;
+    return { ...info, codec: 'FLAC', rate };
+  }
+  if (signature === 'OggS') {
+    const packet = end + 27 + data[end + 26];
+    if (packet + 31 <= data.length && text(data.subarray(packet + 9, packet + 13)) === 'fLaC')
+      return { ...info, codec: 'Ogg FLAC', rate: view.getUint32(packet + 27) >>> 12 };
+    if (text(data.subarray(packet, packet + 8)) === 'OpusHead') return { ...info, codec: 'Opus', rate: 48000 };
+    if (packet + 16 <= data.length && text(data.subarray(packet + 1, packet + 7)) === 'vorbis')
+      return { ...info, codec: 'Vorbis', rate: view.getUint32(packet + 12, true) };
+    return { ...info, codec: 'Ogg' };
+  }
+  if (signature === 'FORM') {
+    for (let j = end + 12; j + 26 <= data.length;) {
+      const length = view.getUint32(j + 4);
+      if (text(data.subarray(j, j + 4)) === 'COMM' && length >= 18) {
+        // AIFF stores its clock as an 80-bit extended float.
+        const rate = Math.round(view.getUint32(j + 18) * 2 ** (view.getUint16(j + 16) - 16383 - 31));
+        return { ...info, codec: text(data.subarray(end + 8, end + 12)), rate };
+      }
+      j += 8 + length + length % 2;
+    }
+    return info;
+  }
+  if (signature === 'caff') {
+    const rate = end + 28 <= data.length ? view.getFloat64(end + 20) : undefined;
+    return { ...info, codec: 'CAF', rate };
+  }
+  if (text(data.subarray(4, 8)) === 'ftyp' || (data.length >= 4 && view.getUint32(0) === 0x1a45dfa3)) return info;
   for (let j = end; j + 4 <= Math.min(data.length, end + 4096); j++) {
     const h = data[j + 1],
       b = data[j + 2];
@@ -84,7 +128,8 @@ export function fileInfo(file: File) {
         const end = tagEnd(bytes);
         if (end >= bytes.length && end < file.size)
           Object.assign(info, mediaInfo(new Uint8Array(await file.slice(end, end + 4096).arrayBuffer())));
-        return info;
+        const buffer = localBuffer(file);
+        return buffer ? { ...info, rate: buffer.sampleRate } : info;
       })
       .catch(() => ({}));
     fileCache.set(file, pending);

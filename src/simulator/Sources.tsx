@@ -1,3 +1,4 @@
+import { LocalAudioPicker } from './LocalAudioPicker';
 import { fileInfo, radioInfo, type MediaInfo } from './media-info';
 import { useEffect, useState } from 'react';
 import { db } from './analysis';
@@ -197,23 +198,25 @@ export function SourceFields({ source: s, rate, set, children }: {
   const period = canListen(rate) ? t('Periode', 'Period') : t('Laufzeit pro Zyklus', 'Cycle duration');
   return (
     <>
-      <select
-        aria-label={title + ' · Signal'}
-        value={s.kind}
-        onChange={(e) => {
-          const kind = e.target.value as Kind;
-          set({
-            kind,
-            ...(sweep(kind) && !sweep(s.kind) ? { frequency: canListen(rate) ? 20 : rate / 2400 } : {}),
-          });
-        }}
-      >
-        {kinds.map((k) => (
-          <option value={k} key={k}>
-            {names[k]}
-          </option>
-        ))}
-      </select>
+      <LocalAudioPicker source={s} set={set}>
+        <select
+          aria-label={title + ' · Signal'}
+          value={s.kind}
+          onChange={(e) => {
+            const kind = e.target.value as Kind;
+            set({
+              kind,
+              ...(sweep(kind) && !sweep(s.kind) ? { frequency: canListen(rate) ? 20 : rate / 2400 } : {}),
+            });
+          }}
+        >
+          {kinds.map((k) => (
+            <option value={k} key={k}>
+              {names[k]}
+            </option>
+          ))}
+        </select>
+      </LocalAudioPicker>
       {s.kind === 'constant' && <>
         <div className="sim-row">
           {t('Wert', 'Value')}
@@ -273,15 +276,6 @@ export function SourceFields({ source: s, rate, set, children }: {
             onChange={(seconds) => set({ seconds })}
           />
         </div>
-      )}
-      {s.kind === 'file' && s.file && <small>{s.file.name}</small>}
-      {s.kind === 'file' && (
-        <input
-          type="file"
-          aria-label={title + ' · ' + names.file}
-          accept="audio/*,.mp3,.wav,.aac,.m4a"
-          onChange={(e) => set({ file: e.target.files?.[0] })}
-        />
       )}
       {s.kind === 'mic' && (
         <small>

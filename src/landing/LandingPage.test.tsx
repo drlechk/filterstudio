@@ -6,6 +6,21 @@ import { LandingPage } from "./LandingPage";
 
 afterEach(() => vi.unstubAllGlobals());
 
+it.each(["en", "de"])("opens the IIR/FIR gallery with the matching %s screenshots", (language) => {
+  for (const theme of ["dark", "light"]) {
+    vi.stubGlobal("location", new URL(`https://example.test/?lang=${language}&theme=${theme}#iir-fir`));
+    const html = renderToStaticMarkup(<PreferencesProvider><LandingPage /></PreferencesProvider>);
+    expect(html).toContain('href="#iir-fir">IIR/FIR</a>');
+    expect(html).toContain('id="iir-fir"');
+    expect(html).toContain(language === "de" ? "IIR · Pole und Nullstellen" : "IIR · Poles and zeros");
+    expect(html).toContain(language === "de" ? "FIR · Impulsantwort" : "FIR · Impulse response");
+    const prefix = language + (theme === "dark" ? "-dark-" : "-");
+    expect(html).toContain(`src="/src/landing/screens/${prefix}iir.webp"`);
+    const fir = readFileSync(new URL(`./screens/${prefix}fir-impulse.webp`, import.meta.url));
+    expect(fir.toString("ascii", 8, 12)).toBe("WEBP");
+  }
+});
+
 it.each(["en", "de"])("uses the sitemap URL for the %s landing page", (language) => {
   const site = "https://drlechk.github.io/filterstudio/";
   vi.stubGlobal("location", new URL(site + "?theme=dark&lang=" + language + "#measure"));

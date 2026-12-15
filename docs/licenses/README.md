@@ -39,6 +39,12 @@ Filterstudio is built with the following open-source projects. Thank you to thei
 | [DM Sans / Fontsource](https://fontsource.org/fonts/dm-sans) · [Source](https://github.com/fontsource/font-files/tree/main/fonts/variable/dm-sans) | [`@fontsource-variable/dm-sans@5.3.0`](https://www.npmjs.com/package/@fontsource-variable/dm-sans/v/5.3.0) | Locally bundled variable typeface for text and controls. | OFL-1.1 |
 | [Manrope / Fontsource](https://fontsource.org/fonts/manrope) · [Source](https://github.com/fontsource/font-files/tree/main/fonts/variable/manrope) | [`@fontsource-variable/manrope@5.3.0`](https://www.npmjs.com/package/@fontsource-variable/manrope/v/5.3.0) | Locally bundled variable typeface for headings and the wordmark. | OFL-1.1 |
 
+### Local audio decoders
+
+| Project | Packages used | Purpose | License identifiers |
+| --- | --- | --- | --- |
+| [audiojs / decode](https://audio.js.org/modules/decode/) · [Source](https://github.com/audiojs/decode) | [`@audio/decode-aiff@1.3.1`](https://www.npmjs.com/package/@audio/decode-aiff/v/1.3.1), [`@audio/decode-amr@1.3.1`](https://www.npmjs.com/package/@audio/decode-amr/v/1.3.1), [`@audio/decode-caf@1.4.2`](https://www.npmjs.com/package/@audio/decode-caf/v/1.4.2), [`@audio/decode-gsm@0.1.0`](https://www.npmjs.com/package/@audio/decode-gsm/v/0.1.0), [`@audio/decode-mpc@1.0.0`](https://www.npmjs.com/package/@audio/decode-mpc/v/1.0.0), [`@audio/decode-tta@2.0.0`](https://www.npmjs.com/package/@audio/decode-tta/v/2.0.0), [`@audio/decode-wav@2.0.1`](https://www.npmjs.com/package/@audio/decode-wav/v/2.0.1), [`@audio/decode-wavpack@2.0.0`](https://www.npmjs.com/package/@audio/decode-wavpack/v/2.0.0) | Local playback of additional audio formats when the browser cannot open them directly. | MIT, Apache-2.0, BSD-3-Clause |
+
 ### API and MCP server
 
 | Project | Packages used | Purpose | License identifiers |
@@ -57,6 +63,11 @@ Filterstudio is built with the following open-source projects. Thank you to thei
 | [Vite & React plugin](https://vite.dev/) · [Source](https://github.com/vitejs/vite) | [`vite@7.3.7`](https://www.npmjs.com/package/vite/v/7.3.7), [`@vitejs/plugin-react@5.2.0`](https://www.npmjs.com/package/@vitejs/plugin-react/v/5.2.0) | Development server, React refresh and production build of the browser app. | MIT |
 | [esbuild](https://esbuild.github.io/) · [Source](https://github.com/evanw/esbuild) | [`esbuild@0.28.2`](https://www.npmjs.com/package/esbuild/v/0.28.2) | Bundling the HTTP server and stdio MCP bridge. | MIT |
 | [tsx](https://tsx.hirok.io/) · [Source](https://github.com/privatenumber/tsx) | [`tsx@4.23.15`](https://www.npmjs.com/package/tsx/v/4.23.15) | Running TypeScript in the development server and utility scripts. | MIT |
+| [Browserslist](https://browsersl.ist/) · [Source](https://github.com/browserslist/browserslist) | [`browserslist@4.29.6`](https://www.npmjs.com/package/browserslist/v/4.29.6) | Browser targets for static compatibility checks. | MIT |
+| [ESLint](https://eslint.org/) · [Source](https://github.com/eslint/eslint) | [`eslint@10.17.0`](https://www.npmjs.com/package/eslint/v/10.17.0) | Static browser compatibility checks. | MIT |
+| [ESLint CSS](https://eslint.org/docs/latest/use/languages/css) · [Source](https://github.com/eslint/css) | [`@eslint/css@2.0.1`](https://www.npmjs.com/package/@eslint/css/v/2.0.1) | CSS compatibility against Web Platform Baseline. | Apache-2.0 |
+| [typescript-eslint](https://typescript-eslint.io/) · [Source](https://github.com/typescript-eslint/typescript-eslint) | [`@typescript-eslint/parser@8.76.0`](https://www.npmjs.com/package/@typescript-eslint/parser/v/8.76.0) | TypeScript and TSX parser for ESLint. | MIT |
+| [eslint-plugin-compat](https://www.npmjs.com/package/eslint-plugin-compat) · [Source](https://github.com/amilajack/eslint-plugin-compat) | [`eslint-plugin-compat@7.0.2`](https://www.npmjs.com/package/eslint-plugin-compat/v/7.0.2) | Web and JavaScript API checks for the target browsers. | MIT |
 | [Playwright](https://playwright.dev/) · [Source](https://github.com/microsoft/playwright) | [`playwright-core@1.66.0`](https://www.npmjs.com/package/playwright-core/v/1.66.0) | Offline browser checks for the standalone release. | Apache-2.0 |
 | [Vitest](https://vitest.dev/) · [Source](https://github.com/vitest-dev/vitest) | [`vitest@5.0.5`](https://www.npmjs.com/package/vitest/v/5.0.5) | Tests for filter calculations, projects and integrations. | MIT |
 | [Supertest](https://github.com/forwardemail/supertest) · [Source](https://github.com/forwardemail/supertest) | [`supertest@7.3.1`](https://www.npmjs.com/package/supertest/v/7.3.1) | HTTP integration tests for REST endpoints and Swagger delivery. | MIT |
@@ -73,7 +84,7 @@ These optional Python libraries generate the checked-in numerical test fixtures.
 
 ### Complete dependency inventory
 
-All **336 package/version combinations** recorded in the lockfile, including transitive, development and platform-specific dependencies, are listed with package links and license identifiers in [THIRD_PARTY_PACKAGES.md](../../THIRD_PARTY_PACKAGES.md). They can also be searched on the Credits page. This inventory includes build/server tools that are not shipped in the browser bundle. License identifiers come from package metadata in `package-lock.json`; the upstream packages contain the full license texts and notices.
+All **428 package/version combinations** recorded in the lockfile, including transitive, development and platform-specific dependencies, are listed with package links and license identifiers in [THIRD_PARTY_PACKAGES.md](../../THIRD_PARTY_PACKAGES.md). They can also be searched on the Credits page. This inventory includes build/server tools that are not shipped in the browser bundle. License identifiers come from package metadata in `package-lock.json`; the upstream packages contain the full license texts and notices.
 
 The runtime and package manager are [Node.js](https://nodejs.org/) and [npm](https://www.npmjs.com/). See the [technical references](../references/README.md) for the mathematical sources.
 

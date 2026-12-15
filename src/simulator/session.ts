@@ -1,3 +1,5 @@
+import { localBuffer } from './local-audio';
+import { playRadio, webKitRadioCodecs } from './stream-decoder';
 import workletUrl from './wdf.worklet.ts?worker&url';
 import { canListen, clockRate, external, type Frame, type Source, type Signal } from './audio';
 import type { FilterModel } from './processor';
@@ -76,6 +78,8 @@ export function startSession(
       connections.delete(i);
     }
     if (!audible || !source.enabled || !external(source.kind)) return;
+    const buffer = source.kind === 'file' && source.file && localBuffer(source.file);
+    const codecs = source.kind === 'stream' && webKitRadioCodecs();
     const connection: Connection = { source, close: () => {} };
     connections.set(i, connection);
     const valid = () => !closed && connections.get(i) === connection;
@@ -107,6 +111,20 @@ export function startSession(
           if (valid()) fail(error);
         };
         input.connect(node!, 0, i);
+      } else if (buffer) {
+        const input = context.createBufferSource();
+        input.buffer = buffer;
+        input.loop = true;
+        input.connect(node!, 0, i);
+        input.start();
+        connection.close = () => {
+          input.stop();
+          input.disconnect();
+        };
+      } else if (codecs) {
+        const controller = new AbortController();
+        connection.close = () => controller.abort();
+        await playRadio(codecs, context, node!, i, source.url, controller.signal);
       } else {
         const audio = new Audio();
         audio.crossOrigin = 'anonymous';

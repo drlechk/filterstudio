@@ -1,5 +1,69 @@
 [
   {
+    "name": "@audio/decode-aiff",
+    "version": "1.3.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@audio/decode-aiff/v/1.3.1",
+    "direct": true,
+    "development": false
+  },
+  {
+    "name": "@audio/decode-amr",
+    "version": "1.3.1",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@audio/decode-amr/v/1.3.1",
+    "direct": true,
+    "development": false
+  },
+  {
+    "name": "@audio/decode-caf",
+    "version": "1.4.2",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@audio/decode-caf/v/1.4.2",
+    "direct": true,
+    "development": false
+  },
+  {
+    "name": "@audio/decode-gsm",
+    "version": "0.1.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@audio/decode-gsm/v/0.1.0",
+    "direct": true,
+    "development": false
+  },
+  {
+    "name": "@audio/decode-mpc",
+    "version": "1.0.0",
+    "license": "BSD-3-Clause",
+    "url": "https://www.npmjs.com/package/@audio/decode-mpc/v/1.0.0",
+    "direct": true,
+    "development": false
+  },
+  {
+    "name": "@audio/decode-tta",
+    "version": "2.0.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@audio/decode-tta/v/2.0.0",
+    "direct": true,
+    "development": false
+  },
+  {
+    "name": "@audio/decode-wav",
+    "version": "2.0.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@audio/decode-wav/v/2.0.1",
+    "direct": true,
+    "development": false
+  },
+  {
+    "name": "@audio/decode-wavpack",
+    "version": "2.0.0",
+    "license": "BSD-3-Clause",
+    "url": "https://www.npmjs.com/package/@audio/decode-wavpack/v/2.0.0",
+    "direct": true,
+    "development": false
+  },
+  {
     "name": "@babel/code-frame",
     "version": "7.29.7",
     "license": "MIT",
@@ -156,6 +220,22 @@
     "version": "7.29.11",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/@babel/types/v/7.29.11",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@cacheable/memory",
+    "version": "2.2.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@cacheable/memory/v/2.2.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@cacheable/utils",
+    "version": "2.5.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@cacheable/utils/v/2.5.0",
     "direct": false,
     "development": true
   },
@@ -368,6 +448,78 @@
     "development": true
   },
   {
+    "name": "@eslint-community/eslint-utils",
+    "version": "4.10.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@eslint-community/eslint-utils/v/4.10.1",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@eslint-community/regexpp",
+    "version": "4.12.4",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@eslint-community/regexpp/v/4.12.4",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@eslint/config-array",
+    "version": "0.23.7",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@eslint/config-array/v/0.23.7",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@eslint/config-helpers",
+    "version": "0.7.0",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@eslint/config-helpers/v/0.7.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@eslint/core",
+    "version": "1.2.1",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@eslint/core/v/1.2.1",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@eslint/css",
+    "version": "2.0.1",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@eslint/css/v/2.0.1",
+    "direct": true,
+    "development": true
+  },
+  {
+    "name": "@eslint/css-tree",
+    "version": "4.1.5",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@eslint/css-tree/v/4.1.5",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@eslint/object-schema",
+    "version": "3.0.5",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@eslint/object-schema/v/3.0.5",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@eslint/plugin-kit",
+    "version": "0.7.3",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@eslint/plugin-kit/v/0.7.3",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "@fontsource-variable/dm-sans",
     "version": "5.3.0",
     "license": "OFL-1.1",
@@ -390,6 +542,54 @@
     "url": "https://www.npmjs.com/package/@hono/node-server/v/2.1.6",
     "direct": false,
     "development": false
+  },
+  {
+    "name": "@humanfs/core",
+    "version": "0.19.2",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@humanfs/core/v/0.19.2",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@humanfs/node",
+    "version": "0.16.8",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@humanfs/node/v/0.16.8",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@humanfs/types",
+    "version": "0.15.0",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@humanfs/types/v/0.15.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@humanwhocodes/module-importer",
+    "version": "1.0.1",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@humanwhocodes/module-importer/v/1.0.1",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@humanwhocodes/retry",
+    "version": "0.4.3",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@humanwhocodes/retry/v/0.4.3",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@isaacs/nonrecursive-glob-match",
+    "version": "1.1.0",
+    "license": "BlueOak-1.0.0",
+    "url": "https://www.npmjs.com/package/@isaacs/nonrecursive-glob-match/v/1.1.0",
+    "direct": false,
+    "development": true
   },
   {
     "name": "@jridgewell/gen-mapping",
@@ -428,6 +628,38 @@
     "version": "0.3.31",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/@jridgewell/trace-mapping/v/0.3.31",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@keyv/bigmap",
+    "version": "1.3.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@keyv/bigmap/v/1.3.1",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@keyv/serialize",
+    "version": "1.1.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@keyv/serialize/v/1.1.1",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@mdn/browser-compat-data",
+    "version": "5.7.6",
+    "license": "CC0-1.0",
+    "url": "https://www.npmjs.com/package/@mdn/browser-compat-data/v/5.7.6",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@mdn/browser-compat-data",
+    "version": "6.1.5",
+    "license": "CC0-1.0",
+    "url": "https://www.npmjs.com/package/@mdn/browser-compat-data/v/6.1.5",
     "direct": false,
     "development": true
   },
@@ -840,6 +1072,14 @@
     "development": true
   },
   {
+    "name": "@types/json-schema",
+    "version": "7.0.15",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@types/json-schema/v/7.0.15",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "@types/katex",
     "version": "0.16.8",
     "license": "MIT",
@@ -968,6 +1208,62 @@
     "development": true
   },
   {
+    "name": "@typescript-eslint/parser",
+    "version": "8.76.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@typescript-eslint/parser/v/8.76.0",
+    "direct": true,
+    "development": true
+  },
+  {
+    "name": "@typescript-eslint/project-service",
+    "version": "8.76.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@typescript-eslint/project-service/v/8.76.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@typescript-eslint/scope-manager",
+    "version": "8.76.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@typescript-eslint/scope-manager/v/8.76.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@typescript-eslint/tsconfig-utils",
+    "version": "8.76.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@typescript-eslint/tsconfig-utils/v/8.76.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@typescript-eslint/types",
+    "version": "8.76.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@typescript-eslint/types/v/8.76.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@typescript-eslint/typescript-estree",
+    "version": "8.76.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@typescript-eslint/typescript-estree/v/8.76.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "@typescript-eslint/visitor-keys",
+    "version": "8.76.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@typescript-eslint/visitor-keys/v/8.76.0",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "@vitejs/plugin-react",
     "version": "5.2.0",
     "license": "MIT",
@@ -1024,6 +1320,30 @@
     "development": false
   },
   {
+    "name": "acorn",
+    "version": "8.19.2",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/acorn/v/8.19.2",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "acorn-jsx",
+    "version": "5.3.2",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/acorn-jsx/v/5.3.2",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "ajv",
+    "version": "6.15.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/ajv/v/6.15.0",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "ajv",
     "version": "8.20.0",
     "license": "MIT",
@@ -1056,10 +1376,26 @@
     "development": true
   },
   {
+    "name": "ast-metadata-inferer",
+    "version": "0.8.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/ast-metadata-inferer/v/0.8.1",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "asynckit",
     "version": "0.4.0",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/asynckit/v/0.4.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "balanced-match",
+    "version": "4.0.4",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/balanced-match/v/4.0.4",
     "direct": false,
     "development": true
   },
@@ -1073,9 +1409,9 @@
   },
   {
     "name": "baseline-browser-mapping",
-    "version": "2.11.34",
+    "version": "2.11.44",
     "license": "Apache-2.0",
-    "url": "https://www.npmjs.com/package/baseline-browser-mapping/v/2.11.34",
+    "url": "https://www.npmjs.com/package/baseline-browser-mapping/v/2.11.44",
     "direct": false,
     "development": true
   },
@@ -1088,11 +1424,19 @@
     "development": false
   },
   {
-    "name": "browserslist",
-    "version": "4.29.5",
+    "name": "brace-expansion",
+    "version": "5.1.4",
     "license": "MIT",
-    "url": "https://www.npmjs.com/package/browserslist/v/4.29.5",
+    "url": "https://www.npmjs.com/package/brace-expansion/v/5.1.4",
     "direct": false,
+    "development": true
+  },
+  {
+    "name": "browserslist",
+    "version": "4.29.6",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/browserslist/v/4.29.6",
+    "direct": true,
     "development": true
   },
   {
@@ -1102,6 +1446,14 @@
     "url": "https://www.npmjs.com/package/bytes/v/3.1.2",
     "direct": false,
     "development": false
+  },
+  {
+    "name": "cacheable",
+    "version": "2.5.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/cacheable/v/2.5.0",
+    "direct": false,
+    "development": true
   },
   {
     "name": "call-bind-apply-helpers",
@@ -1121,9 +1473,9 @@
   },
   {
     "name": "caniuse-lite",
-    "version": "1.0.30001820",
+    "version": "1.0.30001834",
     "license": "CC-BY-4.0",
-    "url": "https://www.npmjs.com/package/caniuse-lite/v/1.0.30001820",
+    "url": "https://www.npmjs.com/package/caniuse-lite/v/1.0.30001834",
     "direct": false,
     "development": true
   },
@@ -1368,6 +1720,14 @@
     "development": false
   },
   {
+    "name": "deep-is",
+    "version": "0.1.4",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/deep-is/v/0.1.4",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "delayed-stream",
     "version": "1.0.0",
     "license": "MIT",
@@ -1417,9 +1777,9 @@
   },
   {
     "name": "electron-to-chromium",
-    "version": "1.5.469",
+    "version": "1.5.507",
     "license": "ISC",
-    "url": "https://www.npmjs.com/package/electron-to-chromium/v/1.5.469",
+    "url": "https://www.npmjs.com/package/electron-to-chromium/v/1.5.507",
     "direct": false,
     "development": true
   },
@@ -1496,6 +1856,54 @@
     "development": false
   },
   {
+    "name": "escape-string-regexp",
+    "version": "4.0.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/escape-string-regexp/v/4.0.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "eslint",
+    "version": "10.17.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/eslint/v/10.17.0",
+    "direct": true,
+    "development": true
+  },
+  {
+    "name": "eslint-plugin-compat",
+    "version": "7.0.2",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/eslint-plugin-compat/v/7.0.2",
+    "direct": true,
+    "development": true
+  },
+  {
+    "name": "eslint-scope",
+    "version": "9.1.3",
+    "license": "BSD-2-Clause",
+    "url": "https://www.npmjs.com/package/eslint-scope/v/9.1.3",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "eslint-visitor-keys",
+    "version": "3.4.3",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/eslint-visitor-keys/v/3.4.3",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "eslint-visitor-keys",
+    "version": "5.0.1",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/eslint-visitor-keys/v/5.0.1",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "esm",
     "version": "3.2.25",
     "license": "MIT",
@@ -1504,10 +1912,42 @@
     "development": false
   },
   {
+    "name": "espree",
+    "version": "11.2.0",
+    "license": "BSD-2-Clause",
+    "url": "https://www.npmjs.com/package/espree/v/11.2.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "esquery",
+    "version": "1.7.0",
+    "license": "BSD-3-Clause",
+    "url": "https://www.npmjs.com/package/esquery/v/1.7.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "estraverse",
+    "version": "5.3.0",
+    "license": "BSD-2-Clause",
+    "url": "https://www.npmjs.com/package/estraverse/v/5.3.0",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "estree-walker",
     "version": "3.0.3",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/estree-walker/v/3.0.3",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "esutils",
+    "version": "2.0.3",
+    "license": "BSD-2-Clause",
+    "url": "https://www.npmjs.com/package/esutils/v/2.0.3",
     "direct": false,
     "development": true
   },
@@ -1568,6 +2008,22 @@
     "development": false
   },
   {
+    "name": "fast-json-stable-stringify",
+    "version": "2.1.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/fast-json-stable-stringify/v/2.1.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "fast-levenshtein",
+    "version": "2.0.6",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/fast-levenshtein/v/2.0.6",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "fast-png",
     "version": "6.4.0",
     "license": "MIT",
@@ -1608,12 +2064,44 @@
     "development": false
   },
   {
+    "name": "file-entry-cache",
+    "version": "11.1.5",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/file-entry-cache/v/11.1.5",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "finalhandler",
     "version": "2.1.1",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/finalhandler/v/2.1.1",
     "direct": false,
     "development": false
+  },
+  {
+    "name": "find-up",
+    "version": "5.0.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/find-up/v/5.0.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "flat-cache",
+    "version": "6.1.23",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/flat-cache/v/6.1.23",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "flatted",
+    "version": "3.6.1",
+    "license": "ISC",
+    "url": "https://www.npmjs.com/package/flatted/v/3.6.1",
+    "direct": false,
+    "development": true
   },
   {
     "name": "font-family-papandreou",
@@ -1696,6 +2184,22 @@
     "development": false
   },
   {
+    "name": "glob-parent",
+    "version": "6.0.2",
+    "license": "ISC",
+    "url": "https://www.npmjs.com/package/glob-parent/v/6.0.2",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "globals",
+    "version": "15.15.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/globals/v/15.15.0",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "gopd",
     "version": "1.2.0",
     "license": "MIT",
@@ -1720,6 +2224,14 @@
     "development": true
   },
   {
+    "name": "hashery",
+    "version": "1.5.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/hashery/v/1.5.1",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "hasown",
     "version": "2.0.4",
     "license": "MIT",
@@ -1734,6 +2246,22 @@
     "url": "https://www.npmjs.com/package/hono/v/4.13.16",
     "direct": false,
     "development": false
+  },
+  {
+    "name": "hookified",
+    "version": "1.15.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/hookified/v/1.15.1",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "hookified",
+    "version": "2.2.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/hookified/v/2.2.0",
+    "direct": false,
+    "development": true
   },
   {
     "name": "html-to-image",
@@ -1766,6 +2294,22 @@
     "url": "https://www.npmjs.com/package/iconv-lite/v/0.7.3",
     "direct": false,
     "development": false
+  },
+  {
+    "name": "ignore",
+    "version": "5.3.2",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/ignore/v/5.3.2",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "imurmurhash",
+    "version": "0.1.4",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/imurmurhash/v/0.1.4",
+    "direct": false,
+    "development": true
   },
   {
     "name": "inherits",
@@ -1806,6 +2350,22 @@
     "url": "https://www.npmjs.com/package/is-any-array/v/3.0.0",
     "direct": false,
     "development": false
+  },
+  {
+    "name": "is-extglob",
+    "version": "2.1.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/is-extglob/v/2.1.1",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "is-glob",
+    "version": "4.0.3",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/is-glob/v/4.0.3",
+    "direct": false,
+    "development": true
   },
   {
     "name": "is-promise",
@@ -1849,6 +2409,14 @@
   },
   {
     "name": "json-schema-traverse",
+    "version": "0.4.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/json-schema-traverse/v/0.4.1",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "json-schema-traverse",
     "version": "1.0.0",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/json-schema-traverse/v/1.0.0",
@@ -1862,6 +2430,14 @@
     "url": "https://www.npmjs.com/package/json-schema-typed/v/8.0.2",
     "direct": false,
     "development": false
+  },
+  {
+    "name": "json-stable-stringify-without-jsonify",
+    "version": "1.0.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/json-stable-stringify-without-jsonify/v/1.0.1",
+    "direct": false,
+    "development": true
   },
   {
     "name": "json5",
@@ -1886,6 +2462,38 @@
     "url": "https://www.npmjs.com/package/katex/v/0.19.1",
     "direct": true,
     "development": false
+  },
+  {
+    "name": "keyv",
+    "version": "5.6.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/keyv/v/5.6.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "levn",
+    "version": "0.4.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/levn/v/0.4.1",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "locate-path",
+    "version": "6.0.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/locate-path/v/6.0.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "lodash.memoize",
+    "version": "4.1.2",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/lodash.memoize/v/4.1.2",
+    "direct": false,
+    "development": true
   },
   {
     "name": "lru-cache",
@@ -1926,6 +2534,14 @@
     "url": "https://www.npmjs.com/package/mathjax-full/v/3.2.1",
     "direct": true,
     "development": false
+  },
+  {
+    "name": "mdn-data",
+    "version": "2.38.1",
+    "license": "CC0-1.0",
+    "url": "https://www.npmjs.com/package/mdn-data/v/2.38.1",
+    "direct": false,
+    "development": true
   },
   {
     "name": "media-typer",
@@ -2000,6 +2616,14 @@
     "development": false
   },
   {
+    "name": "minimatch",
+    "version": "11.0.13",
+    "license": "BlueOak-1.0.0",
+    "url": "https://www.npmjs.com/package/minimatch/v/11.0.13",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "mj-context-menu",
     "version": "0.6.1",
     "license": "Apache-2.0",
@@ -2056,6 +2680,14 @@
     "development": true
   },
   {
+    "name": "natural-compare",
+    "version": "1.4.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/natural-compare/v/1.4.0",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "negotiator",
     "version": "1.1.0",
     "license": "MIT",
@@ -2065,9 +2697,9 @@
   },
   {
     "name": "node-releases",
-    "version": "2.0.62",
+    "version": "2.0.69",
     "license": "MIT",
-    "url": "https://www.npmjs.com/package/node-releases/v/2.0.62",
+    "url": "https://www.npmjs.com/package/node-releases/v/2.0.69",
     "direct": false,
     "development": true
   },
@@ -2112,6 +2744,30 @@
     "development": false
   },
   {
+    "name": "optionator",
+    "version": "0.9.4",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/optionator/v/0.9.4",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "p-limit",
+    "version": "3.1.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/p-limit/v/3.1.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "p-locate",
+    "version": "5.0.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/p-locate/v/5.0.0",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "pako",
     "version": "2.2.0",
     "license": "(MIT AND Zlib)",
@@ -2126,6 +2782,14 @@
     "url": "https://www.npmjs.com/package/parseurl/v/1.3.3",
     "direct": false,
     "development": false
+  },
+  {
+    "name": "path-exists",
+    "version": "4.0.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/path-exists/v/4.0.0",
+    "direct": false,
+    "development": true
   },
   {
     "name": "path-key",
@@ -2192,12 +2856,36 @@
     "development": true
   },
   {
+    "name": "prelude-ls",
+    "version": "1.2.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/prelude-ls/v/1.2.1",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "proxy-addr",
     "version": "2.0.8",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/proxy-addr/v/2.0.8",
     "direct": false,
     "development": false
+  },
+  {
+    "name": "punycode",
+    "version": "2.3.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/punycode/v/2.3.1",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "qified",
+    "version": "0.10.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/qified/v/0.10.1",
+    "direct": false,
+    "development": true
   },
   {
     "name": "qs",
@@ -2316,6 +3004,14 @@
     "version": "6.3.1",
     "license": "ISC",
     "url": "https://www.npmjs.com/package/semver/v/6.3.1",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "semver",
+    "version": "7.8.6",
+    "license": "ISC",
+    "url": "https://www.npmjs.com/package/semver/v/7.8.6",
     "direct": false,
     "development": true
   },
@@ -2528,11 +3224,27 @@
     "development": false
   },
   {
+    "name": "ts-api-utils",
+    "version": "2.5.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/ts-api-utils/v/2.5.0",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "tsx",
     "version": "4.23.15",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/tsx/v/4.23.15",
     "direct": true,
+    "development": true
+  },
+  {
+    "name": "type-check",
+    "version": "0.4.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/type-check/v/0.4.0",
+    "direct": false,
     "development": true
   },
   {
@@ -2569,9 +3281,17 @@
   },
   {
     "name": "update-browserslist-db",
-    "version": "1.3.4",
+    "version": "1.4.0",
     "license": "MIT",
-    "url": "https://www.npmjs.com/package/update-browserslist-db/v/1.3.4",
+    "url": "https://www.npmjs.com/package/update-browserslist-db/v/1.4.0",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "uri-js",
+    "version": "4.4.1",
+    "license": "BSD-2-Clause",
+    "url": "https://www.npmjs.com/package/uri-js/v/4.4.1",
     "direct": false,
     "development": true
   },
@@ -2640,6 +3360,14 @@
     "development": false
   },
   {
+    "name": "word-wrap",
+    "version": "1.2.5",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/word-wrap/v/1.2.5",
+    "direct": false,
+    "development": true
+  },
+  {
     "name": "wrappy",
     "version": "1.0.2",
     "license": "ISC",
@@ -2660,6 +3388,14 @@
     "version": "3.1.1",
     "license": "ISC",
     "url": "https://www.npmjs.com/package/yallist/v/3.1.1",
+    "direct": false,
+    "development": true
+  },
+  {
+    "name": "yocto-queue",
+    "version": "0.1.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/yocto-queue/v/0.1.0",
     "direct": false,
     "development": true
   },

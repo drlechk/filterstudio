@@ -37,6 +37,8 @@ jobs:
           [[ "${tag#v}" == "$version" ]]
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - run: npm ci
+      - name: Check browser compatibility
+        run: npm run check:compat
       - run: npm test
       - run: npm run build:standalone
       - run: npm run test:standalone

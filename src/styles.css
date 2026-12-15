@@ -2309,11 +2309,13 @@ h1 {
   font-size: 1.15em;
   vertical-align: -0.033em;
 }
+@supports (resize: vertical) {
+  .latex-code { resize: vertical; }
+}
 .latex-code {
   display: block;
   width: 100%;
   height: 95px;
-  resize: vertical;
   background: var(--code-bg);
   color: var(--text-muted);
   font: 12px/1.6 var(--font-mono);

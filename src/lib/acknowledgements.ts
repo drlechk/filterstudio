@@ -1,5 +1,6 @@
 export const acknowledgementGroups = [
   { id: "browser", de: "Oberfläche und Schriften", en: "Interface and fonts" },
+  { id: "audio", de: "Lokale Audiodecoder", en: "Local audio decoders" },
   { id: "server", de: "API und MCP-Server", en: "API and MCP server" },
   { id: "development", de: "Entwicklung und Tests", en: "Development and testing" },
 ] as const;
@@ -22,6 +23,7 @@ export const referenceLibraries = [
 
 /** Direct dependencies are grouped by upstream project; the complete inventory comes from the lockfile. */
 export const acknowledgements: ProjectCredit[] = [
+  { name: "audiojs / decode", group: "audio", packages: ["@audio/decode-aiff", "@audio/decode-amr", "@audio/decode-caf", "@audio/decode-gsm", "@audio/decode-mpc", "@audio/decode-tta", "@audio/decode-wav", "@audio/decode-wavpack"], url: "https://audio.js.org/modules/decode/", source: "https://github.com/audiojs/decode", de: "Lokale Wiedergabe zusätzlicher Audioformate, wenn der Browser sie nicht direkt öffnen kann.", en: "Local playback of additional audio formats when the browser cannot open them directly." },
   { name: "React & React DOM", group: "browser", packages: ["react", "react-dom"], url: "https://react.dev/", source: "https://github.com/react/react", de: "Komponenten, Zustandsverwaltung und Darstellung der Oberfläche.", en: "Components, application state and interface rendering." },
   { name: "React Flow / xyflow", group: "browser", packages: ["@xyflow/react"], url: "https://reactflow.dev/", source: "https://github.com/xyflow/xyflow", de: "Interaktiver Schaltungseditor mit Knoten, Verbindungen, Zoom und Verschieben.", en: "Interactive circuit editor with nodes, connections, zooming and panning." },
   { name: "KaTeX", group: "browser", packages: ["katex"], url: "https://katex.org/", source: "https://github.com/KaTeX/KaTeX", de: "Darstellung mathematischer Formeln und Matrizen.", en: "Typesetting mathematical formulas and matrices." },
@@ -42,6 +44,11 @@ export const acknowledgements: ProjectCredit[] = [
   { name: "Vite & React plugin", group: "development", packages: ["vite", "@vitejs/plugin-react"], url: "https://vite.dev/", source: "https://github.com/vitejs/vite", de: "Entwicklungsserver, React-Aktualisierung und Produktions-Build der Weboberfläche.", en: "Development server, React refresh and production build of the browser app." },
   { name: "esbuild", group: "development", packages: ["esbuild"], url: "https://esbuild.github.io/", source: "https://github.com/evanw/esbuild", de: "Bündelung des HTTP-Servers und der stdio-MCP-Anbindung.", en: "Bundling the HTTP server and stdio MCP bridge." },
   { name: "tsx", group: "development", packages: ["tsx"], url: "https://tsx.hirok.io/", source: "https://github.com/privatenumber/tsx", de: "Ausführung von TypeScript im Entwicklungsserver und in Hilfsskripten.", en: "Running TypeScript in the development server and utility scripts." },
+  { name: "Browserslist", group: "development", packages: ["browserslist"], url: "https://browsersl.ist/", source: "https://github.com/browserslist/browserslist", de: "Zielbrowser für die statische Kompatibilitätsprüfung.", en: "Browser targets for static compatibility checks." },
+  { name: "ESLint", group: "development", packages: ["eslint"], url: "https://eslint.org/", source: "https://github.com/eslint/eslint", de: "Statische Prüfung der Browser-Kompatibilität.", en: "Static browser compatibility checks." },
+  { name: "ESLint CSS", group: "development", packages: ["@eslint/css"], url: "https://eslint.org/docs/latest/use/languages/css", source: "https://github.com/eslint/css", de: "CSS-Kompatibilität nach Web Platform Baseline.", en: "CSS compatibility against Web Platform Baseline." },
+  { name: "typescript-eslint", group: "development", packages: ["@typescript-eslint/parser"], url: "https://typescript-eslint.io/", source: "https://github.com/typescript-eslint/typescript-eslint", de: "TypeScript- und TSX-Parser für ESLint.", en: "TypeScript and TSX parser for ESLint." },
+  { name: "eslint-plugin-compat", group: "development", packages: ["eslint-plugin-compat"], url: "https://www.npmjs.com/package/eslint-plugin-compat", source: "https://github.com/amilajack/eslint-plugin-compat", de: "Prüfung der Web- und JavaScript-APIs gegen die Zielbrowser.", en: "Web and JavaScript API checks for the target browsers." },
   { name: "Playwright", group: "development", packages: ["playwright-core"], url: "https://playwright.dev/", source: "https://github.com/microsoft/playwright", de: "Browserprüfung der Standalone-Datei ohne Netzwerk.", en: "Offline browser checks for the standalone release." },
   { name: "Vitest", group: "development", packages: ["vitest"], url: "https://vitest.dev/", source: "https://github.com/vitest-dev/vitest", de: "Tests der Filterberechnung, Projekte und Schnittstellen.", en: "Tests for filter calculations, projects and integrations." },
   { name: "Supertest", group: "development", packages: ["supertest"], url: "https://github.com/forwardemail/supertest", source: "https://github.com/forwardemail/supertest", de: "HTTP-Integrationstests der REST-Endpunkte und der Swagger-Auslieferung.", en: "HTTP integration tests for REST endpoints and Swagger delivery." },

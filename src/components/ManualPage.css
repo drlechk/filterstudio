@@ -407,7 +407,10 @@ body:has(.manual-shot dialog[open]) {
   margin: 10px 0;
   color: var(--text);
 }
-.manual-practice li::marker,
+.manual-practice li::marker {
+  font-weight: 750;
+  color: var(--accent-text);
+}
 .manual-practice strong {
   font-weight: 750;
   color: var(--accent-text);

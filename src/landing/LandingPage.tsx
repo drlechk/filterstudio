@@ -16,6 +16,7 @@ import {
   Network,
   SlidersHorizontal,
   Sun,
+  Waypoints,
   X,
 } from "lucide-react";
 import { usePreferences } from "../lib/preferences";
@@ -28,6 +29,7 @@ const images = import.meta.glob<string>("./screens/*.webp", {
 });
 const views = {
   analog: CircuitBoard,
+  iir: Waypoints,
   wdf: Network,
   play: GitFork,
   water: Layers,
@@ -35,7 +37,7 @@ const views = {
   layers: SlidersHorizontal,
 };
 type View = keyof typeof views;
-type Shot = View | "water-chart" | "spectro-chart" | "fir" | "report";
+type Shot = View | "water-chart" | "spectro-chart" | "fir" | "fir-impulse" | "report";
 
 function Logo() {
   return (
@@ -101,6 +103,7 @@ function Header() {
         <nav aria-label={t("Hauptnavigation", "Main navigation")}>
           <a href="#learn">{t("Lernen", "Learn")}</a>
           <a href="#develop">{t("Entwickeln", "Develop")}</a>
+          <a href="#iir-fir">IIR/FIR</a>
           <a href="#measure">{t("Messen", "Measure")}</a>
           <a href="#export">Export</a>
           <StudioLink destination="manual">
@@ -200,9 +203,27 @@ function Screenshot({ name, alt, eager = false }: { name: Shot; alt: string; eag
 
 function Gallery() {
   const { t } = usePreferences();
-  const [view, setView] = useState<View>("analog");
+  const [view, setView] = useState<View>(() => globalThis.location?.hash === "#iir-fir" ? "iir" : "analog");
+  const [filter, setFilter] = useState<"iir" | "fir-impulse">("iir");
+  useEffect(() => {
+    function openDigitalFilters() {
+      if (location.hash === "#iir-fir") {
+        setView("iir");
+        setFilter("iir");
+      }
+    }
+    window.addEventListener("hashchange", openDigitalFilters);
+    return () => window.removeEventListener("hashchange", openDigitalFilters);
+  }, []);
+  function selectView(key: View) {
+    if (location.hash === "#iir-fir" && key !== "iir") {
+      history.replaceState(history.state, "", location.pathname + location.search);
+    }
+    setView(key);
+  }
   const labels: Record<View, string> = {
     analog: t("Analoge Filter", "Analog filters"),
+    iir: "IIR/FIR",
     wdf: "WDF",
     play: "Digital Playground",
     water: t("Wasserfall", "Waterfall"),
@@ -210,12 +231,12 @@ function Gallery() {
     layers: "Mixer & A/B",
   };
   return (
-    <div className="gallery">
+    <div className="gallery" id="iir-fir">
       <div className="tabs" role="group" aria-label={t("Studioansichten", "Studio views")}>
         {(Object.keys(views) as View[]).map((key) => {
           const Icon = views[key];
           return (
-            <button key={key} aria-pressed={key === view} onClick={() => setView(key)}>
+            <button key={key} aria-pressed={key === view} onClick={() => selectView(key)}>
               <Icon />
               {labels[key]}
             </button>
@@ -223,7 +244,25 @@ function Gallery() {
         })}
       </div>
       <div className="frame">
-        <Screenshot name={view} alt={labels[view]} eager />
+        {view === "iir" ? (
+          <>
+            <div className="filter-views" role="group" aria-label={t("Digitalfilter", "Digital filters")}>
+              <button aria-pressed={filter === "iir"} onClick={() => setFilter("iir")}>
+                {t("IIR · Pole und Nullstellen", "IIR · Poles and zeros")}
+              </button>
+              <button aria-pressed={filter === "fir-impulse"} onClick={() => setFilter("fir-impulse")}>
+                {t("FIR · Impulsantwort", "FIR · Impulse response")}
+              </button>
+            </div>
+            <Screenshot
+              name={filter}
+              alt={filter === "iir"
+                ? t("IIR-Tiefpass mit Biquad-Kaskade und Pol-Nullstellen-Diagramm", "IIR low-pass filter with a biquad cascade and pole-zero plot")
+                : t("FIR-Tiefpass mit Verzögerungskette und Impulsantwort", "FIR low-pass filter with a delay line and impulse response")}
+              eager
+            />
+          </>
+        ) : <Screenshot name={view} alt={labels[view]} eager />}
       </div>
     </div>
   );
@@ -318,8 +357,8 @@ function Measurements() {
           </p>
           <p>
             {t(
-              "Nutze auch Mikrofon, Audiodatei oder MP3/AAC-Stream als Quelle. Speichere Messungen als CSV oder PNG.",
-              "Try a microphone, audio file or MP3/AAC stream as your source. Save your measurements as CSV or PNG.",
+              "Öffne deine eigene Audiodatei, etwa WAV, MP3, FLAC oder AIFF. Sie bleibt im Browser und wird nicht hochgeladen. Du kannst auch ein Mikrofon oder einen MP3/AAC-Stream verwenden und Messungen als CSV oder PNG speichern.",
+              "Open your own audio file, such as WAV, MP3, FLAC or AIFF. It stays in your browser with no server upload. You can also use a microphone or MP3/AAC stream and save measurements as CSV or PNG.",
             )}
           </p>
         </div>
