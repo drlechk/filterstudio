@@ -7,7 +7,7 @@
     <script>
       (() => {
         const query = new URLSearchParams(location.search);
-        const studio = query.has("studio") || query.has("manual")
+        const studio = document.documentElement.dataset.standalone !== undefined || query.has("studio") || query.has("manual")
           || location.hash.startsWith("#acknowledgements")
           || location.hash.startsWith("#analyzer/")
           || new URLSearchParams(location.hash.slice(1)).has("canvas")

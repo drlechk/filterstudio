@@ -1017,7 +1017,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
   }), [approximation, project.settings, title, matchesPrototype]);
   async function exportReport(format: "tex" | "pdf") {
     setShowExport(false);
-    const source = simulating && project.digital ? { design: tunedBlock?.digital ?? project.digital } : digitalExportRef.current;
+    const source = simulating && project.digital ? { design: tunedBlock?.digital ?? project.digital, status: tunedBlock?.digital ? "Live" : undefined } : digitalExportRef.current;
     if (!playground && (project.digital ? !source : !analysis)) return setToast(t("Kein gültiger Entwurf zum Exportieren.", "No valid design to export."));
     setExportingReport(true);
     try {
@@ -2129,7 +2129,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
       <header className="app-header">
         <a
           className="brand"
-          href="./"
+          href={import.meta.env.MODE === "standalone" ? "?studio" : "./"}
           aria-label={t("Filterstudio Startseite", "Filterstudio home")}
         >
           <span className="brand-mark">

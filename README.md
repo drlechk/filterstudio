@@ -9,6 +9,8 @@ Filterstudio is a browser lab for learning how filters work and designing your o
 - **Measure the response.** Layer signals, run a sweep and compare input and output in the spectrum, spectrogram or waterfall.
 - **Keep your work.** Save editable projects as JSON and export reports for study or publication. See a 5 kHz Butterworth example in [PDF](public/examples/reports/Butterworth-5kHz-en.pdf) or [LaTeX](public/examples/reports/Butterworth-5kHz-en.tex).
 
+**[Download the offline edition](https://github.com/drlechk/filterstudio/releases/latest)** · Save the file named `FilterStudio-<version>.html` and double-click it to open the editor. The manual, examples and exporters are included. No installation or local server is needed.
+
 ## Start here
 
 | I want to… | Read |

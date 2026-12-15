@@ -2176,6 +2176,14 @@
     "development": false
   },
   {
+    "name": "playwright-core",
+    "version": "1.66.0",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/playwright-core/v/1.66.0",
+    "direct": true,
+    "development": true
+  },
+  {
     "name": "postcss",
     "version": "8.5.32",
     "license": "MIT",

@@ -418,8 +418,8 @@ function Runner({
   }, [active, editingBank, bank, group.bankTuning, onBankTuning, switchTarget]);
   const { model, transfer: analysis } = tuning.compiled;
   // Share the actual auditioned block without committing temporary settings.
-  const tuned = active && !visible && !bank && tuning.compiled !== base ? tuning.compiled.paths[0]?.chain[0] : undefined;
-  useEffect(() => {
+  const tuned = active && targetId === 'filter' && tuning.enabled ? tuning.compiled.paths[0]?.chain[0] : undefined;
+  useLayoutEffect(() => {
     if (!tuned?.digital) return;
     onTunedBlock(tuned);
     return () => onTunedBlock(undefined);

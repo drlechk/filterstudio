@@ -276,6 +276,7 @@ Generated from `package-lock.json` by `npm run acknowledgements`. Versions and l
 | [picocolors](https://www.npmjs.com/package/picocolors/v/1.1.1) | 1.1.1 | Transitive | Development | ISC |
 | [picomatch](https://www.npmjs.com/package/picomatch/v/4.0.7) | 4.0.7 | Transitive | Development | MIT |
 | [pkce-challenge](https://www.npmjs.com/package/pkce-challenge/v/5.0.1) | 5.0.1 | Transitive | Runtime / shared | MIT |
+| [playwright-core](https://www.npmjs.com/package/playwright-core/v/1.66.0) | 1.66.0 | Direct | Development | Apache-2.0 |
 | [postcss](https://www.npmjs.com/package/postcss/v/8.5.32) | 8.5.32 | Transitive | Development | MIT |
 | [proxy-addr](https://www.npmjs.com/package/proxy-addr/v/2.0.8) | 2.0.8 | Transitive | Runtime / shared | MIT |
 | [qs](https://www.npmjs.com/package/qs/v/6.17.1) | 6.17.1 | Transitive | Runtime / shared | BSD-3-Clause |

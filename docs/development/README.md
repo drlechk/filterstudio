@@ -31,6 +31,19 @@ For a focused run, pass a test file to Vitest through npm.
 npm run test -- src/landing/LandingPage.test.tsx
 ```
 
+## Build the standalone HTML
+
+```sh
+npm run build:standalone
+npm run test:standalone
+```
+
+Open `dist-standalone/FilterStudio-<version>.html` directly in a modern desktop browser. This build starts in Composer. It embeds the editor, styles, fonts, audio processor, manual screenshots, example files, PDF and LaTeX samples, license and attribution. Live radio, online references and optional server integrations need their usual connections. Browser permissions still apply to microphone input, downloads and popups.
+
+The browser test uses an installed Google Chrome, or a Chromium executable specified via `CHROME_PATH`. It opens the file with networking disabled, checks detached views, playback, PDF generation and the bilingual manual, then tests live FIR and IIR updates with a pending mask.
+
+The [standalone release workflow](../../.github/workflows/standalone.yml) runs when a GitHub release is published. It verifies the tag against `package.json`, runs the test suite, builds the HTML and uploads the tested file to that release. Only the upload job has write access. For a same-version refresh, use **Actions → Publish standalone Filterstudio → Run workflow** on the desired branch. The manual run updates the HTML asset on the existing `v<version>` release. It leaves the tag and other assets unchanged.
+
 ## Contribute a change
 
 1. Fork the repository if you need a writable remote. Clone your fork in place of the URL above, then create a branch with `git switch -c improve-sweep-plot`.

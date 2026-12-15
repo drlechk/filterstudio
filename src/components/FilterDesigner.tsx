@@ -519,14 +519,12 @@ export default function FilterDesigner(props: Props) {
     }
   }, [mask, design]);
   const pending = !!mask && !preview.applied;
-  const tuned = !bank && design && props.tunedBlock?.digital?.kind === design.kind ? props.tunedBlock : undefined;
-  const liveAnalysis = useMemo(() => tuned?.digital && {
-    ...signalAnalysis(tuned.transfer), fRef: digitalReference(tuned.digital),
-  }, [tuned]);
-  // Unapplied design edits keep their own preview. The live curve can be
-  // compared with the mask whenever both use the same sampling rate.
-  const compareLive = !!liveAnalysis && tuned?.digital?.sampleRate === mask?.sampleRate;
-  const live = pending ? undefined : tuned;
+  const live = !bank && design && props.tunedBlock?.digital?.kind === design.kind ? props.tunedBlock : undefined;
+  const liveAnalysis = useMemo(() => live?.digital && {
+    ...signalAnalysis(live.transfer), fRef: digitalReference(live.digital),
+  }, [live]);
+  // The mask retains its draft. Every other view and export follows the auditioned block.
+  const compareLive = !!liveAnalysis && live?.digital?.sampleRate === mask?.sampleRate;
   const nyquist = (live?.digital?.sampleRate ?? mask?.sampleRate ?? rate ?? 48000) / 2;
   const max = span && span.max <= nyquist ? span.max : nyquist;
   const min =
@@ -541,7 +539,7 @@ export default function FilterDesigner(props: Props) {
   const analysis = live ? liveAnalysis : mask ? preview.analysis : result.branches?.[selection] ?? result.analysis;
   const band = active && bandDesign(active) ? { lower: active.cutoff, upper: active.upper } : undefined;
   const center = active ? digitalReference(active) : -1;
-  const status = pending ? t('Vorschau', 'Preview') : live || liveBank ? 'Live' : undefined;
+  const status = live || liveBank ? 'Live' : pending ? t('Vorschau', 'Preview') : undefined;
   const { exportRef } = props;
   useLayoutEffect(() => {
     if (!exportRef) return;
@@ -624,7 +622,7 @@ export default function FilterDesigner(props: Props) {
               onChange={spec => setDraft({ ...mask, spec })}
               {...scales} {...{ normalized, onNormalizedChange }} />
         )}
-        {currentView !== 'tolerance' && (preview.error || result.error) &&
+        {currentView !== 'tolerance' && !live && (preview.error || result.error) &&
           <p role="alert">{translate(preview.error ?? result.error!)}</p>}
         {currentView === 'response' && analysis && (
           <div className="response-content">

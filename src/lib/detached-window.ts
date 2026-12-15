@@ -1,14 +1,27 @@
 export type Destination = 'window' | 'tab';
 
+// Local files have opaque origins. A second file navigation would isolate the
+// popup from the live session. Capture the static shell before React mounts
+// and start it in a blank child that inherits the opener's origin.
+const localShell = import.meta.env.MODE === 'standalone' && location.protocol === 'file:'
+  ? document.documentElement.cloneNode(true) as HTMLElement : null;
+
 // Keep the opener for the same-origin live session. Call synchronously from
 // the menu click so the browser still has the user's activation.
 export function openDetachedView(url: string, destination: Destination, width: number, height: number) {
-  if (destination === 'tab') return window.open(url, '_blank');
-  return window.open(
-    url,
+  const target = localShell ? 'about:blank' : url;
+  const child = destination === 'tab' ? window.open(target, '_blank') : window.open(
+    target,
     'filterstudio-' + crypto.randomUUID(),
     `popup=yes,width=${width},height=${height},toolbar=no,menubar=no,resizable=yes,scrollbars=yes`,
   );
+  if (localShell && child) {
+    child.document.open();
+    child.document.write('<!doctype html>' + localShell.outerHTML);
+    child.document.close();
+    child.location.hash = new URL(url).hash;
+  }
+  return child;
 }
 
 // Composer keeps one copy per view and destination. Analyzer windows have

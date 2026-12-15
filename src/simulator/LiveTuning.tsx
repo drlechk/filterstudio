@@ -129,7 +129,7 @@ export function useLiveTuning(base: Compiled, bank?: FilterBank) {
       setAdjustment(restored);
     }
   }
-  if (!target) return { compiled, toggle: null, panel: null, picker: null, frequency: undefined, bankTuning };
+  if (!target) return { compiled, enabled: false, toggle: null, panel: null, picker: null, frequency: undefined, bankTuning };
   const frequency = current?.frequencies.get(target.key) ?? target.reference;
   const stage = compiled.paths[target.path].chain[target.index];
   const model = stage.model;
@@ -209,5 +209,5 @@ export function useLiveTuning(base: Compiled, bank?: FilterBank) {
       </details>}
     </div>
   );
-  return { compiled, toggle, panel, picker, frequency, bankTuning };
+  return { compiled, enabled, toggle, panel, picker, frequency, bankTuning };
 }

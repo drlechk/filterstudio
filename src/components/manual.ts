@@ -36,6 +36,20 @@ export function manual(t: Translator): Chapter[] {
       title: t('Projekte und Navigation', 'Projects and navigation'),
       entries: [
         [
+          t('Im Browser oder offline starten', 'Start online or offline'),
+          t(
+            'Auf der Website führt Studio öffnen direkt in den Composer. Für den Offline-Betrieb lade unter Releases auf GitHub die Datei FilterStudio mit Versionsnummer und Endung .html herunter. Öffne sie per Doppelklick im Browser. Handbuch, Beispiele, Schriften, Signalverarbeitung und Export sind eingebettet. Für Internetradio und externe Links brauchst du weiterhin Internet. Das statische ZIP ist für einen Webserver gedacht.',
+            'On the website, Open studio takes you to Composer. To work offline, download the versioned FilterStudio .html file from GitHub Releases. Double-click the file to open it in your browser. The manual, examples, fonts, audio processor and exports are built in. Internet radio and external links still need a connection. The static ZIP is for web hosting.',
+          ),
+        ],
+        [
+          t('Das Handbuch nutzen', 'Use this manual'),
+          t(
+            'Grundlagen öffnet dieses Handbuch in einem neuen Tab. Gib einen Suchbegriff wie „750“ oder „Mittelwert“ ein, um Kapitel und Versuche zu finden. Klicke ein Bild an und wähle Originalgröße. Mit Esc schließt du die Ansicht. Über Drucken kannst du das ganze Handbuch als PDF sichern, wenn dein Browser dies anbietet.',
+            'Fundamentals opens this manual in a separate tab. Search for a value such as “750” or a term such as “average” to find chapters and experiments. Click a screenshot and choose Actual size. Press Escape to close it. Use Print to save the complete manual as PDF if your browser supports it.',
+          ),
+        ],
+        [
           t('Arbeitsbereiche', 'Work areas'),
           t(
             'Composer entwirft einen Filter. Filterbank verbindet fertige Entwürfe. Simulator speist Signale ein und vergleicht Ein- und Ausgang. Der Schalter oben links im Composer wählt Analog · WDF, IIR oder FIR. Lege für unabhängige Varianten je einen eigenen Projekt-Tab an.',
@@ -54,6 +68,26 @@ export function manual(t: Translator): Chapter[] {
           t(
             'Die Kopfzeile schaltet zwischen Deutsch und Englisch sowie hellem und dunklem Design um. Anzeigeeinheiten ändern den dargestellten Zahlenwert. Die Datei enthält Frequenzen in Hz und Bauteilwerte in Ω, H und F. Bestätige eine Eingabe mit Enter oder verlasse das Feld.',
             'Use the header to switch between German and English and light and dark themes. Display units change the number you see. Files store frequencies in Hz and components in Ω, H and F. Press Enter or leave a field to apply an edit.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'examples',
+      title: t('Beispielprojekte öffnen', 'Open example projects'),
+      entries: [
+        [
+          t('Ein Projekt laden', 'Load a project'),
+          t(
+            'Lade eine JSON-Datei aus der Liste herunter. Wechsle ins Studio und wähle oben Öffnen. Wähle die Datei aus deinem Download-Ordner. Sie erscheint in einem eigenen Projekt-Tab. Dein bisheriger Entwurf bleibt im anderen Tab erhalten.',
+            'Download a JSON file from the list. In the studio, choose Open in the header and pick the file from your Downloads folder. It opens in a separate project tab. Switch back to the original tab to keep working on your own design.',
+          ),
+        ],
+        [
+          t('Auf die Einheiten achten', 'Check the units'),
+          t(
+            'Die fünf Beispiele arbeiten bei 1 MHz. Nutze dafür die berechneten Kurven. Für einen Hörversuch stelle im Generator eine Frequenz in kHz ein, passe bei Bandfiltern auch die Bandbreite an und erzeuge die Schaltung neu.',
+            'The five examples use a 1 MHz reference. Explore them with the calculated plots. For listening, change the generator frequency to the audio range in kHz, scale the bandwidth too for a band design and generate the circuit again.',
           ),
         ],
       ],
@@ -267,34 +301,6 @@ export function manual(t: Translator): Chapter[] {
       title: t('IIR und FIR', 'IIR and FIR'),
       entries: [
         [
-          'Digital Playground',
-          t(
-            'Unter Analog/WDF, IIR und FIR öffnest du den Digital Playground. Wähle eine Vorlage oder ziehe Bausteine auf die leere Fläche. Verbinde den rechten Ausgang mit einem linken Eingang. Beim Subtrahierer wird der untere Eingang abgezogen. Klicke auf einen Multiplikator oder Divisor, um die Konstante zu ändern. Jede Rückkopplung braucht mindestens einen Verzögerer. Der Playground analysiert den Pfad zu y[n] mit bis zu 32 Verzögerern und zeigt H(z), Pole, Nullstellen, Frequenzgang und Impulsantwort. „Projekt speichern“ sichert auch unfertige Graphen. Wähle oben eine Quelle und drücke Start. Beim Wechsel in den Simulator bleibt der Graph ausgewählt. Unter „Simulation von“ kannst du das Ziel wechseln. Bei einer offenen Verbindung oder instabilen Rückkopplung läuft der letzte gültige Graph weiter, bis du die Schaltung korrigierst oder Stopp drückst.',
-            'Open Digital Playground below Analog/WDF, IIR and FIR. Load an example or drag blocks onto the empty canvas. Connect a right output to a left input. A subtractor subtracts the lower input. Click a multiplier or divider to edit its constant. Each feedback loop needs at least one delay. The Playground analyzes the path to y[n] with up to 32 delays and shows H(z), poles, zeros, frequency response and impulse response. Save project also saves unfinished graphs. Choose a source at the top and press Start. The graph stays selected when you open Simulator. Use Simulate to switch targets. If you disconnect a wire or introduce unstable feedback during playback, the last valid graph keeps playing until you fix it or press Stop.',
-          ),
-        ],
-        [
-          t('Graph ausrichten und bearbeiten', 'Arrange and edit the graph'),
-          t(
-            'Beim Einfügen und Verschieben rasten die Bausteine im Punktraster ein. „Ausrichten“ ordnet den Signalweg von links nach rechts an und führt die Rückkopplungen außen herum. Ein Punkt kennzeichnet eine Verzweigung, ein kleiner Bogen eine Kreuzung ohne Verbindung. Wähle einen Baustein oder eine Leitung und klicke unter dem Graphen auf „Auswahl löschen“ oder drücke Entf. „Graph leeren“ behält nur Ein- und Ausgang. Über „Rückgängig“ kannst du die vorherige Anordnung wiederherstellen.',
-            'Blocks snap to the dot grid when added or moved. Straighten graph arranges the signal path from left to right and routes feedback around the blocks. A dot marks a branch. A small bridge marks a crossing without a connection. Select a block or wire and click Delete selection below the graph or press Delete. Clear graph keeps only the input and output. Use Undo to restore the previous layout.',
-          ),
-        ],
-        [
-          t('PDF im Digital Playground', 'Digital Playground PDF'),
-          t(
-            '„Exportieren“ → „PDF exportieren“ speichert den Signalflussgraphen als Vektorgrafik. Bei einem vollständigen Signalweg enthält das PDF auch H(z), Betrag und Phase mit den gewählten Achsen, Impulsantwort, Pole, Nullstellen und Koeffizienten. Bei einem unvollständigen Graphen steht der Prüfhinweis unter der Zeichnung.',
-            'Choose Export → Export PDF to save the signal-flow graph as a vector drawing. A complete signal path also includes H(z), magnitude and phase with the selected scales, impulse response, poles, zeros and coefficients. For an incomplete graph, the report shows the diagnostic below the drawing.',
-          ),
-        ],
-        [
-          t('LaTeX und PDF', 'LaTeX and PDF'),
-          t(
-            'Klicke in der kleinen IIR-Kaskade auf ein Rechteck, um die Stufe im Detail zu sehen. „Exportieren“ erstellt für IIR und FIR ein Vektor-PDF oder eine bearbeitbare TikZ-Datei für pdfLaTeX. Der Export enthält den angezeigten Entwurf samt Signalfluss, Betrag, Phase und allen Koeffizienten. Eine gültige Vorschau hat Vorrang vor der Live-Abstimmung. IIR zeigt jede Stufe mit Polen und Nullstellen, FIR die ideale Folge, das Fenster und die Impulsantwort.',
-            'Click a rectangle in the small IIR cascade to inspect its stage. Export creates a vector PDF or an editable TikZ file for pdfLaTeX. It includes the displayed design, signal flow, magnitude, phase and all coefficients. A valid pending preview takes precedence over live tuning. IIR includes the poles and zeros of each stage. FIR includes the ideal sequence, window and impulse response.',
-          ),
-        ],
-        [
           t('Digitale Grenzfrequenzen', 'Digital cutoff frequencies'),
           t(
             'Wähle IIR oder FIR, dann Abtastrate, Filtertyp und Grenzfrequenzen. Beide Bandgrenzen müssen aufsteigend unter fₛ/2 liegen. Bei 48 kHz ist die Obergrenze 24 kHz. Die Diagramme aktualisieren sich nach einer gültigen Eingabe. Unter Koeffizienten findest du die berechneten Zahlenwerte.',
@@ -327,6 +333,60 @@ export function manual(t: Translator): Chapter[] {
           t(
             'Wähle eine ungerade Anzahl von 3 bis 1025 Koeffizienten und ein Hann-, Hamming- oder Blackman-Fenster. Die Fenster verändern Übergangsbreite und Nebenkeulen. Mehr Koeffizienten schärfen meist den Übergang und erhöhen die Verzögerung. Unter „Impulsantwort“ zeigt der gemeinsame Zeiger für jeden Index den idealen Wert, das Fenstergewicht und den normierten Koeffizienten. Bei 129 Taps beträgt die Gruppenlaufzeit (129 − 1)/2 = 64 Samples, also 1,33 ms bei 48 kHz.',
             'Choose an odd tap count from 3 to 1025 and a Hann, Hamming or Blackman window. Windows trade transition width against sidelobes. More taps usually sharpen the transition and add delay. At 129 taps the group delay is (129 − 1)/2 = 64 samples, or 1.33 ms at 48 kHz.',
+          ),
+        ],
+        [
+          t('LaTeX und PDF', 'LaTeX and PDF'),
+          t(
+            'Klicke in der kleinen IIR-Kaskade auf ein Rechteck, um die Stufe im Detail zu sehen. „Exportieren“ erstellt für IIR und FIR ein Vektor-PDF oder eine bearbeitbare TikZ-Datei für pdfLaTeX. Der Export enthält den angezeigten Entwurf samt Signalfluss, Betrag, Phase und allen Koeffizienten. Bei aktiver Live-Abstimmung enthält der Bericht den Live-Filter. Schalte die Abstimmung aus, um eine gültige Vorschau zu exportieren. IIR zeigt jede Stufe mit Polen und Nullstellen, FIR die ideale Folge, das Fenster und die Impulsantwort.',
+            'Click a rectangle in the small IIR cascade to inspect its stage. Export creates a vector PDF or an editable TikZ file for pdfLaTeX. It includes the displayed design, signal flow, magnitude, phase and all coefficients. With Live tuning on, the report uses the live filter. Switch it off to export a valid draft. IIR includes the poles and zeros of each stage. FIR includes the ideal sequence, window and impulse response.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'playground',
+      title: 'Digital Playground',
+      entries: [
+        [
+          t('Signalweg aufbauen', 'Build a signal path'),
+          t(
+            'Unter Analog/WDF, IIR und FIR öffnest du den Digital Playground. Wähle eine Vorlage oder ziehe Bausteine auf die leere Fläche. Verbinde den rechten Ausgang mit einem linken Eingang. Beim Subtrahierer wird der untere Eingang abgezogen. Klicke auf einen Multiplikator oder Divisor, um die Konstante zu ändern. Jede Rückkopplung braucht mindestens einen Verzögerer. Der Playground analysiert den Pfad zu y[n] mit bis zu 32 Verzögerern und zeigt H(z), Pole, Nullstellen, Frequenzgang und Impulsantwort. „Projekt speichern“ sichert auch unfertige Graphen. Wähle oben eine Quelle und drücke Start. Beim Wechsel in den Simulator bleibt der Graph ausgewählt. Unter „Simulation von“ kannst du das Ziel wechseln. Bei einer offenen Verbindung oder instabilen Rückkopplung läuft der letzte gültige Graph weiter, bis du die Schaltung korrigierst oder Stopp drückst.',
+            'Open Digital Playground below Analog/WDF, IIR and FIR. Load an example or drag blocks onto the empty canvas. Connect a right output to a left input. A subtractor subtracts the lower input. Click a multiplier or divider to edit its constant. Each feedback loop needs at least one delay. The Playground analyzes the path to y[n] with up to 32 delays and shows H(z), poles, zeros, frequency response and impulse response. Save project also saves unfinished graphs. Choose a source at the top and press Start. The graph stays selected when you open Simulator. Use Simulate to switch targets. If you disconnect a wire or introduce unstable feedback during playback, the last valid graph keeps playing until you fix it or press Stop.',
+          ),
+        ],
+        [
+          t('Graph ausrichten und bearbeiten', 'Arrange and edit the graph'),
+          t(
+            'Beim Einfügen und Verschieben rasten die Bausteine im Punktraster ein. „Ausrichten“ ordnet den Signalweg von links nach rechts an und führt die Rückkopplungen außen herum. Ein Punkt kennzeichnet eine Verzweigung, ein kleiner Bogen eine Kreuzung ohne Verbindung. Wähle einen Baustein oder eine Leitung und klicke unter dem Graphen auf „Auswahl löschen“ oder drücke Entf. „Graph leeren“ behält nur Ein- und Ausgang. Über „Rückgängig“ kannst du die vorherige Anordnung wiederherstellen.',
+            'Blocks snap to the dot grid when added or moved. Straighten graph arranges the signal path from left to right and routes feedback around the blocks. A dot marks a branch. A small bridge marks a crossing without a connection. Select a block or wire and click Delete selection below the graph or press Delete. Clear graph keeps only the input and output. Use Undo to restore the previous layout.',
+          ),
+        ],
+        [
+          t('PDF im Digital Playground', 'Digital Playground PDF'),
+          t(
+            '„Exportieren“ → „PDF exportieren“ speichert den Signalflussgraphen als Vektorgrafik. Bei einem vollständigen Signalweg enthält das PDF auch H(z), Betrag und Phase mit den gewählten Achsen, Impulsantwort, Pole, Nullstellen und Koeffizienten. Bei einem unvollständigen Graphen steht der Prüfhinweis unter der Zeichnung.',
+            'Choose Export → Export PDF to save the signal-flow graph as a vector drawing. A complete signal path also includes H(z), magnitude and phase with the selected scales, impulse response, poles, zeros and coefficients. For an incomplete graph, the report shows the diagnostic below the drawing.',
+          ),
+        ],
+      ],
+    },
+    {
+      id: 'feedback',
+      title: t('Rückkopplung und Stabilität', 'Feedback and stability'),
+      entries: [
+        [
+          t('Zustand und Verzögerung', 'State and delay'),
+          t(
+            'Ein z⁻¹-Block gibt beim nächsten Abtastschritt den aktuellen Eingangswert aus. So lässt sich der vorherige Ausgangswert für die nächste Berechnung verwenden. Eine Schleife ohne Verzögerung kann der Playground nicht in dieser Reihenfolge auswerten.',
+            'A z⁻¹ block outputs its current input one sample later. This lets you use the previous output to calculate the next one. A feedback loop without a delay has no such evaluation order in the Playground.',
+          ),
+        ],
+        [
+          t('Pol-Nullstellen-Diagramm', 'Pole-zero diagram'),
+          t(
+            'Der Kreis hat Radius eins. Für einen stabilen kausalen Filter müssen alle verbleibenden Pole innerhalb dieses Kreises liegen. Je näher ein Pol am Rand liegt, desto langsamer klingt sein Anteil an der Impulsantwort ab. Eine Nullstelle auf dem Kreis unterdrückt die zugehörige Frequenz.',
+            'The circle has radius one. For a stable causal filter, all remaining poles must lie inside it. As a pole approaches the circle, its contribution to the impulse response decays more slowly. A zero on the circle removes the corresponding frequency.',
           ),
         ],
       ],
@@ -386,8 +446,8 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Live-Abstimmung', 'Live tuning'),
           t(
-            'Aktiviere die Live-Abstimmung in der Wiedergabesteuerung. Bei IIR und FIR folgen der Signalflussgraph und die Koeffizienten der Abstimmung, solange kein offener Entwurf in der Vorschau ist. Verschiebe beim Tief- oder Hochpass die Grenzfrequenz, beim Bandpass oder der Bandsperre die Mittenfrequenz. Wähle neben dem Schieber „Logarithmisch“ für gleiche Frequenzverhältnisse oder „Linear“ für gleiche Schritte in Hertz. Beim Umschalten bleibt die Frequenz erhalten. Für genaue Werte gibt es ein Eingabefeld. Klicke in der Filterbank auf eine Blockkarte oder wähle im Simulator unter „Filterblock“ den Zweig und die Blocknummer. Die anderen Blöcke behalten ihre Live-Frequenzen. Der Rückstellpfeil setzt den gewählten Block zurück, „Alle zurücksetzen“ die gesamte Bank. Bei WDF zeigen die aufklappbaren Tabellen die aktuellen Bauteilwerte, Torwiderstände und unabhängigen Koeffizienten des Signalflussgraphen. Bei reflexionsfreien Dreitoradaptoren erscheint nur γ₁, bei allgemeinen γ₁ und γ₂. Die Werte werden mit voller Rechengenauigkeit angezeigt. Eine auf die Bezugsfrequenz eingestellte Vorverzerrung folgt der Verschiebung. Die Abstimmung ist temporär. Ausschalten stellt den ursprünglichen Filter wieder her.',
-            'Enable Live tuning in the playback controls. For IIR and FIR, the graph and coefficients follow the adjustment unless you are previewing an unapplied design. Move the cutoff for a low-pass or high-pass, or the center frequency for a band-pass or band-stop. Choose Logarithmic for equal frequency ratios or Linear for equal steps in hertz. Switching scales preserves the current frequency. You can also type an exact value. Click a card in the filter bank or select its branch and block number under Filter block in Simulator. Each block keeps its own live frequency. The reset arrow restores the selected block. Reset all restores the whole bank. For WDF, expand the live tables to see component values, port resistances and independent signal-flow coefficients. Adapted three-port adaptors show only γ₁. General ones show γ₁ and γ₂. The coefficients are displayed at full precision. Prewarping matched to the reference follows the shift. Tuning is temporary. Switch it off to restore the original filter.',
+            'Aktiviere die Live-Abstimmung in der Wiedergabesteuerung. Signalfluss, Koeffizienten, FIR-Impulsantwort und IIR-Polstellen folgen der Live-Abstimmung. Die Toleranzmaske behält deinen Entwurf zum Vergleich. Verschiebe beim Tief- oder Hochpass die Grenzfrequenz, beim Bandpass oder der Bandsperre die Mittenfrequenz. Wähle neben dem Schieber „Logarithmisch“ für gleiche Frequenzverhältnisse oder „Linear“ für gleiche Schritte in Hertz. Beim Umschalten bleibt die Frequenz erhalten. Für genaue Werte gibt es ein Eingabefeld. Klicke in der Filterbank auf eine Blockkarte oder wähle im Simulator unter „Filterblock“ den Zweig und die Blocknummer. Die anderen Blöcke behalten ihre Live-Frequenzen. Der Rückstellpfeil setzt den gewählten Block zurück, „Alle zurücksetzen“ die gesamte Bank. Bei WDF zeigen die aufklappbaren Tabellen die aktuellen Bauteilwerte, Torwiderstände und unabhängigen Koeffizienten des Signalflussgraphen. Bei reflexionsfreien Dreitoradaptoren erscheint nur γ₁, bei allgemeinen γ₁ und γ₂. Die Werte werden mit voller Rechengenauigkeit angezeigt. Eine auf die Bezugsfrequenz eingestellte Vorverzerrung folgt der Verschiebung. Die Abstimmung ist temporär. Ausschalten stellt den ursprünglichen Filter wieder her.',
+            'Enable Live tuning in the playback controls. Signal flow, coefficients, the FIR impulse response and IIR poles follow live tuning. The tolerance mask keeps your draft for comparison. Move the cutoff for a low-pass or high-pass, or the center frequency for a band-pass or band-stop. Choose Logarithmic for equal frequency ratios or Linear for equal steps in hertz. Switching scales preserves the current frequency. You can also type an exact value. Click a card in the filter bank or select its branch and block number under Filter block in Simulator. Each block keeps its own live frequency. The reset arrow restores the selected block. Reset all restores the whole bank. For WDF, expand the live tables to see component values, port resistances and independent signal-flow coefficients. Adapted three-port adaptors show only γ₁. General ones show γ₁ and γ₂. The coefficients are displayed at full precision. Prewarping matched to the reference follows the shift. Tuning is temporary. Switch it off to restore the original filter.',
           ),
         ],
         [
@@ -552,6 +612,33 @@ export function manual(t: Translator): Chapter[] {
       ],
     },
     {
+      id: 'sweep',
+      title: t('Einen Frequenzgang messen', 'Measure a frequency response'),
+      entries: [
+        [
+          t('Linear oder logarithmisch?', 'Linear or logarithmic?'),
+          t(
+            'Der lineare Sweep durchläuft pro Sekunde gleich viele Hertz. Auf der linearen Frequenzachse entsteht eine Gerade. Der logarithmische Sweep verbringt gleich viel Zeit pro Oktave. Das erleichtert Messungen im Bass.',
+            'A linear sweep covers the same number of hertz each second and traces a straight line on a linear frequency axis. A logarithmic sweep spends equal time in each octave, which gives bass frequencies more time to settle.',
+          ),
+        ],
+        [
+          t('Den Pegelunterschied ablesen', 'Read the level difference'),
+          t(
+            'Wähle genau einen Sweep. Schalte alle anderen Quellen aus. Öffne Sweep-Pegel und wähle Eingang und Ausgang für denselben Kanal. Ziehe bei derselben Frequenz den Eingangspegel in dBFS vom Ausgangspegel ab. Das Ergebnis ist die Verstärkung in dB. Für die positive Einfügedämpfung kehrst du das Vorzeichen um.',
+            'Enable exactly one sweep and turn off the other sources. Open Sweep levels and choose input and output on the same channel. At a given frequency, subtract the input level in dBFS from the output level. The result is gain in dB. Reverse the sign for positive insertion loss.',
+          ),
+        ],
+        [
+          t('Messfehler erkennen', 'Recognize measurement errors'),
+          t(
+            'Warte nach Start mindestens eine volle Periode. Blende die Filterkurve zum Vergleich ein. Verlängere bei Abweichungen die Periode und erhöhe bei Lücken im Bass die Anzahl der Samples. Prüfe einzelne Stellen anschließend mit einem festen Sinus. Am Sprung vom Ende zum Anfang des Sweeps können Einschwingvorgänge sichtbar sein.',
+            'After Start, wait for a full period. Show the filter curve for comparison. Increase the period if the traces disagree and use more samples if gaps appear at low frequencies. Check individual points with a steady sine. The jump from the end back to the start of a sweep can introduce transients.',
+          ),
+        ],
+      ],
+    },
+    {
       id: 'measure',
       title: t('Messpunkte und Fenster', 'Markers and windows'),
       entries: [
@@ -641,6 +728,33 @@ export function manual(t: Translator): Chapter[] {
       ],
     },
     {
+      id: 'formats',
+      title: t('Dateiformate und Austausch', 'File formats and interchange'),
+      entries: [
+        [
+          t('JSON und WDF', 'JSON and WDF'),
+          t(
+            'Öffnen erwartet eine Projektdatei aus Projekt speichern. WDF exportieren in der WDF-Ansicht liefert dagegen Daten zur Implementierung des Wellendigitalfilters. Bewahre die Projektdatei zusätzlich auf, wenn du später Bauteile ändern möchtest.',
+            'Open expects a project file from Save project. Export WDF in the WDF view provides data for implementing the wave digital filter. Keep the project file as well if you plan to edit components later.',
+          ),
+        ],
+        [
+          t('CSV und Touchstone', 'CSV and Touchstone'),
+          t(
+            'Verwende CSV am jeweiligen Diagramm für eine Tabellenkalkulation. Prüfe vor dem Import die Einheiten in der Kopfzeile. Im analogen Composer erzeugt Exportieren → Touchstone exportieren eine .s2p-Datei für Zweitorprogramme. Vergleiche die Bezugsimpedanzen, bevor du Kurven übereinanderlegst.',
+            'Use CSV on the relevant plot for a spreadsheet. Check the header for units before importing. In the analog Composer, Export → Export Touchstone writes a two-port .s2p file for network analysis software. Compare reference impedances before overlaying the curves.',
+          ),
+        ],
+        [
+          t('PNG, PDF und LaTeX', 'PNG, PDF and LaTeX'),
+          t(
+            'PNG hält die aktuelle Ansicht fest. Nutze ein Vektor-PDF für den Druck oder bearbeite den LaTeX-Quelltext. Im Digital Playground gibt es einen PDF-Bericht und einzelne Formeln zum Kopieren. Wenn die Filterbank aktiv ist, wechsle für den Bericht eines einzelnen Filters zurück zu dessen Entwurf im Composer.',
+            'PNG captures the current view. Use a vector PDF for print or edit the LaTeX source. Digital Playground offers a PDF report and individual formulas to copy. If the filter bank is active, return to the individual design in Composer to export its report.',
+          ),
+        ],
+      ],
+    },
+    {
       id: 'automation',
       title: t('Optionale lokale API und MCP', 'Optional local API and MCP'),
       entries: [
@@ -668,9 +782,57 @@ export function manual(t: Translator): Chapter[] {
       ],
     },
     {
+      id: 'glossary',
+      title: t('Messgrößen und Einheiten', 'Quantities and units'),
+      entries: [
+        [
+          t('Hz, Abtastrate und Nyquist-Grenze', 'Hz, sample rate and Nyquist limit'),
+          t(
+            'Die Signalfrequenz zählt Schwingungen pro Sekunde. Die Abtastrate zählt Messwerte pro Sekunde. Bei 48 kHz hat ein Sinus mit 1 kHz genau 48 Abtastwerte pro Periode. Die Nyquist-Grenze liegt bei 24 kHz. Wähle digitale Grenzfrequenzen darunter.',
+            'Signal frequency counts cycles per second. Sample rate counts samples per second. At 48 kHz, a 1 kHz sine has 48 samples per cycle. The Nyquist limit is 24 kHz. Keep digital cutoff frequencies below it.',
+          ),
+        ],
+        [
+          t('Spitze, RMS und dBFS', 'Peak, RMS and dBFS'),
+          t(
+            'dBFS bezieht sich auf die digitale Vollaussteuerung. Ein Sinus mit Spitzenwert 0,5 hat −6,02 dBFS Spitze. Sein Effektivwert beträgt 0,5/√2 oder −9,03 dBFS. Vergleiche deshalb zwei RMS-Werte oder zwei Spitzenwerte miteinander.',
+            'dBFS refers to digital full scale. A sine with peak amplitude 0.5 has a peak level of −6.02 dBFS. Its root mean square is 0.5/√2 or −9.03 dBFS. Compare two RMS readings or two peak readings.',
+          ),
+        ],
+        [
+          t('Phase und Laufzeit', 'Phase and delay'),
+          t(
+            'Eine Verzögerung um eine halbe Periode entspricht bei dieser Frequenz 180°. Zwei gleich starke Signale können sich dann auslöschen. Prüfe bei parallelen Zweigen deshalb neben dem Betrag auch die Phase.',
+            'A delay of half a cycle corresponds to 180° at that frequency. Two equally strong signals can then cancel. Check both magnitude and phase when working with parallel branches.',
+          ),
+        ],
+      ],
+    },
+    {
       id: 'trouble',
       title: t('Fehler beheben', 'Troubleshooting'),
       entries: [
+        [
+          t('Leere Seite nach dem Download', 'Blank page after download'),
+          t(
+            'Prüfe den Dateinamen. Öffne die einzelne FilterStudio-HTML im Browser. Die index.html aus dem statischen ZIP benötigt HTTP. Lade bei einer abgebrochenen Übertragung die vollständige Standalone-Datei erneut. Sichere Projekte vor einem Versionswechsel als JSON.',
+            'Check the file name. Open the single FilterStudio HTML file in a browser. The index.html from the static ZIP requires HTTP. If a download was interrupted, download the complete standalone file again. Save projects as JSON before switching versions.',
+          ),
+        ],
+        [
+          t('Impulsantwort oder Pole wirken unverändert', 'Impulse response or poles look unchanged'),
+          t(
+            'Prüfe das Simulationsziel. Aktiviere im Composer die Live-Abstimmung des digitalen Filters und ändere die Frequenz deutlich. Achte auf Live in der Ergebnisüberschrift. Die Koeffiziententabelle zeigt die ungerundeten Werte. Beim FIR bleibt das Fenster unverändert. Beim IIR-Tiefpass können die Nullstellen trotz verschobener Pole am selben Ort bleiben.',
+            'Check the simulation target. Enable Live tuning on the digital Composer filter and make a large change to the frequency. Look for Live in the results heading. Coefficients shows full precision. The FIR window stays fixed. IIR low-pass zeros can stay in place as the poles move.',
+          ),
+        ],
+        [
+          t('Schaltung oder WDF lässt sich nicht berechnen', 'Circuit or WDF cannot be calculated'),
+          t(
+            'Folge dem Signal von Tor 1 nach Tor 2. Prüfe jede Lücke und entferne unverbundene Bauteile. Eine Kreuzung ist keine Verbindung. Setze bei ungültigen Werten die letzte Änderung mit Rückgängig zurück. Liegt die WDF-Abgleichfrequenz über der halben Abtastrate, wähle eine höhere Abtastrate.',
+            'Trace the path from port 1 to port 2. Check gaps and remove disconnected components. A crossing does not join wires. Undo an invalid edit. If the WDF match frequency reaches half the sampling rate, raise the rate.',
+          ),
+        ],
         [
           t('Kein Ton', 'No sound'),
           t(

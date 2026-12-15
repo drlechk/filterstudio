@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { version } from "./package.json";
 const mathjaxPackage = createRequire(import.meta.url)("mathjax-full/package.json") as { version: string };
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), {
     name: "include-project-license",
     generateBundle() {
@@ -28,7 +28,7 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      output: { manualChunks: { math: ["katex"], react: ["react", "react-dom/client"] } },
+      output: mode === "standalone" ? { inlineDynamicImports: true } : { manualChunks: { math: ["katex"], react: ["react", "react-dom/client"] } },
     },
   },
-});
+}));
