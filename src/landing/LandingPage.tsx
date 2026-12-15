@@ -449,7 +449,12 @@ export function LandingPage() {
   return (
     <>
       {typeof location !== "undefined" && location.href.startsWith(site) && (
-        <link rel="canonical" href={language === "de" ? site + "?lang=de" : site} />
+        <>
+          <link rel="canonical" href={language === "de" ? site + "?lang=de" : site} />
+          <link rel="alternate" hrefLang="en" href={site} />
+          <link rel="alternate" hrefLang="de" href={site + "?lang=de"} />
+          <link rel="alternate" hrefLang="x-default" href={site} />
+        </>
       )}
       <Header />
       <main>

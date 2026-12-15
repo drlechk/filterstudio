@@ -12,8 +12,13 @@ it.each(["en", "de"])("uses the sitemap URL for the %s landing page", (language)
   const html = renderToStaticMarkup(<PreferencesProvider><LandingPage /></PreferencesProvider>);
   const url = language === "de" ? site + "?lang=de" : site;
   expect(html).toContain(`rel="canonical" href="${url}"`);
+  expect(html).toContain(`rel="alternate" hrefLang="en" href="${site}"`);
+  expect(html).toContain(`rel="alternate" hrefLang="de" href="${site}?lang=de"`);
+  expect(html).toContain(`rel="alternate" hrefLang="x-default" href="${site}"`);
   const sitemap = readFileSync(new URL("../../.github/pages/sitemap.xml", import.meta.url), "utf8");
   expect(sitemap).toContain(`<loc>${url}</loc>`);
+  // XHTML elements disable the browser's built-in XML tree viewer.
+  expect(sitemap).not.toContain("xmlns:xhtml");
 });
 
 it.each(["en", "de"])("offers both study downloads and themed previews in %s", (language) => {
