@@ -6,6 +6,16 @@ import { LandingPage } from "./LandingPage";
 
 afterEach(() => vi.unstubAllGlobals());
 
+it.each(["en", "de"])("uses the sitemap URL for the %s landing page", (language) => {
+  const site = "https://drlechk.github.io/filterstudio/";
+  vi.stubGlobal("location", new URL(site + "?theme=dark&lang=" + language + "#measure"));
+  const html = renderToStaticMarkup(<PreferencesProvider><LandingPage /></PreferencesProvider>);
+  const url = language === "de" ? site + "?lang=de" : site;
+  expect(html).toContain(`rel="canonical" href="${url}"`);
+  const sitemap = readFileSync(new URL("../../.github/pages/sitemap.xml", import.meta.url), "utf8");
+  expect(sitemap).toContain(`<loc>${url}</loc>`);
+});
+
 it.each(["en", "de"])("offers both study downloads and themed previews in %s", (language) => {
   for (const theme of ["dark", "light"]) {
     vi.stubGlobal("location", new URL(`https://example.test/filterstudio/?lang=${language}&theme=${theme}`));
@@ -15,6 +25,7 @@ it.each(["en", "de"])("offers both study downloads and themed previews in %s", (
       </PreferencesProvider>,
     );
     expect(html).toContain('href="?studio"');
+    expect(html).not.toContain('rel="canonical"');
     expect(html).toContain('href="?manual"');
     expect(html).toContain('href="https://buymeacoffee.com/drlechk"');
     expect(html).toContain(language === "de" ? "Spendier mir einen Kaffee" : "Buy me a coffee");

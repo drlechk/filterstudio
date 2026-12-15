@@ -29,6 +29,9 @@ jobs:
         run: npm test
       - name: Build static app
         run: DEPLOY_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" npm run build -- --base=/filterstudio/
+      - name: Include sitemap and Google ownership verification on GitHub Pages only
+        if: github.repository == 'drlechk/filterstudio'
+        run: cp .github/pages/sitemap.xml .github/pages/google*.html dist/
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4

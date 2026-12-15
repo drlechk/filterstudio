@@ -441,12 +441,16 @@ function Reports() {
 }
 
 export function LandingPage() {
-  const { t } = usePreferences();
+  const { t, language } = usePreferences();
+  const site = "https://drlechk.github.io/filterstudio/";
   useEffect(() => {
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
   }, []);
   return (
     <>
+      {typeof location !== "undefined" && location.href.startsWith(site) && (
+        <link rel="canonical" href={language === "de" ? site + "?lang=de" : site} />
+      )}
       <Header />
       <main>
         <Intro />
