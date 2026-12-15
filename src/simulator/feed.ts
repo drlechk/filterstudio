@@ -36,6 +36,7 @@ export type ViewSettings = {
 export type Snapshot = {
   name: string;
   filterLabel: string;
+  responseLabel: string;
   sourceLabel: string;
   analysis: Transfer;
   rate: number;

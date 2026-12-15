@@ -1,3 +1,4 @@
+import type { SimulationTarget } from "./simulator/Simulator";
 import { example } from "./lib/playground";
 import type { DigitalExport } from "./lib/digital-export";
 import { ScreenshotButton } from './components/ScreenshotButton';
@@ -476,11 +477,10 @@ const FilterWorkspace = memo(function FilterWorkspace({
         };
   const formatEngineering = (value: number, unit = "", digits = 4) =>
     engineering(value, unit, digits, language === "de" ? "de-DE" : "en-US");
-  const playground = mode === "playground";
   const simulating = mode === "simulator";
   const building = mode === "bank";
-  const [runBank, setRunBank] = useState(false);
-  const [playingBank, setPlayingBank] = useState<boolean | null>(null);
+  const [runTarget, setRunTarget] = useState<SimulationTarget>("filter");
+  const [playingTarget, setPlayingTarget] = useState<SimulationTarget | null>(null);
   const [bankTuning, setBankTuning] = useState<BankTuning>();
   const [tunedBlock, setTunedBlock] = useState<CompiledBlock>();
   const [targetSlot, setTargetSlot] = useState<HTMLSpanElement | null>(null);
@@ -489,9 +489,16 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const project = detached?.snapshot.project ?? localProject;
   const previousDigital = useRef(startingProject.digital);
   const analogVisible = mode === "composer" && !project.digital;
-  const bankVisible = building || (simulating && runBank && !!project.bank);
-  function simulate(bank: boolean) {
-    setRunBank(playingBank ?? (bank && !!project.bank));
+  const graph = useMemo(() => project.playground ?? example("fir", project.digital?.sampleRate),
+    [project.playground, project.digital?.sampleRate]);
+  const bankVisible = building || (simulating && runTarget === "bank" && !!project.bank);
+  const playground = mode === "playground" || (simulating && runTarget === "playground");
+  const requestedTarget = playground ? "playground" : bankVisible && project.bank ? "bank" : "filter";
+  function openComposer() {
+    setMode?.(playground || (building && playingTarget === "playground") ? "playground" : "composer");
+  }
+  function simulate() {
+    setRunTarget(playingTarget ?? requestedTarget);
     setMode?.("simulator");
   }
   const [localSettings, setSettings] = useState<FilterSettings>(
@@ -1044,7 +1051,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
     downloadFile(
       `${project.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "filter"}.filterstudio.json`,
       JSON.stringify(playground ? { ...project, studioView: "playground",
-        playground: project.playground ?? example("fir", project.digital?.sampleRate) } : project, null, 2),
+        playground: graph } : project, null, 2),
       "application/json",
     );
     setEdited(false);
@@ -2126,13 +2133,13 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </span>
         </a>
         <nav aria-label={t("Hauptnavigation", "Main navigation")}>
-          <button className={`nav-item${mode === "composer" || playground ? " active" : ""}`} aria-pressed={mode === "composer" || playground} onClick={() => setMode?.("composer")}>
+          <button className={`nav-item${mode === "composer" || mode === "playground" ? " active" : ""}`} aria-pressed={mode === "composer" || mode === "playground"} onClick={openComposer}>
             <SlidersHorizontal size={15} /> Composer
           </button>
           <button className={`nav-item${building ? " active" : ""}`} aria-pressed={building} onClick={() => setMode?.("bank")}>
             <GitFork size={16}/> {t("Filterbank","Filter bank")}
           </button>
-          <button className={`nav-item${simulating ? " active" : ""}`} aria-pressed={simulating} onClick={() => simulate(bankVisible)}>
+          <button className={`nav-item${simulating ? " active" : ""}`} aria-pressed={simulating} onClick={simulate}>
             <Waves size={16} /> Simulator
           </button>
           <a className="nav-item" href="?manual" target="_blank" rel="noopener" title={t("Handbuch in neuem Tab öffnen", "Open manual in new tab")}>
@@ -2277,7 +2284,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
             )}
           </div>
           {playground ? <div className="project-title"><h1>Digital Playground</h1>
-            <span className="order-badge">{t("Signalfluss und Analyse", "Signal flow and analysis")}</span>
+            <span className="order-badge">{formatEngineering(graph.rate, "Hz", 6)}<span ref={setTargetSlot} /></span>
           </div> : bankVisible || project.digital ? <div className="project-title">
             <h1>{bankVisible ? t("Filterbank", "Filter bank") : project.digital!.kind + " · " + responseLabels[project.digital!.response]}</h1>
             <span className="order-badge">{bankVisible ? t(`${project.bank?.branches.length ?? 0} Zweige`,`${project.bank?.branches.length ?? 0} branches`) : formatEngineering(project.digital!.sampleRate,"Hz",6)}<span ref={setTargetSlot} /></span>
@@ -2318,8 +2325,8 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </span>
         </div>}
       </div>
-      {active && playground && <Suspense fallback={<div aria-busy="true"/>}>
-        <DigitalPlayground graph={project.playground ?? example("fir", project.digital?.sampleRate ?? 48000)}
+      {active && mode === "playground" && <Suspense fallback={<div aria-busy="true"/>}>
+        <DigitalPlayground graph={graph}
           selector={filterSelector} change={graph => commit({ ...project, playground: graph })}
           undo={history.length ? undo : undefined} redo={future.length ? redo : undefined} />
       </Suspense>}
@@ -2328,12 +2335,12 @@ const FilterWorkspace = memo(function FilterWorkspace({
           undo={history.length ? undo : undefined} redo={future.length ? redo : undefined}/>
       </Suspense>}
       <Suspense fallback={simulating ? <div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div> : null}>
-        <Simulator commit={commit} onBankTuning={setBankTuning} onTunedBlock={setTunedBlock} active={active && !playground} visible={simulating} transport={transport} targetSlot={targetSlot} project={project}
-          bank={bankVisible && !!project.bank} setBank={setRunBank} onPlaying={setPlayingBank}
+        <Simulator commit={commit} onBankTuning={setBankTuning} onTunedBlock={setTunedBlock} active={active} visible={simulating} transport={transport} targetSlot={targetSlot} project={project}
+          graph={graph} requestedTarget={requestedTarget} setTarget={setRunTarget} onPlaying={setPlayingTarget}
           filterLabel={project.digital ? responseLabels[project.digital.response] : matchesPrototype
             ? title + " · " + t(`${filterDegree(project.settings)}. Ordnung`, `Order ${filterDegree(project.settings)}`)
             : t("Eigener Filterentwurf", "Custom filter design")}
-          pending={generatorDirty} onComposer={() => setMode?.("composer")} onSimulator={() => simulate(bankVisible)} />
+          pending={generatorDirty} onComposer={openComposer} onSimulator={simulate} />
       </Suspense>
       <main className="studio-layout" inert={!analogVisible} aria-hidden={!analogVisible}>
         <aside className="sidebar">

@@ -797,9 +797,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sim-target {
-  margin: 0 3% 12px;
-}
 .composer-transport {
   min-width: 0;
   display: grid;

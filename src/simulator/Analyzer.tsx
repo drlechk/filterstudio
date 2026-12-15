@@ -60,6 +60,7 @@ export function Analyzer({
   feed,
   name,
   filterLabel,
+  responseLabel,
   sourceLabel,
   initial,
   sweepReady,
@@ -413,7 +414,7 @@ export function Analyzer({
     try {
       await savePlot({
         plot, layout, panes, rows: data, peaks: scope ? undefined : peaks.current, history: history.current,
-        historySamples, curve, height: timeView ? currentHeight() : 0,
+        historySamples, curve, responseLabel, height: timeView ? currentHeight() : 0,
         title: modes.find(([id]) => id === view)![1], subtitle: frame.name,
         settings, labels, readings: values, markers: markerLines, timestamp: frame.timestamp, locale,
       });
@@ -488,7 +489,7 @@ export function Analyzer({
                 </button>
                 {!timeView && (
                   <button aria-pressed={reference} className="sim-reference" onClick={() => setReference(!reference)}>
-                    Filter |S₂₁|
+                    Filter {responseLabel}
                   </button>
                 )}
               </>
@@ -670,7 +671,7 @@ export function Analyzer({
                 </div>
               );
             })}
-            {curve && <span className="sim-curve">|S₂₁| · {linear ? '×' : 'dB'}</span>}
+            {curve && <span className="sim-curve">{responseLabel} · {linear ? '×' : 'dB'}</span>}
             {timeView && rate !== clockRate(rate) && <span>{t('Modellzeit', 'Model time')} · {formatEngineering(historySamples / rate, 's')}</span>}
             {plot.colorMap && (
               <span className="sim-scale">

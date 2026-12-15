@@ -10,7 +10,7 @@ export function apiError(error: unknown) {
 }
 
 export function createMcpServer(operations: Operation[], openapi: unknown, execute?: (operation: Operation, args: unknown) => Promise<Record<string, unknown>>) {
-  const server = new McpServer({ name: "filterstudio", version: "1.8.0" }, {
+  const server = new McpServer({ name: "filterstudio", version: "1.8.1" }, {
     instructions: "Filterstudio uses SI units and full numeric precision. Use create_filter to design a new filter and open it in a new active browser tab in one call. If exactly one window is connected, windowId can be omitted; otherwise use list_filter_windows to select it. Existing tabs are preserved. Each create_filter call creates another tab; after a timeout list tabs before retrying. Use synthesize_filter to return a project without changing browser tabs, or open_filter_tab for an existing project. For live edits, get_filter_tab and pass its current revision. Check pending drafts before replacing a tab. Project edits are undoable but not saved to disk. For standalone analysis no browser is needed. No authentication or API key is required.",
   });
   for (const operation of operations) {

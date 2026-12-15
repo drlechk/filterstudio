@@ -1,5 +1,6 @@
 import { EigenvalueDecomposition, Matrix } from 'ml-matrix';
 import type { Graph, Block } from './playground';
+import type { Compiled } from './filter-bank';
 import type { Complex } from './network';
 import { multiply } from './digital';
 
@@ -153,6 +154,31 @@ export function analyzeGraph({ blocks, links, rate }: Graph) {
   });
   if (![...num, ...den].every(Number.isFinite)) throw Error('range');
   const poles = roots(den), zeros = roots(num);
-  return { num, den, poles, zeros, impulse, unused: blocks.length - used.size,
+  return { num, den, poles, zeros, impulse, stateSpace: { a, b, c, d: output[0] }, unused: blocks.length - used.size,
     transfer: (f: number) => evaluateTransfer(num, den, 2 * Math.PI * f / rate) };
+}
+
+export function graphError(code: string, t: (de: string, en: string) => string) {
+  const errors: Record<string, string> = {
+    open: t('Verbinde x[n] mit y[n] und belege alle Eingänge auf diesem Signalweg.', 'Connect x[n] to y[n] and wire every input along that path.'),
+    loop: t('Direkte Rückkopplung. Füge einen Verzögerer in die Schleife ein.', 'Instantaneous feedback. Add a delay to the loop.'),
+    zero: t('Division durch null. Ändere den Divisor.', 'Division by zero. Change the divisor.'),
+    size: t('Bis zu 32 aktive Verzögerer können ausgewertet werden.', 'Up to 32 active delays can be analyzed.'),
+    unstable: t('Für die Wiedergabe muss die Rückkopplung stabil sein. Prüfe die Faktoren der Schleifen.',
+      'Playback requires stable feedback. Check the loop gains.'),
+    range: t('Zahlenbereich überschritten. Prüfe Faktoren und Rückkopplungen.', 'Numeric overflow. Check gains and feedback.'),
+  };
+  return errors[code] ?? errors.range;
+}
+
+export function compilePlayground(graph: Graph, sampleRate: number): Compiled {
+  const { stateSpace, transfer } = analyzeGraph({ ...graph, rate: sampleRate });
+  // Check internal dynamics too. A cancelled pole can be absent from H(z)
+  // even though its delay state would still grow during playback.
+  if (stateSpace.a.length) {
+    const eigen = new EigenvalueDecomposition(new Matrix(stateSpace.a));
+    if (eigen.realEigenvalues.some((re, i) => !(Math.hypot(re, eigen.imaginaryEigenvalues[i]) < 1)))
+      throw Error('unstable');
+  }
+  return { model: { sampleRate, stateSpace }, transfer, branchTransfers: [transfer], paths: [] };
 }

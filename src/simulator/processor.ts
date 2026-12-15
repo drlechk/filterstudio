@@ -4,7 +4,8 @@ import type { Factor } from './oversampling';
 import type { DigitalModel } from '../lib/digital';
 
 export type BlockModel = WdfModel | DigitalModel;
-export type FilterModel = WdfModel | { sampleRate: number; branches: { gain: number; blocks: BlockModel[] }[] };
+type StateSpace = { a: number[][]; b: number[]; c: number[]; d: number };
+export type FilterModel = WdfModel | { sampleRate: number; stateSpace: StateSpace } | { sampleRate: number; branches: { gain: number; blocks: BlockModel[] }[] };
 
 // A unity path at the input clock bypasses the oversamplers as well as the filter.
 export function playbackFilter(model: FilterModel, factor: Factor, bypass: boolean) {
@@ -51,7 +52,33 @@ function blockProcessor(model: BlockModel) {
   };
 }
 
+// Evaluate all delay inputs from the same previous sample. Each channel
+// has its own buffers, and only connected terms cost work in the audio loop.
+function graphProcessor({ a, b, c, d }: StateSpace) {
+  let state = new Float64Array(a.length);
+  let next = new Float64Array(a.length);
+  function row(weights: number[], direct: number) {
+    const terms = weights.flatMap((gain, i) => gain ? [{ gain, i }] : []);
+    return (x: number) => {
+      let y = direct * x;
+      for (let k = 0; k < terms.length; k++) y += terms[k].gain * state[terms[k].i];
+      return y;
+    };
+  }
+  const output = row(c, d);
+  const updates = a.map((weights, i) => row(weights, b[i]));
+  return (x: number) => {
+    const y = output(x);
+    for (let i = 0; i < updates.length; i++) next[i] = updates[i](x);
+    const previous = state;
+    state = next;
+    next = previous;
+    return y;
+  };
+}
+
 export function processor(model: FilterModel) {
+  if ('stateSpace' in model) return graphProcessor(model.stateSpace);
   if ('elements' in model) return blockProcessor(model);
   const paths = model.branches.map(({ gain, blocks }) => ({ gain, chain: blocks.map(blockProcessor) }));
   return (x: number) => {

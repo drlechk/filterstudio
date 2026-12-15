@@ -4,7 +4,7 @@ import { Background, BaseEdge, Controls, Handle, MarkerType, Position, ReactFlow
 import { GripVertical, Redo2, Trash2, Undo2 } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
 import { example, inputs, maxBlocks, operators, type Block, type Graph, type Operator } from '../lib/playground';
-import { analyzeGraph } from '../lib/playground-analysis';
+import { analyzeGraph, graphError } from '../lib/playground-analysis';
 import { sum } from '../lib/digital-formulas';
 import { signalAnalysis } from '../lib/filter-bank';
 import { downloadFile } from '../lib/project';
@@ -74,13 +74,6 @@ function GraphEditor({ graph, change, selector, undo, redo }: Props) {
     observer.observe(canvas);
     return () => observer.disconnect();
   }, [fitView]);
-  const errors: Record<string, string> = {
-    open: t('Verbinde x[n] mit y[n] und belege alle Eingänge auf diesem Signalweg.', 'Connect x[n] to y[n] and wire every input along that path.'),
-    loop: t('Direkte Rückkopplung. Füge einen Verzögerer in die Schleife ein.', 'Instantaneous feedback. Add a delay to the loop.'),
-    zero: t('Division durch null. Ändere den Divisor.', 'Division by zero. Change the divisor.'),
-    size: t('Bis zu 32 aktive Verzögerer können ausgewertet werden.', 'Up to 32 active delays can be analyzed.'),
-    range: t('Zahlenbereich überschritten. Prüfe Faktoren und Rückkopplungen.', 'Numeric overflow. Check gains and feedback.'),
-  };
   const result = useMemo(() => {
     try { return { data: analyzeGraph(graph) }; }
     catch (e) { return { error: (e as Error).message }; }
@@ -206,7 +199,7 @@ function GraphEditor({ graph, change, selector, undo, redo }: Props) {
         <RootDiagram custom roots={[result.data]} />
       </> : <aside className="lab-help" role="status">
         <h3>{t('Signalweg prüfen', 'Check the signal path')}</h3>
-        <p>{errors[result.error!] ?? errors.range}</p>
+        <p>{graphError(result.error!, t)}</p>
         <p>{t('Ein Ausgang kann mehrere Eingänge speisen. Beim Subtrahierer wird der untere Eingang vom oberen abgezogen.',
           'One output can feed several inputs. A subtractor takes the lower input away from the upper input.')}</p>
         <p>{t('Sobald der Signalweg vollständig ist, erscheinen hier die Pole und Nullstellen.',
@@ -241,7 +234,7 @@ function Results({ data, rate }: { data: ReturnType<typeof analyzeGraph>; rate: 
           max={rate / 2} cutoff={-1} onExport={csv => downloadFile('playground.csv', csv, 'text/csv')}
           {...{ frequencyScale, onFrequencyScaleChange, magnitudeScale, onMagnitudeScaleChange, phaseMode, onPhaseModeChange, dbRange, onDbRangeChange }} />
     </div>
-    <Sequence title={t('Impulsantwort', 'Impulse response')} symbol="h" width={760}
+    <Sequence title={t('Impulsantwort', 'Impulse response')} symbol="h"
       values={data.impulse} color="var(--trace-s21)" index={Math.min(index, data.impulse.length - 1)} select={select} />
   </section>;
 }

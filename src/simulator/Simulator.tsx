@@ -2,6 +2,8 @@ import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Play, Power, Square, Volume2, VolumeX } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
+import type { Graph } from '../lib/playground';
+import { compilePlayground, graphError } from '../lib/playground-analysis';
 import type { Project } from '../lib/types';
 import { formatEngineering } from '../lib/network';
 import { blockRate, blockEdge, compileFilter, branchesFor, type CompiledBlock, type Compiled } from '../lib/filter-bank';
@@ -20,11 +22,14 @@ import { BankBlockSwitch } from '../components/BankBlockSwitch';
 import { playbackFilter } from './processor';
 import './Simulator.css';
 
+export type SimulationTarget = 'filter' | 'bank' | 'playground';
+
 type Props = {
   commit: (next: Project) => void;
   project: Project;
-  bank: boolean;
-  setBank: (value: boolean) => void;
+  graph: Graph;
+  requestedTarget: SimulationTarget;
+  setTarget: (target: SimulationTarget) => void;
   pending: boolean;
   filterLabel: string;
   onComposer: () => void;
@@ -35,20 +40,21 @@ type Props = {
   targetSlot: HTMLSpanElement | null;
   onBankTuning: (tuning?: BankTuning) => void;
   onTunedBlock: (block?: CompiledBlock) => void;
-  onPlaying: (bank: boolean | null) => void;
+  onPlaying: (target: SimulationTarget | null) => void;
 };
 
 // The live audio clock belongs to the session. A draft can change the next
 // project's clock or temporarily disconnect the circuit while audio continues.
-type Playback = { filterLabel: string; bank: boolean; auto: boolean; projectRate: number; factor: Factor; compiled: Compiled };
+type Playback = { filterLabel: string; targetId: SimulationTarget; auto: boolean; projectRate: number; factor: Factor; compiled: Compiled };
 
 export default function Simulator({
   commit,
   project,
   pending,
   filterLabel,
-  bank: requestedBank,
-  setBank,
+  graph,
+  requestedTarget,
+  setTarget,
   onComposer,
   onSimulator,
   active,
@@ -61,11 +67,17 @@ export default function Simulator({
 }: Props) {
   const { t, translate } = usePreferences();
   const [playback, setPlayback] = useState<Playback>();
-  const bank = !!project.bank && (playback?.bank ?? requestedBank);
-  const nextRate = bank && project.bank ? project.bank.sampleRate : blockRate(project);
+  // Opening the bank editor alone does not switch the live signal path.
+  // Choosing a Playground graph explicitly does, just like choosing a filter.
+  const keepPlaying = playback && project.bank && !visible && requestedTarget !== 'playground' &&
+    (requestedTarget === 'bank' || playback.targetId === 'bank');
+  const targetId = keepPlaying ? playback.targetId : requestedTarget;
+  const bank = targetId === 'bank';
+  const playground = targetId === 'playground';
+  const nextRate = playground ? graph.rate : bank && project.bank ? project.bank.sampleRate : blockRate(project);
   const projectRate = playback?.projectRate ?? nextRate;
-  useLayoutEffect(() => onPlaying(playback?.bank ?? null), [playback?.bank, onPlaying]);
-  const target = bank ? t('Filterbank', 'Filter bank') : (project.digital?.kind ?? 'WDF');
+  useLayoutEffect(() => onPlaying(playback?.targetId ?? null), [playback?.targetId, onPlaying]);
+  const target = playground ? 'Digital Playground' : bank ? t('Filterbank', 'Filter bank') : (project.digital?.kind ?? 'WDF');
   const [visited, setVisited] = useState(visible);
   useEffect(() => {
     if (visible && active) setVisited(true);
@@ -80,7 +92,7 @@ export default function Simulator({
   }, [feed]);
   const [override, setOverride] = useState(0);
   const [factor, setFactor] = useState<Factor>(1);
-  const prewarp = Math.max(0, ...branchesFor(project, bank).flatMap((b) => b.blocks.map(blockEdge)));
+  const prewarp = playground ? 0 : Math.max(0, ...branchesFor(project, bank).flatMap((b) => b.blocks.map(blockEdge)));
   // Keep the source and output clock fixed while changing the filter clock.
   const minimumRate = 2 * prewarp / factor;
   const fallbackRate = audioRates.find((r) => r >= 48000 && r > minimumRate);
@@ -100,7 +112,7 @@ export default function Simulator({
     });
   }
   // Keep the bank available for block selection even when the Composer
-  // is currently playing. Both targets must use the same internal filter clock.
+  // is currently playing. All targets share the internal filter clock.
   const bankResult = useMemo(() => {
     if (!project.bank) return {};
     try {
@@ -116,43 +128,60 @@ export default function Simulator({
       return { error: (e as Error).message };
     }
   }, [project.nodes, project.wires, project.settings, project.z2, project.wdf, project.digital, filterRate]);
-  const result = bank ? bankResult : composerResult;
+  // Positions are editor metadata. Dragging a node must not reset its audio state.
+  const signalKey = useMemo(() => JSON.stringify([
+    graph.blocks.map(({ id, type, factor }) => [id, type, factor]), graph.links,
+  ]), [graph]);
+  const needsGraph = playground || visible;
+  const graphResult = useMemo(() => {
+    if (!needsGraph) return {};
+    try {
+      return { compiled: compilePlayground(graph, filterRate) };
+    } catch (e) {
+      return { error: (e as Error).message };
+    }
+  }, [needsGraph, signalKey, filterRate]);
+  const playgroundResult = useMemo(() => graphResult.error
+    ? { error: graphError(graphResult.error, t) } : graphResult, [graphResult, t]);
+  const result = playground ? playgroundResult : bank ? bankResult : composerResult;
   const [switchError, setSwitchError] = useState('');
-  useEffect(() => setSwitchError(''), [bankResult, composerResult, bank]);
-  const switchTarget = useCallback((next: boolean) => {
-    const candidate = next ? bankResult : composerResult;
+  useEffect(() => setSwitchError(''), [bankResult, composerResult, playgroundResult, targetId]);
+  const switchTarget = useCallback((next: SimulationTarget) => {
+    const candidate = next === 'playground' ? playgroundResult : next === 'bank' ? bankResult : composerResult;
     if (playback && !candidate.compiled) {
       setSwitchError(candidate.error ?? '');
       return;
     }
     setSwitchError('');
     if (playback && candidate.compiled) {
-      setPlayback({ ...playback, factor, bank: next, filterLabel, compiled: candidate.compiled });
+      setPlayback({ ...playback, factor, targetId: next, filterLabel, compiled: candidate.compiled });
     }
-    setBank(next);
-  }, [playback, bankResult, composerResult, filterLabel, factor, setBank]);
-  const compiled = result.compiled ?? playback?.compiled;
+    setTarget(next);
+  }, [playback, bankResult, composerResult, playgroundResult, filterLabel, factor, setTarget]);
+  const previous = playback?.targetId === targetId ? playback : undefined;
+  const compiled = result.compiled ?? previous?.compiled;
   useLayoutEffect(() => {
     if (playback && result.compiled && result.compiled !== playback.compiled)
-      setPlayback({ ...playback, factor, bank, filterLabel, compiled: result.compiled });
-  }, [playback, bank, result.compiled, filterLabel, factor]);
+      setPlayback({ ...playback, factor, targetId, filterLabel, compiled: result.compiled });
+  }, [playback, targetId, result.compiled, filterLabel, factor]);
   const notice =
-    playback && result.error
+    previous && result.error
       ? t('Letzter gültiger Filter läuft. ', 'Last valid filter is running. ') + translate(result.error)
       : playback && !override && nextRate !== projectRate
         ? t('Neue Abtastrate ab dem nächsten Start.', 'New sample rate applies on next start.')
         : '';
-  const targetControl = project.bank && (
+  const targetControl = (
     <select
       title={t('Simulation von', 'Simulate')}
       aria-label={t('Simulation von', 'Simulate')}
-      value={bank ? 'bank' : 'filter'}
-      onChange={e => switchTarget(e.target.value === 'bank')}
+      value={targetId}
+      onChange={e => switchTarget(e.target.value as SimulationTarget)}
     >
       <option value="filter">Composer · {project.digital?.kind ?? 'WDF'}</option>
-      <option value="bank">
+      <option value="playground">Digital Playground</option>
+      {project.bank && <option value="bank">
         {t('Filterbank', 'Filter bank')} · {project.bank.branches.length} Σ
-      </option>
+      </option>}
     </select>
   );
   const rateControl = (
@@ -166,7 +195,7 @@ export default function Simulator({
       }}
     >
       <option value={0}>
-        {!project.bank && 'Composer · '}{formatEngineering(projectRate, 'Hz', 6)}
+        {formatEngineering(projectRate, 'Hz', 6)}
       </option>
       <option value={-1} disabled={!fallbackRate}>
         {t('Auto (Eingang)', 'Auto (input)')}
@@ -185,8 +214,7 @@ export default function Simulator({
   );
   return (
     <main className="sim" hidden={!visible || !active}>
-      {!compiled && targetControl && <div className="sim-target">{targetControl}</div>}
-      {pending && !bank && !project.digital && (
+      {pending && !bank && !playground && !project.digital && (
         <p className="sim-note">
           {t(
             'Der Simulator verwendet die zuletzt erzeugte Schaltung. Übernimm offene Änderungen im Composer.',
@@ -205,9 +233,11 @@ export default function Simulator({
           commit={commit}
           key={override}
           targetSlot={targetSlot}
-          editingBank={!visible && requestedBank}
+          editingBank={!visible && requestedTarget === 'bank'}
+          graph={graph}
+          targetId={targetId}
           bankBase={bankResult.compiled}
-          composerBase={composerResult.compiled}
+          composerBase={playground ? compiled : composerResult.compiled}
           switchTarget={switchTarget}
           base={compiled}
           filterLabel={result.compiled ? filterLabel : playback!.filterLabel}
@@ -220,7 +250,6 @@ export default function Simulator({
           notice={switchError ? translate(switchError) : notice}
           transport={transport}
           onSimulator={onSimulator}
-          bank={bank}
           auto={auto}
           target={target}
           feed={feed}
@@ -250,15 +279,23 @@ export default function Simulator({
             transport &&
             createPortal(
               <>
-                <button className="button primary" disabled>
-                  <Play size={14} /> Start
-                </button>
-                <small role="status">{translate(result.error!)}</small>
+                <div className="composer-playback" role="group" aria-label={t('Wiedergabe', 'Playback')}>
+                  <div className="playback-row">
+                    {visible && <div className="sim-transport">{targetControl}{rateControl}</div>}
+                    <div className="composer-controls">
+                      <QuickSources sources={settings.sources} rate={rate} layerNames={layerNames}
+                        change={sources => setSettings({ rate, sources })} onSimulator={visible ? undefined : onSimulator} />
+                      <button className="button primary" disabled>
+                        <Play size={14} /> Start
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                {!visible && <small role="status">{translate(result.error!)}</small>}
               </>,
               transport,
             )}
           <div className="sim-note" role="alert">
-            {rateControl}
             {oversamplingControl}
             {translate(result.error!)}{' '}
             <button className="button secondary" onClick={onComposer}>
@@ -300,7 +337,8 @@ function Runner({
   base,
   filterLabel,
   auto,
-  bank,
+  graph,
+  targetId,
   target,
   targetControl,
   rateControl,
@@ -315,7 +353,7 @@ function Runner({
   composerBase?: Compiled;
   bankBase?: Compiled;
   editingBank: boolean;
-  switchTarget: (bank: boolean) => void;
+  switchTarget: Props['setTarget'];
   targetSlot: Props['targetSlot'];
   onBankTuning: Props['onBankTuning'];
   onTunedBlock: Props['onTunedBlock'];
@@ -336,7 +374,8 @@ function Runner({
   base: Compiled;
   filterLabel: string;
   auto: boolean;
-  bank: boolean;
+  graph: Graph;
+  targetId: SimulationTarget;
   target: string;
   targetControl: React.ReactNode;
   rateControl: React.ReactNode;
@@ -350,14 +389,16 @@ function Runner({
     fallback: boolean;
     radio?: { id: number; info: MediaInfo };
   }>();
+  const bank = targetId === 'bank';
+  const playground = targetId === 'playground';
   const solo = useLiveTuning(composerBase ?? base);
   const group = useLiveTuning(bankBase ?? base, bankBase ? project.bank : undefined);
   const tuning = bank ? group : solo;
   // Source probing may finish after a block edit or a target switch.
-  const latest = useRef({ project, bank, base, filterLabel, factor, compiled: tuning.compiled });
+  const latest = useRef({ project, graph, targetId, base, filterLabel, factor, compiled: tuning.compiled });
   useLayoutEffect(() => {
-    latest.current = { project, bank, base, filterLabel, factor, compiled: tuning.compiled };
-  }, [project, bank, base, filterLabel, factor, tuning.compiled]);
+    latest.current = { project, graph, targetId, base, filterLabel, factor, compiled: tuning.compiled };
+  }, [project, graph, targetId, base, filterLabel, factor, tuning.compiled]);
   const bankAdjustments = tuning.bankTuning?.adjustment;
   // A block click explicitly selects the bank. Merely opening its tab must
   // never redirect playback or restart the source.
@@ -368,7 +409,7 @@ function Runner({
       ...controls,
       selected: bank ? controls.selected : undefined,
       select: index => {
-        if (!bank) switchTarget(true);
+        if (!bank) switchTarget('bank');
         controls.select(index);
       },
     });
@@ -376,7 +417,7 @@ function Runner({
   }, [active, editingBank, bank, group.bankTuning, onBankTuning, switchTarget]);
   const { model, transfer: analysis } = tuning.compiled;
   // Share the actual auditioned block without committing temporary settings.
-  const tuned = active && !visible && !bank && tuning.compiled !== base ? tuning.compiled.paths[0].chain[0] : undefined;
+  const tuned = active && !visible && !bank && tuning.compiled !== base ? tuning.compiled.paths[0]?.chain[0] : undefined;
   useEffect(() => {
     if (!tuned?.digital) return;
     onTunedBlock(tuned);
@@ -458,9 +499,9 @@ function Runner({
         : tonal(s.kind) ? ' · ' + hz(s.frequency) : '';
       return sourceNames[s.kind] + tone + ' · ' + +(s.level * 100).toPrecision(4) + '%';
     }).join(' / ');
-    const stage = tuning.compiled.paths[0].chain[0];
-    const d = stage.digital;
-    const filter = bank ? tuning.compiled.paths.map(({ chain, gain, bypassed }, path) =>
+    const stage = tuning.compiled.paths[0]?.chain[0];
+    const d = stage?.digital;
+    const filter = playground ? target : bank ? tuning.compiled.paths.map(({ chain, gain, bypassed }, path) =>
       gain + ' × [' + chain.map((b, index) => {
         const frequency = bankAdjustments?.frequencies.get(blockKey(path, index));
         const name = b.digital ? b.digital.kind + ' ' + b.digital.response : b.block.name;
@@ -475,6 +516,7 @@ function Runner({
     return {
       filterLabel: bypass ? 'Bypass' : filter + (!bank && tuning.compiled !== base && tuning.frequency ? ' · ' + t('Live-Abstimmung', 'Live tuning') + ' ' + hz(tuning.frequency) : ''),
       sourceLabel,
+      responseLabel: playground ? '|H(z)|' : '|S₂₁|',
       name: project.name + ' · ' + target,
       rate,
       analysis: bypass ? () => ({ re: 1, im: 0 }) : analysis,
@@ -484,7 +526,7 @@ function Runner({
       sweepReady: selected.length === 1 && sweep(selected[0].kind),
       sourceKey: selected.map((s) => [s.id, s.kind, s.layer, s.layerOp, s.op].join('.')).join(','),
     };
-  }, [project.name, target, rate, analysis, bypass, preview, running, sources, bank, bankAdjustments, filterLabel, tuning.compiled, base, tuning.frequency, t]);
+  }, [project.name, target, rate, analysis, bypass, preview, running, sources, bank, playground, bankAdjustments, filterLabel, tuning.compiled, base, tuning.frequency, t]);
   useLayoutEffect(() => {
     feed.publish(snapshot);
   }, [feed, snapshot]);
@@ -493,7 +535,7 @@ function Runner({
   async function start(initial = controls) {
     setError('');
     setStatus('starting');
-    setPlayback({ filterLabel, bank, auto, projectRate, factor, compiled: base });
+    setPlayback({ filterLabel, targetId, auto, projectRate, factor, compiled: base });
     let last = 0;
     const fail = (message: string) => {
       stop();
@@ -535,14 +577,16 @@ function Runner({
         let fallback = false;
         try {
           if (!canListen(inputRate)) throw Error();
-          if (inputRate !== rate) compiled = compileFilter(current.project, current.bank, inputRate * multiple);
+          if (inputRate !== rate) compiled = current.targetId === 'playground'
+            ? compilePlayground(current.graph, inputRate * multiple)
+            : compileFilter(current.project, current.targetId === 'bank', inputRate * multiple);
         } catch {
           fallback = true;
           note += formatEngineering(inputRate, 'Hz', 6) + t(' nicht nutzbar → ', ' unavailable → ');
         }
         setDetected({ label: note, fallback, radio });
         const detectedRate = compiled.model.sampleRate / multiple;
-        setPlayback({ filterLabel: current.filterLabel, bank: current.bank, auto, projectRate, factor: multiple,
+        setPlayback({ filterLabel: current.filterLabel, targetId: current.targetId, auto, projectRate, factor: multiple,
           compiled: detectedRate === rate ? current.base : compiled });
         adjusted = fitSources(initial.sources, detectedRate);
         setSources(adjusted);
@@ -620,7 +664,7 @@ function Runner({
     starting: t('Startet …', 'Starting …'),
     stopped: preview ? t('Vorschau', 'Preview') : t('Gestoppt', 'Stopped'),
   }[status];
-  const targetName = bank ? t('Filterbank', 'Filter bank') : 'Composer';
+  const targetName = bank || playground ? target : 'Composer';
   const toggle = (
     <button
       className="button primary"
@@ -680,12 +724,12 @@ function Runner({
                 <div className="composer-status" aria-live="polite" title={target + ' · ' + clockHint}>
                   <strong className={status === 'live' ? 'sim-live' : ''}>{visible || running ? state : 'Simulator'}</strong>
                   <span>
-                    {visible ? (auto ? rateText : target) : target + ' · ' + filterRateText}
+                    {visible ? (auto || playground ? rateText : target) : target + ' · ' + filterRateText}
                     {running && enabled.some((s) => s.kind === 'mic') ? ' · Mic' : ''}
                   </span>
                 </div>
                 {editingBank && !bank ? (
-                  <button type="button" className="button secondary switch-bank" onClick={() => switchTarget(true)}>
+                  <button type="button" className="button secondary switch-bank" onClick={() => switchTarget('bank')}>
                     {t('Filterbank aktivieren', 'Use filter bank')}
                   </button>
                 ) : tuning.toggle}
@@ -775,7 +819,7 @@ function Runner({
                 )}
             </p>
           )}
-          {audible && !bank && (tuning.frequency ?? project.settings.cutoff) >= rate / 2 && (
+          {audible && !bank && !playground && (tuning.frequency ?? project.settings.cutoff) >= rate / 2 && (
             <p className="sim-note">
               {t(
                 `Die Bezugsfrequenz liegt außerhalb des Audiobands bis ${formatEngineering(rate / 2, 'Hz')}. Für einen hörbaren Filtereffekt im Composer eine niedrigere Frequenz wählen.`,
@@ -820,7 +864,7 @@ function Runner({
         {(visited || visible) && <Analyzer {...snapshot} feed={feed} visible={visible && active} />}
         <section className="sim-card sim-info">
           <div className="sim-row">
-            <strong>{target} · S₂₁</strong>
+            <strong>{target} · {playground ? 'H(z)' : 'S₂₁'}</strong>
             {filterRateText}
           </div>
           <p>
@@ -830,6 +874,8 @@ function Runner({
                 {model.adaptors.length} {t('Adaptoren', 'adaptors')} · Prewarp{' '}
                 {model.prewarpFrequency ? formatEngineering(model.prewarpFrequency, 'Hz') : t('aus', 'off')}
               </>
+            ) : 'stateSpace' in model ? (
+              <>{model.stateSpace.a.length} {t('Verzögerer', model.stateSpace.a.length === 1 ? 'delay' : 'delays')}</>
             ) : (
               model.branches
                 .map((b) => b.blocks.map((m) => ('elements' in m ? 'WDF' : 'taps' in m ? 'FIR' : 'IIR')).join(' → ') || 'Bypass')

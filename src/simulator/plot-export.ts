@@ -11,6 +11,7 @@ type Capture = {
   rows?: Pair;
   peaks?: Pair;
   curve?: Float32Array;
+  responseLabel: string;
   history: History;
   historySamples: number;
   height: number;
@@ -103,7 +104,7 @@ export async function savePlot(capture: Capture) {
     });
     if (curve) {
       ctx.fillStyle = color('trace-s22');
-      ctx.fillText('|S₂₁| · ' + (plot.linear ? '×' : 'dB'), offset, y + 27);
+      ctx.fillText(capture.responseLabel + ' · ' + (plot.linear ? '×' : 'dB'), offset, y + 27);
     }
   });
   rule(bottom + 6);

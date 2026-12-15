@@ -76,11 +76,13 @@
 .roots-diagram svg[role=img], .sequence-plot svg[role=img] {
   display: block;
   width: 100%;
+}
+.roots-diagram svg[role=img] {
+  max-height: 300px;
   fill: var(--text-muted);
   font-size: 12px;
   font-family: var(--font-mono);
 }
-.roots-diagram svg[role=img] { max-height: 300px; }
 .roots-legend { display: flex; justify-content: center; gap: 18px; font-weight: 600; }
 .roots-legend span:first-child { color: var(--trace-s21); }
 .roots-legend span:last-child { color: var(--trace-s11); }
@@ -138,7 +140,6 @@
 @container (max-width: 530px) {
   .sequence-plot .detail-caption { gap: 0 6px; }
   .sequence-plot output { order: 1; width: 100%; padding: 4px 0; }
-  .sequence-plot svg[role=img] { font-size: 13px; }
   .digital-structure .panel-toolbar { padding: 6px 8px; }
   .digital-structure .panel-title { gap: 5px; }
 }
