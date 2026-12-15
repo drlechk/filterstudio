@@ -10,6 +10,7 @@ import { blockRate, blockEdge, compileFilter, branchesFor, type CompiledBlock, t
 import { fileInfo, radioInfo, type MediaInfo } from './media-info';
 import { Sources, newSource, OversamplingControl, useSourceNames, type LayerNames } from './Sources';
 import { QuickSources } from './QuickSources';
+import { FileSeek } from './FileSeek';
 import { audioEngine, audioRates, canListen, constantValue, external, frame, sweep, tonal, type Source } from './audio';
 import type { Factor } from './oversampling';
 import { clockInput, incomplete, sourceTransition, signals, startSession, requestMicrophone } from './session';
@@ -292,6 +293,7 @@ export default function Simulator({
                       </button>
                     </div>
                   </div>
+                  <FileSeek sources={settings.sources} />
                 </div>
                 {!visible && <small role="status">{translate(result.error!)}</small>}
               </>,
@@ -788,6 +790,7 @@ function Runner({
                   {toggle}
                 </div>
               </div>
+              <FileSeek sources={sources} running={running} />
             </div>
             {(!editingBank || bank) && (tuning.panel || (visible && bank && group.picker))}
             {!visible && hint && <small role="status">{hint}</small>}

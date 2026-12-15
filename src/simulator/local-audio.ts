@@ -1,3 +1,5 @@
+import { FilePlayback } from './file-playback';
+
 // The picker is a hint. Dragged files and formats recognized by the OS can
 // also play even when the file has an unfamiliar or missing extension.
 export const audioAccept = [
@@ -11,6 +13,15 @@ export const audioAccept = [
 // File, including recordings too large to keep fully decoded in memory.
 const buffers = new WeakMap<File, AudioBuffer>();
 export const localBuffer = (file: File) => buffers.get(file);
+const playbacks = new WeakMap<File, FilePlayback>();
+export function filePlayback(file: File) {
+  let playback = playbacks.get(file);
+  if (!playback) {
+    playback = new FilePlayback();
+    playbacks.set(file, playback);
+  }
+  return playback;
+}
 
 function canPlayLocally(file: File, signal: AbortSignal) {
   return new Promise<boolean>((resolve) => {
@@ -19,6 +30,7 @@ function canPlayLocally(file: File, signal: AbortSignal) {
     const cancel = () => finish(false);
     const timeout = setTimeout(cancel, 10000);
     function finish(ready: boolean) {
+      if (ready) filePlayback(file).setDuration(audio.duration);
       clearTimeout(timeout);
       signal.removeEventListener('abort', cancel);
       audio.oncanplay = audio.onerror = null;
@@ -77,5 +89,6 @@ export async function prepareLocalAudio(file: File, signal: AbortSignal) {
     buffer = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(data);
   }
   signal.throwIfAborted();
+  filePlayback(file).setDuration(buffer.duration);
   buffers.set(file, buffer);
 }

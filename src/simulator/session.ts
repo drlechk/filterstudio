@@ -1,4 +1,4 @@
-import { localBuffer } from './local-audio';
+import { filePlayback, localBuffer } from './local-audio';
 import { playRadio, webKitRadioCodecs } from './stream-decoder';
 import workletUrl from './wdf.worklet.ts?worker&url';
 import { canListen, clockRate, external, type Frame, type Source, type Signal } from './audio';
@@ -112,15 +112,7 @@ export function startSession(
         };
         input.connect(node!, 0, i);
       } else if (buffer) {
-        const input = context.createBufferSource();
-        input.buffer = buffer;
-        input.loop = true;
-        input.connect(node!, 0, i);
-        input.start();
-        connection.close = () => {
-          input.stop();
-          input.disconnect();
-        };
+        connection.close = filePlayback(source.file!).playBuffer(context, buffer, node!, i);
       } else if (codecs) {
         const controller = new AbortController();
         connection.close = () => controller.abort();
@@ -131,7 +123,9 @@ export function startSession(
         audio.loop = source.kind === 'file';
         const url = audio.loop ? URL.createObjectURL(source.file!) : source.url;
         const input = context.createMediaElementSource(audio);
+        const detach = audio.loop ? filePlayback(source.file!).attachMedia(audio) : undefined;
         connection.close = () => {
+          detach?.();
           input.disconnect();
           audio.onerror = null;
           audio.pause();

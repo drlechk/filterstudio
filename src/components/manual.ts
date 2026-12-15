@@ -534,6 +534,13 @@ export function manual(t: Translator): Chapter[] {
           ),
         ],
         [
+          t('Zu einer Stelle springen', 'Seek within a recording'),
+          t(
+            'Sobald eine Datei geladen ist, erscheint oben in der Wiedergabebox ein Positionsregler. Ziehe ihn vor dem Start an die gewünschte Stelle oder springe während der Wiedergabe. Die Zeit rechts zählt bis zum Ende der Aufnahme herunter. Bei mehreren Dateien wählst du links die Quelle aus. Die anderen Spuren laufen weiter. Bei jeder Wiederholung beginnt der Countdown von vorn. Stopp setzt die Wiedergabe auf den Anfang zurück.',
+            'After loading a file, use the slider at the top of the workspace to choose a starting point or jump during playback. The time on the right counts down to the end of the recording. If several files are loaded, select a source on the left. The other tracks keep playing. The countdown restarts on each loop. Stop rewinds the recording.',
+          ),
+        ],
+        [
           t('Audioformate', 'Audio formats'),
           t(
             'Je nach Browser und Betriebssystem kannst du unter anderem MP3, WAV, FLAC, AAC, M4A, Ogg Vorbis, Opus und WebM öffnen. Zusätzliche lokale Decoder unterstützen Varianten von WAV, AIFF/AIFC, CAF, AMR, GSM, WavPack, True Audio und Musepack. Entscheidend ist die Kodierung in der Datei. Wenn eine Aufnahme nicht funktioniert, exportiere sie als PCM-WAV.',

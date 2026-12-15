@@ -915,6 +915,48 @@
 .playback-row {
   flex-wrap: wrap;
 }
+.file-seek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  contain: inline-size;
+  padding: 5px 5px 0;
+  border-top: 1px solid var(--border);
+}
+.file-seek svg {
+  color: var(--accent-solid);
+  flex: none;
+}
+.file-seek-name,
+.file-seek select {
+  min-width: 0;
+  max-width: min(32%, 215px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-seek select {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px;
+  color: var(--text);
+  font: inherit;
+}
+.file-seek input[type='range'] {
+  flex: 1;
+  height: 24px;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--accent-solid);
+  cursor: pointer;
+}
+.file-remaining {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .playback-row, .composer-controls {
   display: flex;
   align-items: center;
