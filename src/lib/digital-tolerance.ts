@@ -24,10 +24,8 @@ export function defaultDigitalTolerance(d: DigitalDesign): ToleranceSpec {
   };
 }
 
-function butterworth(d: DigitalDesign, spec: ToleranceSpec): DigitalDesign {
-  const rate = d.sampleRate;
+export function butterworthOrder(rate: number, spec: ToleranceSpec) {
   const warp = (f: number) => Math.tan(Math.PI * f / rate);
-  const unwarp = (x: number) => Math.atan(x) * rate / Math.PI;
   const p = spec.passband.map(warp), s = spec.stopband.map(warp);
   const band = isBandResponse(spec.response);
   const inverse = spec.response === 'highpass' || spec.response === 'bandstop';
@@ -43,8 +41,14 @@ function butterworth(d: DigitalDesign, spec: ToleranceSpec): DigitalDesign {
   const es = Math.expm1(spec.stopbandLoss * Math.LN10 / 10);
   const required = Math.log(es / ep) / (2 * Math.log(ratio));
   const order = 2 * Math.max(1, Math.ceil((band ? required : required / 2) - 1e-12));
+  return { order, required, ratio, pass, stop, ep, es, band, inverse, center2 };
+}
+
+function butterworth(d: DigitalDesign, spec: ToleranceSpec): DigitalDesign {
+  const { order, ratio, pass, stop, ep, es, band, inverse, center2 } = butterworthOrder(d.sampleRate, spec);
   if (!Number.isFinite(order) || order > 20 || ratio <= 1)
     throw Error('Die Toleranzmaske erfordert eine IIR-Ordnung über 20. Übergangsbereich verbreitern oder Dämpfungsvorgaben lockern.');
+  const unwarp = (x: number) => Math.atan(x) * d.sampleRate / Math.PI;
   // Split the available margin between the two constraints in log frequency.
   const n = band ? order / 2 : order;
   const critical = Math.sqrt(pass * stop) * (ep * es) ** ((inverse ? 1 : -1) / (4 * n));

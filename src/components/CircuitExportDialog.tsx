@@ -10,8 +10,10 @@ import type { ExportPlotContext, ExportPlotSelection } from "../lib/export-plots
 import { studioModules } from "../studio-modules";
 import "./CircuitExportDialog.css";
 
-export default function CircuitExportDialog({ project, analysis, plotContext, onClose }: {
+export default function CircuitExportDialog({ project, analysis, plotContext, onClose, initialWdf = false, reference }: {
   project: Project;
+  initialWdf?: boolean;
+  reference?: CircuitExportOptions["reference"];
   analysis: NetworkAnalysis;
   plotContext: ExportPlotContext;
   onClose: () => void;
@@ -20,13 +22,14 @@ export default function CircuitExportDialog({ project, analysis, plotContext, on
   const [symbols, setSymbols] = useState<CircuitExportOptions["symbols"]>(circuitSymbols);
   const [matrices, setMatrices] = useState<CircuitExportOptions["matrices"]>("none");
   const [includeSourceAndLoad, setIncludeSourceAndLoad] = useState(showSourceAndLoad);
-  const [plots, setPlots] = useState<ExportPlotSelection>({});
+  const [wdf, setWdf] = useState(initialWdf);
+  const [plots, setPlots] = useState<ExportPlotSelection>({ wdfMagnitude:initialWdf, wdfPhase:initialWdf });
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null), id = useId();
   const preview = useMemo(() => {
-    try { return { source: circuitSvg(project, { symbols, matrices: "none", includeSourceAndLoad }).source, error: false }; }
+    try { return { source: circuitSvg(project, { symbols, matrices, includeSourceAndLoad, language, reference }).source, error: false }; }
     catch { return { source: "", error: true }; }
-  }, [project, symbols, includeSourceAndLoad]);
+  }, [project, symbols, matrices, includeSourceAndLoad, language, reference]);
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();
@@ -34,7 +37,7 @@ export default function CircuitExportDialog({ project, analysis, plotContext, on
   }, []);
   const filename = `${project.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "filter"}-circuit`;
   const toleranceAvailable = !plotContext.tolerance || !!plotContext.tolerance.preview || plotContext.tolerance.showActual;
-  const options = { symbols, matrices, includeSourceAndLoad, language, plots: {
+  const options = { wdf, reference, symbols, matrices, includeSourceAndLoad, language, plots: {
     ...plots, attenuation: toleranceAvailable && plots.attenuation, transmissionPhase: toleranceAvailable && plots.transmissionPhase,
   } };
   async function downloadPdf() {
@@ -82,6 +85,14 @@ export default function CircuitExportDialog({ project, analysis, plotContext, on
       <span>{t("Quelle und Last", "Source and load")}<small>{t("Spannungsquelle, R1 und R2 anzeigen", "Show voltage source, R1 and R2")}</small></span>
       <input className="circuit-visibility-switch" type="checkbox" role="switch" checked={includeSourceAndLoad} onChange={event => setIncludeSourceAndLoad(event.target.checked)} disabled={busy} />
     </label>
+    <label className="circuit-export-terminations">
+      <span>{t("WDF-Implementierung", "WDF implementation")}<small>{t("Adaptorenstruktur, Torwiderstände und Koeffizienten", "Adaptor network, port resistances and coefficients")}</small></span>
+      <input className="circuit-visibility-switch" type="checkbox" role="switch" checked={wdf} onChange={event => {
+        const enabled = event.target.checked;
+        setWdf(enabled);
+        setPlots(current => ({ ...current, wdfMagnitude:enabled, wdfPhase:enabled }));
+      }} disabled={busy} />
+    </label>
     <p className="circuit-export-note">{matrices === "typeset"
       ? t("Gesamtmatrix und Teilkettenmatrizen werden auf eigenen Seiten gesetzt, einschließlich der eingesetzten Bauteilwerte.", "The overall matrix and section matrices are typeset on separate pages, including the component-value substitutions.")
       : matrices === "source"
@@ -92,8 +103,8 @@ export default function CircuitExportDialog({ project, analysis, plotContext, on
     {preview.error ? <p role="status">{t("Vorschau nicht verfügbar.", "Preview unavailable.")}</p>
       : <div className="circuit-export-preview" role="img" aria-label={t("Vorschau der exportierten Schaltung", "Exported circuit preview")} dangerouslySetInnerHTML={{ __html: preview.source }} />}
     <p className="circuit-export-note">{t(
-      "Im PDF stehen nur die Bauteilbezeichnungen in der Schaltung. Eine separate Bauteilliste enthält alle Werte mit der gewählten Anzeigepräzision, einschließlich beider Bauteile jedes LC-Glieds. Der LaTeX-Export enthält die Werte weiterhin direkt in der Zeichnung.",
-      "The PDF schematic shows component references only. A separate component list contains all values at the selected display precision, including both components of each LC block. The LaTeX export still includes values in the drawing.",
+      "LaTeX und PDF zeigen dieselben Bauteilbezeichnungen. Die zugehörigen Werte stehen in der Bauteilliste mit der gewählten Präzision.",
+      "LaTeX and PDF use matching component references. The component list shows the corresponding values at the selected precision.",
     )}</p>
     <fieldset className="circuit-export-plots">
       <legend>{t("Diagramme hinzufügen", "Include plots")}</legend>
@@ -102,6 +113,8 @@ export default function CircuitExportDialog({ project, analysis, plotContext, on
         ["sPhase", t("S-Parameter: Phase", "S-parameter phase")],
         ["attenuation", t("Dämpfungsverlauf S₂₁", "S₂₁ attenuation response")],
         ["transmissionPhase", t("Phasenverlauf S₂₁", "S₂₁ phase response")],
+        ["wdfMagnitude", t("WDF und Analog · Betrag", "WDF and analog · magnitude")],
+        ["wdfPhase", t("WDF und Analog · Phase", "WDF and analog · phase")],
       ] as const).map(([key, label]) => <label key={key}>
         <input type="checkbox" checked={!!options.plots[key]}
           disabled={busy || ((key === "attenuation" || key === "transmissionPhase") && !toleranceAvailable)}
@@ -121,8 +134,8 @@ export default function CircuitExportDialog({ project, analysis, plotContext, on
       "For attenuation and phase plots, choose a valid tolerance design or enable the current circuit comparison.",
     )}</p>}
     <p className="circuit-export-note">{t(
-      "Der Export ordnet die Bauelemente entlang des Signalwegs an. Das PDF wird lokal im Browser erzeugt; es ist eine Vektordarstellung, keine Kompilierung der .tex-Datei.",
-      "The export arranges components along the signal path. The PDF is created locally in your browser as a vector drawing, rather than by compiling the .tex file.",
+      "Der Export ordnet die Bauelemente entlang des Signalwegs an. Der Browser erstellt das Vektor-PDF lokal.",
+      "The export arranges components along the signal path. Your browser creates the vector PDF locally.",
     )}</p>
     {error && <p className="circuit-export-error" role="alert">{error}</p>}
     <div className="circuit-export-actions">

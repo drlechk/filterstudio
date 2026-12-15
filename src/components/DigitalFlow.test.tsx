@@ -16,7 +16,9 @@ describe('digital signal flow', () => {
     expect(svg).toContain('−a₁ = 0.25');
     expect(svg).toContain('−a₂ = -0.125');
     expect(svg.match(/<option/g)).toHaveLength(3);
-    expect(svg).toContain('⋯');
+    expect(svg).toContain('Complete biquad cascade');
+    expect(svg.match(/aria-pressed=/g)).toHaveLength(3);
+    expect(svg).toContain('H<sub>3</sub>');
   });
 
   it('draws every short FIR tap and abbreviates longer delay lines around the center', () => {

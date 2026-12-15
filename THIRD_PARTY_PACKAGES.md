@@ -229,6 +229,7 @@ Generated from `package-lock.json` by `npm run acknowledgements`. Versions and l
 | [iobuffer](https://www.npmjs.com/package/iobuffer/v/5.4.0) | 5.4.0 | Transitive | Runtime / shared | MIT |
 | [ip-address](https://www.npmjs.com/package/ip-address/v/10.7.5) | 10.7.5 | Transitive | Runtime / shared | MIT |
 | [ipaddr.js](https://www.npmjs.com/package/ipaddr.js/v/1.9.1) | 1.9.1 | Transitive | Runtime / shared | MIT |
+| [is-any-array](https://www.npmjs.com/package/is-any-array/v/3.0.0) | 3.0.0 | Transitive | Runtime / shared | MIT |
 | [is-promise](https://www.npmjs.com/package/is-promise/v/4.0.0) | 4.0.0 | Transitive | Runtime / shared | MIT |
 | [isexe](https://www.npmjs.com/package/isexe/v/2.0.0) | 2.0.0 | Transitive | Runtime / shared | ISC |
 | [jose](https://www.npmjs.com/package/jose/v/6.2.15) | 6.2.15 | Transitive | Runtime / shared | MIT |
@@ -254,6 +255,10 @@ Generated from `package-lock.json` by `npm run acknowledgements`. Versions and l
 | [mime-types](https://www.npmjs.com/package/mime-types/v/2.1.35) | 2.1.35 | Transitive | Development | MIT |
 | [mime-types](https://www.npmjs.com/package/mime-types/v/3.0.2) | 3.0.2 | Transitive | Runtime / shared | MIT |
 | [mj-context-menu](https://www.npmjs.com/package/mj-context-menu/v/0.6.1) | 0.6.1 | Transitive | Runtime / shared | Apache-2.0 |
+| [ml-array-max](https://www.npmjs.com/package/ml-array-max/v/2.0.0) | 2.0.0 | Transitive | Runtime / shared | MIT |
+| [ml-array-min](https://www.npmjs.com/package/ml-array-min/v/2.0.0) | 2.0.0 | Transitive | Runtime / shared | MIT |
+| [ml-array-rescale](https://www.npmjs.com/package/ml-array-rescale/v/2.0.0) | 2.0.0 | Transitive | Runtime / shared | MIT |
+| [ml-matrix](https://www.npmjs.com/package/ml-matrix/v/6.15.1) | 6.15.1 | Direct | Runtime / shared | MIT |
 | [ms](https://www.npmjs.com/package/ms/v/2.1.3) | 2.1.3 | Transitive | Runtime / shared | MIT |
 | [nanoid](https://www.npmjs.com/package/nanoid/v/3.3.20) | 3.3.20 | Transitive | Development | MIT |
 | [negotiator](https://www.npmjs.com/package/negotiator/v/1.1.0) | 1.1.0 | Transitive | Runtime / shared | MIT |

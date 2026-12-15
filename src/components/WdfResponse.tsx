@@ -5,12 +5,11 @@ import { FrequencyInput } from './FrequencyInput';
 import { PlotScaleControls, type PlotScaleProps } from './PlotScaleControls';
 import { usePreferences } from '../lib/preferences';
 import { formatEngineering, type NetworkAnalysis } from '../lib/network';
-import { bandEdges, isBandResponse } from '../lib/frequency';
 import type { FrequencyUnit } from '../lib/frequency-units';
 import { frequencyPosition, frequencyTicks } from '../lib/plot-scales';
-import { downloadFile, orderedSections } from '../lib/project';
+import { downloadFile } from '../lib/project';
 import type { Project } from '../lib/types';
-import { analogToDigitalFrequency, sweepWdfComparison, transferReadout, wdfComparisonCsv, wdfPlotRange, type WdfComparisonSample } from '../lib/wdf-response';
+import { analogToDigitalFrequency, sweepWdfComparison, transferReadout, wdfComparisonCsv, wdfLandmarks, wdfPlotRange, type WdfComparisonSample } from '../lib/wdf-response';
 
 type PlotControls = { plotScales: PlotScaleProps; dbRange: number; onDbRangeChange: (range: number) => void };
 const traces = [{ key: 'wdf', color: 'var(--trace-s21)' }, { key: 'analog', color: 'var(--trace-s11)' }] as const;
@@ -121,8 +120,9 @@ export function WdfComparisonPlot({ data, min, max, cutoff, sampleRate, prewarpF
   </section>;
 }
 
-export function WdfResponse({ project, analysis, sampleRate, ...controls }: {
+export function WdfResponse({ project, analysis, sampleRate, onRangeChange, ...controls }: {
   project: Project; analysis: NetworkAnalysis; sampleRate: number;
+  onRangeChange?: (range?: {min: number; max: number}) => void;
 } & PlotControls) {
   const { t, translate, language } = usePreferences();
   const [requested, setRequested] = useState<{ min: number; max: number } | null>(null);
@@ -130,13 +130,13 @@ export function WdfResponse({ project, analysis, sampleRate, ...controls }: {
   const prewarpFrequency = project.wdf?.prewarpFrequency;
   const nyquist = sampleRate / 2;
   const range = wdfPlotRange(requested ?? project.sweep, sampleRate, controls.plotScales.frequencyScale);
+  useEffect(() => {
+    onRangeChange?.(requested ?? undefined);
+    return () => onRangeChange?.(undefined);
+  }, [requested, onRangeChange]);
   const sampled = useMemo(() => {
     try {
-      const landmarks = [project.settings.cutoff];
-      if (isBandResponse(project.settings.response)) landmarks.push(...Object.values(bandEdges(project.settings)));
-      for (const section of orderedSections(project.nodes, project.wires)) {
-        if (section.kind === 'LC') landmarks.push(1 / (2 * Math.PI * Math.sqrt(section.value) * Math.sqrt(section.value2!)));
-      }
+      const landmarks = wdfLandmarks(project);
       return { data: sweepWdfComparison(analysis, sampleRate, { ...range, points: project.sweep.points }, controls.plotScales.frequencyScale, landmarks, prewarpFrequency), error: null };
     } catch (e) { return { data: [], error: e instanceof Error ? e.message : String(e) }; }
   }, [analysis, sampleRate, prewarpFrequency, range.min, range.max, project.sweep.points, controls.plotScales.frequencyScale, project.settings, project.nodes, project.wires]);

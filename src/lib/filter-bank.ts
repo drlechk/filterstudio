@@ -12,7 +12,7 @@ export const blockRate = (block: FilterBlock) =>
 export const blockEdge = (block: FilterBlock) =>
   block.digital?.tolerance ? Math.max(...block.digital.tolerance.passband, ...block.digital.tolerance.stopband)
     : block.digital ? edge(block.digital) : (block.wdf?.prewarpFrequency ?? 0);
-export const snapshotBlock = ({ bank: _bank, ...block }: Project): FilterBlock => block;
+export const snapshotBlock = ({ bank: _bank, playground: _playground, ...block }: Project): FilterBlock => block;
 export const branchesFor = (project: Project, bank: boolean): Branch[] =>
   bank ? (project.bank?.branches ?? []) : [{ gain: 1, blocks: [snapshotBlock(project)] }];
 export type Transfer = (f: number) => Complex;

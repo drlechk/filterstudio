@@ -12,6 +12,7 @@ import './WdfView.css';
 /** The response is separate from the adaptor canvas, including in pop-out windows. */
 export function WdfPlotPanel({ id, project, analysis, onDetach, ...controls }: {
   id?: string; project: Project; analysis: NetworkAnalysis | null;
+  onRangeChange?: (range?: {min: number; max: number}) => void;
   onDetach?: (destination: 'window' | 'tab') => void;
   plotScales: PlotScaleProps; dbRange: number; onDbRangeChange: (value: number) => void;
 }) {

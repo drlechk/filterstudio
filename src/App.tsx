@@ -1,3 +1,5 @@
+import { example } from "./lib/playground";
+import type { DigitalExport } from "./lib/digital-export";
 import { ScreenshotButton } from './components/ScreenshotButton';
 import { CauerVariantControl } from "./components/CauerVariantControl";
 import {
@@ -125,7 +127,8 @@ import { studioModules } from "./studio-modules";
 
 const DetachedAnalyzer = lazy(studioModules.analyzer);
 const FilterDesigner = lazy(studioModules.designer);
-type StudioMode = "composer" | "bank" | "simulator";
+const DigitalPlayground = lazy(() => import("./components/DigitalPlayground"));
+type StudioMode = "playground" | "composer" | "bank" | "simulator";
 const Simulator = lazy(studioModules.simulator);
 const ManualPage = lazy(studioModules.manual);
 const openManual = (section: string) => window.open(`?manual#${section}`, "_blank", "noopener");
@@ -352,9 +355,9 @@ function StudioApp() {
       ...initialProject,
       name: `Filter ${nextNumber.current++}`,
     });
-  const openProject = useCallback((project: Project) => {
+  const openProject = useCallback((project: Project, showPlayground = false) => {
     dispatch({ type: "open", tab: createFilterTab(project) });
-    setMode(project.bank ? "bank" : "composer");
+    setMode(showPlayground && project.playground ? "playground" : project.bank ? "bank" : "composer");
   }, []);
   const updateTab = useCallback((id: string, name: string, dirty: boolean) => {
     dispatch({ type: "update", id, name, dirty });
@@ -449,7 +452,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
   registerRemote: (id: string, controller: RemoteController | null) => void;
   publishRemote: () => void;
   remoteConnected: boolean;
-  onOpenProject: (project: Project) => void;
+  onOpenProject: (project: Project, showPlayground?: boolean) => void;
   onTabChange: (id: string, name: string, dirty: boolean) => void;
   onOpenAcknowledgements: () => void;
   onFocusTab: () => void;
@@ -473,6 +476,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
         };
   const formatEngineering = (value: number, unit = "", digits = 4) =>
     engineering(value, unit, digits, language === "de" ? "de-DE" : "en-US");
+  const playground = mode === "playground";
   const simulating = mode === "simulator";
   const building = mode === "bank";
   const [runBank, setRunBank] = useState(false);
@@ -544,6 +548,8 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const [fitKey, setFitKey] = useState(0);
   const [toast, setToast] = useState("");
   const [showExport, setShowExport] = useState(false);
+  const digitalExportRef = useRef<DigitalExport | null>(null);
+  const [exportingReport, setExportingReport] = useState(false);
   const [showCircuitExport, setShowCircuitExport] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
   const [localGenerating, setGenerating] = useState(false);
@@ -991,10 +997,54 @@ const FilterWorkspace = memo(function FilterWorkspace({
       ? t("Die Schaltung ist bereits ausgerichtet.", "The circuit is already aligned.")
       : t("Schaltung ausgerichtet. Rückgängig stellt die vorherigen Positionen wieder her.", "Circuit aligned. Undo restores the previous positions."));
   }
+  const [wdfRange, setWdfRange] = useState<{ min: number; max: number }>();
+  const exportContext = { language, frequencyScale, magnitudeScale, phaseMode, dbRange: sParameterDbRange, wdfRange,
+    ...(designMode === "tolerance" ? { tolerance: { spec: toleranceDraft, preview: tolerancePreview.analysis,
+      normalized: toleranceNormalized, showActual: toleranceShowActual } } : {}),
+  };
+  const exportReference = useMemo(() => ({
+    family: familyNames[project.settings.family], title, order: filterDegree(project.settings), matches: matchesPrototype,
+    formulas: approximation ? Object.values(approximation.latex) : [],
+  }), [approximation, project.settings, title, matchesPrototype]);
+  async function exportReport(format: "tex" | "pdf") {
+    setShowExport(false);
+    const source = simulating && project.digital ? { design: tunedBlock?.digital ?? project.digital } : digitalExportRef.current;
+    if (project.digital ? !source : !analysis) return setToast(t("Kein gültiger Entwurf zum Exportieren.", "No valid design to export."));
+    setExportingReport(true);
+    try {
+      const name = project.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "filter";
+      let file: string | Blob;
+      let kind: string;
+      if (project.digital && source) {
+        const { digitalPages, digitalLatex } = await import("./lib/digital-export");
+        const pages = digitalPages(source, language);
+        file = format === "tex" ? digitalLatex(pages) : await (await studioModules.pdf()).digitalPdf(project.name, pages);
+        kind = source.design.kind;
+      } else {
+        const wdf = circuitView === "wdf";
+        const mask = exportContext.tolerance;
+        const showMask = !!mask && (!!mask.preview || mask.showActual);
+        const options = { symbols: circuitSymbols, includeSourceAndLoad: showSourceAndLoad, language,
+          matrices: "typeset" as const, reference: exportReference, wdf,
+          plots: { sMagnitude:true, sPhase:true, attenuation:showMask, transmissionPhase:showMask,
+            wdfMagnitude:wdf, wdfPhase:wdf } };
+        file = format === "tex"
+          ? (await import("./lib/circuit-export")).circuitLatex(project, options, analysis, exportContext)
+          : await (await studioModules.pdf()).circuitPdf(project, options, analysis, exportContext);
+        kind = wdf ? "WDF" : "Analog";
+      }
+      downloadFile(`${name}-${kind}.${format}`, file, "application/x-tex");
+    } catch (error) {
+      setToast(t("Export fehlgeschlagen. ", "Export failed. ") + (error as Error).message);
+    } finally {
+      setExportingReport(false);
+    }
+  }
   function save() {
     downloadFile(
       `${project.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "filter"}.filterstudio.json`,
-      JSON.stringify(project, null, 2),
+      JSON.stringify(playground ? { ...project, studioView: "playground",
+        playground: project.playground ?? example("fir", project.digital?.sampleRate) } : project, null, 2),
       "application/json",
     );
     setEdited(false);
@@ -1005,8 +1055,8 @@ const FilterWorkspace = memo(function FilterWorkspace({
     if (!file) return;
     try {
       if (file.size > 16e6) throw new Error("Die Datei ist größer als 16 MB.");
-      const next = parseProject(JSON.parse(await file.text()));
-      onOpenProject(next);
+      const saved = JSON.parse(await file.text());
+      onOpenProject(parseProject(saved), saved.studioView === "playground");
     } catch (e) {
       setToast(
         e instanceof Error
@@ -1016,36 +1066,6 @@ const FilterWorkspace = memo(function FilterWorkspace({
     } finally {
       if (fileRef.current) fileRef.current.value = "";
     }
-  }
-  function exportLatex() {
-    if (!analysis) return;
-    const referenceLatex = approximation
-      ? `% Design reference: ${project.settings.family}, n=${project.settings.order}; circuit matches prototype: ${matchesPrototype}\n\\section*{${t("Approximationsgrundlage", "Approximation basis")}: ${familyNames[project.settings.family]}}\n${matchesPrototype ? t("Die Schaltung entspricht dem erzeugten Prototyp.", "The circuit matches the generated prototype.") : t("Entwurfsreferenz: Die aktuelle Schaltung oder ihre Torimpedanzen weichen vom erzeugten Prototyp ab.", "Design reference: the current circuit or its port impedances differ from the generated prototype.")}\n${Object.values(
-          approximation.latex,
-        )
-          .map((latex) => `\\[\n${latex}\n\\]`)
-          .join(
-            "\n",
-          )}\n\\section*{${t("Polynome und Matrizen der Schaltung", "Circuit polynomials and matrices")}}\n`
-      : "";
-    downloadFile(
-      t("filterstudio-matrizen.tex", "filterstudio-matrices.tex"),
-      `% Filterstudio; p = s/(2*pi*${analysis.fRef}); Z1=${analysis.z1} ohm; Z2=${analysis.z2} ohm\n\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n${referenceLatex}${[
-        ...analysis.latex.sections,
-        analysis.latex.abcd,
-        analysis.latex.abcdDenominator,
-        ...Object.values(analysis.latex.abcdEntries),
-        analysis.latex.s,
-        ...Object.values(analysis.latex.numerators),
-        analysis.latex.denominator,
-        analysis.latex.characteristic,
-        analysis.latex.characteristicResponse,
-      ]
-        .filter(Boolean)
-        .map((latex) => `\\[\n${latex}\n\\]`)
-        .join("\n")}\n\\end{document}\n`,
-    );
-    setShowExport(false);
   }
   function exportTouchstone() {
     if (!analysis) return;
@@ -2031,7 +2051,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
             )}
           </section>
   );
-  const wdfPlots = <WdfPlotPanel id={`${tabId}-wdf-plots`} project={project} analysis={analysis}
+  const wdfPlots = <WdfPlotPanel onRangeChange={setWdfRange} id={`${tabId}-wdf-plots`} project={project} analysis={analysis}
     plotScales={plotScales} dbRange={sParameterDbRange} onDbRangeChange={setSParameterDbRange}
     onDetach={detached ? undefined : destination => detachCanvas(destination, 'wdf-response')} />;
 
@@ -2064,7 +2084,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const filterSelector = (
     <div className="segmented filter-kind" role="group" aria-label={t("Filtertechnik", "Filter technology")}>
       {(["WDF", "IIR", "FIR"] as const).map(kind => {
-        const selected = (project.digital?.kind ?? "WDF") === kind;
+        const selected = !playground && (project.digital?.kind ?? "WDF") === kind;
         return (
           <button
             key={kind}
@@ -2072,7 +2092,8 @@ const FilterWorkspace = memo(function FilterWorkspace({
             className={selected ? "active" : ""}
             disabled={generating}
             onClick={() => {
-              if (selected) return;
+              if (playground) setMode?.("composer");
+              if (selected || kind === (project.digital?.kind ?? 'WDF')) return;
               if (project.digital) previousDigital.current = project.digital;
               const preset = previousDigital.current ?? defaultDigital;
               const digital = kind === "WDF" ? undefined : preset.kind === kind ? preset : { ...preset, kind, tolerance: undefined };
@@ -2083,6 +2104,8 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </button>
         );
       })}
+      <button className={`playground-switch ${playground ? 'active' : ''}`} aria-pressed={playground}
+        onClick={() => setMode?.("playground")}><GitFork size={14} />Digital Playground</button>
     </div>
   );
 
@@ -2103,7 +2126,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </span>
         </a>
         <nav aria-label={t("Hauptnavigation", "Main navigation")}>
-          <button className={`nav-item${mode === "composer" ? " active" : ""}`} aria-pressed={mode === "composer"} onClick={() => setMode?.("composer")}>
+          <button className={`nav-item${mode === "composer" || playground ? " active" : ""}`} aria-pressed={mode === "composer" || playground} onClick={() => setMode?.("composer")}>
             <SlidersHorizontal size={15} /> Composer
           </button>
           <button className={`nav-item${building ? " active" : ""}`} aria-pressed={building} onClick={() => setMode?.("bank")}>
@@ -2180,19 +2203,19 @@ const FilterWorkspace = memo(function FilterWorkspace({
                     </small>
                   </span>
                 </button>
-                {!bankVisible && !project.digital && <>
-                <button onClick={exportLatex} disabled={!analysis}>
-                  <Code2 size={17} />
-                  <span>
-                    {t("LaTeX exportieren", "Export LaTeX")}
-                    <small>
-                      {t(
-                        "Kettenmatrizen & S-Matrix",
-                        "ABCD matrices & S-matrix",
-                      )}
-                    </small>
-                  </span>
-                </button>
+                {!playground && !bankVisible && <>
+                  <button disabled={exportingReport || (!project.digital && !analysis)} onClick={() => exportReport("tex")}>
+                    <Code2 size={17} /><span>{t("LaTeX exportieren", "Export LaTeX")}
+                      <small>{project.digital ? t("TikZ · Signalfluss, Plots und Formeln", "TikZ · signal flow, plots and formulas")
+                        : t("TikZ · Schaltung, Plots und Matrizen", "TikZ · circuit, plots and matrices")}</small></span>
+                  </button>
+                  <button disabled={exportingReport || (!project.digital && !analysis)} onClick={() => exportReport("pdf")}>
+                    <Download size={17} /><span>{t("PDF exportieren", "Export PDF")}
+                      <small>{project.digital ? t("Vektorgrafiken und Koeffizienten", "Vector graphics and coefficients")
+                        : t("Vektorbericht mit Schaltung und Analyse", "Vector report with circuit and analysis")}</small></span>
+                  </button>
+                </>}
+                {!playground && !bankVisible && !project.digital && <>
                 <button onClick={() => { setShowExport(false); setShowCircuitExport(true); }} disabled={!analysis}>
                   <Download size={17} />
                   <span>
@@ -2253,7 +2276,9 @@ const FilterWorkspace = memo(function FilterWorkspace({
               />
             )}
           </div>
-          {bankVisible || project.digital ? <div className="project-title">
+          {playground ? <div className="project-title"><h1>Digital Playground</h1>
+            <span className="order-badge">{t("Signalfluss und Analyse", "Signal flow and analysis")}</span>
+          </div> : bankVisible || project.digital ? <div className="project-title">
             <h1>{bankVisible ? t("Filterbank", "Filter bank") : project.digital!.kind + " · " + responseLabels[project.digital!.response]}</h1>
             <span className="order-badge">{bankVisible ? t(`${project.bank?.branches.length ?? 0} Zweige`,`${project.bank?.branches.length ?? 0} branches`) : formatEngineering(project.digital!.sampleRate,"Hz",6)}<span ref={setTargetSlot} /></span>
           </div> : <>
@@ -2276,7 +2301,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </>}
         </div>
         <div ref={setTransport} className="composer-transport" />
-        {!bankVisible && !project.digital && <div className="project-summary" role="group" aria-label={t("Filtereigenschaften", "Filter properties")}>
+        {!playground && !bankVisible && !project.digital && <div className="project-summary" role="group" aria-label={t("Filtereigenschaften", "Filter properties")}>
           <span>
             <b>{formatEngineering(project.settings.cutoff, "Hz")}</b>{" "}
             {projectBand
@@ -2293,12 +2318,17 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </span>
         </div>}
       </div>
-      {active && (building || (!simulating && project.digital)) && <Suspense fallback={<div aria-busy="true"/>}>
-        <FilterDesigner bankTuning={bankTuning} tunedBlock={tunedBlock} project={project} bank={building} filterSelector={filterSelector} openFilters={() => openFilters?.(tabId) ?? []} commit={commit}
+      {active && playground && <Suspense fallback={<div aria-busy="true"/>}>
+        <DigitalPlayground graph={project.playground ?? example("fir", project.digital?.sampleRate ?? 48000)}
+          selector={filterSelector} change={graph => commit({ ...project, playground: graph })}
+          undo={history.length ? undo : undefined} redo={future.length ? redo : undefined} />
+      </Suspense>}
+      {active && !playground && (building || (!simulating && project.digital)) && <Suspense fallback={<div aria-busy="true"/>}>
+        <FilterDesigner exportRef={digitalExportRef} bankTuning={bankTuning} tunedBlock={tunedBlock} project={project} bank={building} filterSelector={filterSelector} openFilters={() => openFilters?.(tabId) ?? []} commit={commit}
           undo={history.length ? undo : undefined} redo={future.length ? redo : undefined}/>
       </Suspense>}
       <Suspense fallback={simulating ? <div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div> : null}>
-        <Simulator commit={commit} onBankTuning={setBankTuning} onTunedBlock={setTunedBlock} active={active} visible={simulating} transport={transport} targetSlot={targetSlot} project={project}
+        <Simulator commit={commit} onBankTuning={setBankTuning} onTunedBlock={setTunedBlock} active={active && !playground} visible={simulating} transport={transport} targetSlot={targetSlot} project={project}
           bank={bankVisible && !!project.bank} setBank={setRunBank} onPlaying={setPlayingBank}
           filterLabel={project.digital ? responseLabels[project.digital.response] : matchesPrototype
             ? title + " · " + t(`${filterDegree(project.settings)}. Ordnung`, `Order ${filterDegree(project.settings)}`)
@@ -2823,10 +2853,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
       {active && showCircuitExport && analysis && (
         <Suspense fallback={<div className="toast" role="status">{t("Schaltungsexport wird geladen …", "Loading circuit export …")}</div>}>
           <CircuitExportDialog project={project} analysis={analysis}
-            plotContext={{ language, frequencyScale, magnitudeScale, phaseMode, dbRange: sParameterDbRange,
-              ...(designMode === "tolerance" ? { tolerance: { spec: toleranceDraft, preview: tolerancePreview.analysis,
-                normalized: toleranceNormalized, showActual: toleranceShowActual } } : {}),
-            }} onClose={() => setShowCircuitExport(false)} />
+            initialWdf={circuitView === 'wdf'} reference={exportReference} plotContext={exportContext} onClose={() => setShowCircuitExport(false)} />
         </Suspense>
       )}
     </div>

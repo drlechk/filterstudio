@@ -1,5 +1,5 @@
 import { ScreenshotButton } from './ScreenshotButton';
-import { useId, useState, type CSSProperties } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { usePreferences } from '../lib/preferences';
 import type { DigitalModel } from '../lib/digital';
 
@@ -92,33 +92,37 @@ function FirChain({ taps }: { taps: number[] }) {
   </>;
 }
 
-export function DigitalFlow({ model, status }: { model: DigitalModel; status?: string }) {
+export function DigitalFlow({ model, status, stage = 0, onStage }: {
+  model: DigitalModel; status?: string; stage?: number; onStage?: (index: number) => void;
+}) {
   const { t } = usePreferences();
   const id = useId().replace(/:/g, '');
-  const [choice, setChoice] = useState(0);
   const sections = 'sections' in model ? model.sections : null;
-  const index = Math.min(choice, (sections?.length ?? 1) - 1);
-  const stages = sections?.map((_, i) => i).filter(i => i === 0 || i === index || i === sections.length - 1);
+  const index = Math.min(stage, (sections?.length ?? 1) - 1);
   const label = sections ? t('Biquad-Kaskade', 'Biquad cascade') : t('FIR-Verzögerungskette', 'FIR delay line');
   return <section className="digital-flow" aria-label={t('Signalflussgraph', 'Signal-flow graph')}>
     <div className="flow-description">
-      <strong>{label}</strong>
-      <ScreenshotButton name={label} scope=".digital-flow" />
+      <div className="flow-caption">
+        <strong>{label}</strong>
+        <ScreenshotButton name={label} scope=".digital-flow" />
+      </div>
       {sections ? <>
         <span>{t('Direktform II, transponiert', 'Transposed direct form II')}</span>
-        {stages && stages.length > 1 && <div className="flow-stages" aria-hidden="true">
-          {stages.map((i, j) => <span key={i}>
-            {j > 0 && (i > stages[j - 1] + 1 ? ' ⋯ ' : ' → ')}
-            <b className={index === i ? 'active' : ''}>H<sub>{i + 1}</sub></b>
-          </span>)}
-        </div>}
-        <select aria-label={t('Biquad-Stufe', 'Biquad stage')} value={index} onChange={e => setChoice(+e.target.value)}>
+        <select aria-label={t('Biquad-Stufe', 'Biquad stage')} value={index} onChange={e => onStage?.(+e.target.value)}>
           {sections.map((_, i) => <option key={i} value={i}>{t('Stufe', 'Stage')} {i + 1} / {sections.length}</option>)}
         </select>
       </> : 'taps' in model && <span>{model.taps.length} {t('Koeffizienten', 'taps')}</span>}
       {status && <span className="live-badge">{status}</span>}
     </div>
     <div className="flow-scroll">
+      {sections && <div className="cascade-strip" role="group" aria-label={t('Gesamte Biquad-Kaskade', 'Complete biquad cascade')}>
+        <span>x[n]</span>
+        {sections.map((_, i) => <button type="button" key={i} aria-pressed={i === index}
+          title={t('Stufe ', 'Stage ') + (i + 1)} onClick={() => onStage?.(i)}>
+          H<sub>{i + 1}</sub>
+        </button>)}
+        <span>y[n]</span>
+      </div>}
       <svg viewBox={sections ? '0 0 720 188' : '0 0 720 172'} role="img" aria-label={label}
         style={{ '--flow-arrow': `url(#${id})` } as CSSProperties}>
         <defs>

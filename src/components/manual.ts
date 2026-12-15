@@ -267,6 +267,20 @@ export function manual(t: Translator): Chapter[] {
       title: t('IIR und FIR', 'IIR and FIR'),
       entries: [
         [
+          'Digital Playground',
+          t(
+            'Unter Analog/WDF, IIR und FIR öffnest du den Digital Playground. Wähle eine Vorlage oder ziehe Bausteine auf die leere Fläche. Verbinde den rechten Ausgang mit einem linken Eingang. Beim Subtrahierer wird der untere Eingang abgezogen. Klicke auf einen Multiplikator oder Divisor, um die Konstante zu ändern. Jede Rückkopplung braucht mindestens einen Verzögerer. Der Playground analysiert den Pfad zu y[n] mit bis zu 32 Verzögerern und zeigt H(z), Pole, Nullstellen, Frequenzgang und Impulsantwort. „Projekt speichern“ sichert auch unfertige Graphen. Der Simulator verwendet weiterhin den regulären Filter.',
+            'Open Digital Playground below Analog/WDF, IIR and FIR. Load an example or drag blocks onto the empty canvas. Connect a right output to a left input. A subtractor subtracts the lower input. Click a multiplier or divider to edit its constant. Each feedback loop needs at least one delay. The Playground analyzes the path to y[n] with up to 32 delays and shows H(z), poles, zeros, frequency response and impulse response. Save project also saves unfinished graphs. The Simulator still uses the regular filter.',
+          ),
+        ],
+        [
+          t('LaTeX und PDF', 'LaTeX and PDF'),
+          t(
+            'Klicke in der kleinen IIR-Kaskade auf ein Rechteck, um die Stufe im Detail zu sehen. „Exportieren“ erstellt für IIR und FIR ein Vektor-PDF oder eine bearbeitbare TikZ-Datei für pdfLaTeX. Der Export enthält den angezeigten Entwurf samt Signalfluss, Betrag, Phase und allen Koeffizienten. Eine gültige Vorschau hat Vorrang vor der Live-Abstimmung. IIR zeigt jede Stufe mit Polen und Nullstellen, FIR die ideale Folge, das Fenster und die Impulsantwort.',
+            'Click a rectangle in the small IIR cascade to inspect its stage. Export creates a vector PDF or an editable TikZ file for pdfLaTeX. It includes the displayed design, signal flow, magnitude, phase and all coefficients. A valid pending preview takes precedence over live tuning. IIR includes the poles and zeros of each stage. FIR includes the ideal sequence, window and impulse response.',
+          ),
+        ],
+        [
           t('Digitale Grenzfrequenzen', 'Digital cutoff frequencies'),
           t(
             'Wähle IIR oder FIR, dann Abtastrate, Filtertyp und Grenzfrequenzen. Beide Bandgrenzen müssen aufsteigend unter fₛ/2 liegen. Bei 48 kHz ist die Obergrenze 24 kHz. Die Diagramme aktualisieren sich nach einer gültigen Eingabe. Unter Koeffizienten findest du die berechneten Zahlenwerte.',
@@ -276,8 +290,8 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Signalflussgraph', 'Signal-flow graph'),
           t(
-            'Über den Schalter neben den Ergebnisreitern blendest du den Graphen ein oder aus. Bei IIR wählst du eine Biquad-Stufe aus. Die Rückkopplungen enthalten das Minuszeichen. Bei FIR zeigen die Punkte ausgelassene Verzögerungsstufen an. Der Reiter Koeffizienten enthält alle Werte. Die dB-Achse der Toleranzmaske passt sich den sichtbaren Kurven an.',
-            'Toggle the graph beside the result tabs. For IIR, select a biquad stage. The feedback gains include the minus sign. For FIR, dots indicate omitted delay stages. The Coefficients tab lists all values. The tolerance mask adjusts its dB axis to the visible traces.',
+            'Über den Schalter im eigenen Bereich Signalflussgraph blendest du den Graphen ein oder aus. Bei IIR wählst du eine Biquad-Stufe aus. Die Rückkopplungen enthalten das Minuszeichen. Bei FIR zeigen die Punkte ausgelassene Verzögerungsstufen an. Der Reiter Koeffizienten enthält alle Werte. Die dB-Achse der Toleranzmaske passt sich den sichtbaren Kurven an.',
+            'Use the switch in the separate signal-flow panel to toggle the graph. For IIR, select a biquad stage. The feedback gains include the minus sign. For FIR, dots indicate omitted delay stages. The Coefficients tab lists all values. The tolerance mask adjusts its dB axis to the visible traces.',
           ),
         ],
         [
@@ -290,14 +304,14 @@ export function manual(t: Translator): Chapter[] {
         [
           'IIR',
           t(
-            'Wähle eine gerade Ordnung von 2 bis 20. Tief- und Hochpass verwenden Butterworth-Abschnitte. Bei Bandpass und Bandsperre stehen die Biquad-Kaskade mit angepasster Bandbreite und die Butterworth-Transformation zur Wahl. Jede Koeffizientenzeile enthält b₀, b₁, b₂, a₁ und a₂ bei a₀ = 1. Die Rückkopplung ermöglicht steile Übergänge mit wenigen Koeffizienten.',
-            'Choose an even order from 2 to 20. Low-pass and high-pass use Butterworth sections. Band-pass and band-stop offer cascaded biquads with bandwidth compensation or a Butterworth transformation. Each row lists b₀, b₁, b₂, a₁ and a₂ with a₀ = 1. Feedback enables steep transitions with few coefficients.',
+            'Wähle eine gerade Ordnung von 2 bis 20. Tief- und Hochpass verwenden Butterworth-Abschnitte. Bei Bandpass und Bandsperre stehen die Biquad-Kaskade mit angepasster Bandbreite und die Butterworth-Transformation zur Wahl. Jede Koeffizientenzeile enthält b₀, b₁, b₂, a₁ und a₂ bei a₀ = 1. Unter „Biquads · H(z)“ wählst du eine Stufe aus. Graph, Pol-Nullstellen-Diagramm und Differenzengleichung zeigen dieselbe Stufe. Die Gesamtübertragung ist das Produkt aller Stufen. Die Herleitung erklärt den Filtergrad und die Stufenzahl.',
+            'Choose an even order from 2 to 20. Low-pass and high-pass use Butterworth sections. Band-pass and band-stop offer cascaded biquads with bandwidth compensation or a Butterworth transformation. Each row lists b₀, b₁, b₂, a₁ and a₂ with a₀ = 1. Choose a stage under Biquads · H(z). The flow graph, pole-zero diagram and difference equation show the same stage. The overall transfer is the product of all stages. The derivation explains the order and stage count.',
           ),
         ],
         [
           'FIR',
           t(
-            'Wähle eine ungerade Anzahl von 3 bis 1025 Koeffizienten und ein Hann-, Hamming- oder Blackman-Fenster. Die Fenster verändern Übergangsbreite und Nebenkeulen. Mehr Koeffizienten schärfen meist den Übergang und erhöhen die Verzögerung. Bei 129 Taps beträgt die Gruppenlaufzeit (129 − 1)/2 = 64 Samples, also 1,33 ms bei 48 kHz.',
+            'Wähle eine ungerade Anzahl von 3 bis 1025 Koeffizienten und ein Hann-, Hamming- oder Blackman-Fenster. Die Fenster verändern Übergangsbreite und Nebenkeulen. Mehr Koeffizienten schärfen meist den Übergang und erhöhen die Verzögerung. Unter „Impulsantwort“ zeigt der gemeinsame Zeiger für jeden Index den idealen Wert, das Fenstergewicht und den normierten Koeffizienten. Bei 129 Taps beträgt die Gruppenlaufzeit (129 − 1)/2 = 64 Samples, also 1,33 ms bei 48 kHz.',
             'Choose an odd tap count from 3 to 1025 and a Hann, Hamming or Blackman window. Windows trade transition width against sidelobes. More taps usually sharpen the transition and add delay. At 129 taps the group delay is (129 − 1)/2 = 64 samples, or 1.33 ms at 48 kHz.',
           ),
         ],
@@ -578,15 +592,15 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Berechnungen und Zeichnungen', 'Calculations and drawings'),
           t(
-            'CSV liefert Zahlenreihen aus den Diagrammen. Im analogen Entwurf exportiert Touchstone die S-Parameter als .s2p, LaTeX die Matrixformeln. Schaltung als TikZ / PDF zeigt eine Vorschau mit wählbaren Symbolen, Anschlüssen, Matrizen und Diagrammen. Export WDF liefert die Daten des digitalen Modells.',
-            'CSV provides numeric plot data. For analog designs Touchstone exports S-parameters as .s2p and LaTeX exports matrix formulas. Circuit as TikZ / PDF previews selectable symbols, terminations, matrices and plots. Export WDF provides the digital model data.',
+            '„LaTeX exportieren“ und „PDF exportieren“ erstellen einen Bericht mit Schaltbild, Bauteilliste, Matrizen und Diagrammen. Die markierte Stufe in der Kette zeigt, für welches Zweitor die Formeln gelten. In der WDF-Ansicht kommen Adaptorenstruktur, Bauteilwerte, Torwiderstände, unabhängige Koeffizienten und Vergleichskurven hinzu. CSV liefert Messreihen, Touchstone die S-Parameter und „WDF exportieren“ die digitalen Modelldaten.',
+            'Export LaTeX and Export PDF create an illustrated report with schematic, component list, matrices and plots. The highlighted stage identifies the two-port described by the equations. WDF view adds the adaptor network, component values, port resistances, independent coefficients and comparison plots. CSV provides numeric traces, Touchstone provides S-parameters and Export WDF provides the digital model data.',
           ),
         ],
         [
           t('Dokument vorbereiten', 'Prepare a document'),
           t(
-            'Wähle für TikZ oder PDF die Schaltzeichen und die Sichtbarkeit von Quelle und Last. Matrizen lassen sich weglassen, als Formeln setzen oder als Kommentare in der TeX-Datei sichern. Ergänze bei Bedarf Betrag und Phase der S-Parameter sowie die Dämpfung und Phase von S₂₁. Die PDF-Datei wird lokal erzeugt.',
-            'Choose circuit symbols and source/load visibility for TikZ or PDF. Omit matrices, typeset them, or keep them as comments in the TeX file. Optionally add S-parameter magnitude and phase, S₂₁ attenuation and S₂₁ phase. The PDF is generated locally.',
+            'Unter „Schaltung als TikZ / PDF“ wählst du die Schaltzeichen, Quelle und Last und die WDF-Seiten aus. Matrizen lassen sich weglassen, als Formeln setzen oder als Kommentare in der TeX-Datei sichern. Ergänze bei Bedarf Betrag und Phase der S-Parameter sowie die Dämpfung und Phase von S₂₁. Die PDF-Datei wird lokal erzeugt.',
+            'Open Circuit as TikZ / PDF to choose circuit symbols, source and load visibility and WDF pages. Omit matrices, typeset them, or keep them as comments in the TeX file. Optionally add S-parameter magnitude and phase, S₂₁ attenuation and S₂₁ phase. The PDF is generated locally.',
           ),
         ],
         [

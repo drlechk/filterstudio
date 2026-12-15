@@ -2,8 +2,20 @@ import { phaseValues, type PhaseMode } from "./phase";
 import { decibels, magnitude, phaseDegrees, type Complex, type NetworkAnalysis } from './network';
 import { frequencyAt, type FrequencyScale } from './plot-scales';
 import { wdfComponentScale } from './wdf-prewarp';
+import type { Project } from './types';
+import { orderedSections } from './project';
+import { bandEdges, isBandResponse } from './frequency';
 
 export type WdfComparisonSample = { frequency: number; wdf: Complex; analog: Complex };
+
+export function wdfLandmarks(project: Project) {
+  const landmarks = [project.settings.cutoff];
+  if (isBandResponse(project.settings.response)) landmarks.push(...Object.values(bandEdges(project.settings)));
+  for (const section of orderedSections(project.nodes, project.wires)) {
+    if (section.kind === 'LC') landmarks.push(1 / (2 * Math.PI * Math.sqrt(section.value) * Math.sqrt(section.value2!)));
+  }
+  return landmarks;
+}
 
 export function analogToDigitalFrequency(frequency: number, sampleRate: number, prewarpFrequency?: number): number {
   const scale = wdfComponentScale(sampleRate, prewarpFrequency);

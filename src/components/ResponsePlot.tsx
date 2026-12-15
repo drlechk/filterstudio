@@ -23,6 +23,7 @@ const traces: { key: Key; label: string; color: string; dashed?: boolean }[] = [
 export function ResponsePlot({
   analysis,
   signal = false,
+  playground = false,
   min,
   max,
   points,
@@ -36,6 +37,7 @@ export function ResponsePlot({
 }: {
   analysis: { evaluate: (f: number) => Scattering<Complex> };
   signal?: boolean;
+  playground?: boolean;
   min: number;
   max: number;
   points: number;
@@ -71,7 +73,7 @@ export function ResponsePlot({
       }
       data.sort((a, b) => a.frequency - b.frequency);
       if (
-        data.some((d) =>
+        !playground && data.some((d) =>
           traces.some(
             (t) =>
               !Number.isFinite(d[t.key].re) || !Number.isFinite(d[t.key].im),
@@ -89,7 +91,7 @@ export function ResponsePlot({
           e instanceof Error ? e.message : "Frequenzgang nicht berechenbar.",
       };
     }
-  }, [analysis, min, max, points, cutoff, band?.lower, band?.upper, frequencyScale]);
+  }, [analysis, min, max, points, cutoff, band?.lower, band?.upper, frequencyScale, playground]);
   const data = sweep.data;
   if (sweep.error)
     return (
@@ -114,7 +116,7 @@ export function ResponsePlot({
   const value = (i: number, key: Key) =>
     mode === "phase" ? phases[key][i] ?? NaN
       : magnitudeScale === "db" ? decibels(data[i][key], selectedRange ? -160 : -dbRange) : magnitude(data[i][key]);
-  const peak = signal ? Math.max(1, ...data.map(d => magnitude(d.s21))) : 1;
+  const peak = signal ? Math.max(1, ...data.map(d => magnitude(d.s21)).filter(Number.isFinite)) : 1;
   const top = peak > 1.00001 ? Math.ceil(20*Math.log10(peak)) : 0;
   const linearTop = top ? Math.ceil(peak * 10) / 10 : 1;
   const y = (v: number) =>
@@ -171,6 +173,11 @@ export function ResponsePlot({
       ]
     : [{ frequency: cutoff, label: "f₀" }];
   function exportCsv() {
+    if (playground) {
+      onExport?.(["frequency_Hz,H_real,H_imag", ...data.map(({ frequency, s21 }) =>
+        Number.isFinite(magnitude(s21)) ? [frequency, s21.re, s21.im].join(",") : frequency + ",,")].join("\n"));
+      return;
+    }
     onExport?.(
       [
         "frequency_Hz,S11_real,S11_imag,S21_real,S21_imag,S12_real,S12_imag,S22_real,S22_imag",
@@ -192,7 +199,7 @@ export function ResponsePlot({
   }
   return (
     <div className="response-plot">
-      <PlotScaleControls {...scales} quantity={mode === "phase" ? "phase" : "scattering"} />
+      <PlotScaleControls {...scales} quantity={mode === "phase" ? "phase" : playground ? "signal" : "scattering"} />
       <div className="plot-capture">
       <div className="plot-legend">
         <span className="axis-description">
@@ -217,11 +224,11 @@ export function ResponsePlot({
               </option>
             </select>
           ) : (
-            mode === "phase" ? "Phase / °" : `|S| · 0–${linearTop}`
+            mode === "phase" ? "Phase / °" : `|${playground ? 'H' : 'S'}| · 0–${linearTop}`
           )}
         </span>
         <div>
-          {traces.map((t) => (
+          {!playground && traces.map((t) => (
             <button
               key={t.key}
               className={`trace-button ${enabled.includes(t.key) ? "" : "trace-off"}`}
@@ -247,7 +254,7 @@ export function ResponsePlot({
       <svg
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label={t(
+        aria-label={playground ? t("Frequenzgang H", "Frequency response H") : t(
           `${mode === "magnitude" ? magnitudeScale === "db" ? "Betrag in dB" : "Linearer Betrag" : "Phase"} der S-Parameter über der ${frequencyScale === "log" ? "logarithmischen" : "linearen"} Frequenz`,
           `S-parameter ${mode === "magnitude" ? magnitudeScale === "db" ? "magnitude in dB" : "linear magnitude" : "phase"} versus ${frequencyScale === "log" ? "logarithmic" : "linear"} frequency`,
         )}
@@ -428,7 +435,7 @@ export function ResponsePlot({
               .filter((t) => enabled.includes(t.key))
               .map((t) => (
                 <span key={t.key} style={{ color: t.color }}>
-                  {t.label}{" "}
+                  {playground ? "H" : t.label}{" "}
                   <b>
                     {!Number.isFinite(value(hi, t.key)) ? "—" : mode === "magnitude" && magnitudeScale === "linear" ? number(value(hi, t.key), 6) : mode === "magnitude" && value(hi, t.key) <= -160
                       ? "≤ −160"

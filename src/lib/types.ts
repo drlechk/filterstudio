@@ -61,10 +61,11 @@ export type DigitalDesign = {
   bandMethod?: "butterworth" | "cascade";
   tolerance?: ToleranceSpec;
 };
-export type FilterBlock = Omit<Project, 'bank'> & { bypassed?: boolean };
+export type FilterBlock = Omit<Project, 'bank' | 'playground'> & { bypassed?: boolean };
 export type Branch = { gain: number; blocks: FilterBlock[] };
 export type FilterBank = { sampleRate: number; branches: Branch[] };
 export type Project = {
+  playground?: import('./playground').Graph;
   digital?: DigitalDesign;
   bank?: FilterBank;
   version: 1;

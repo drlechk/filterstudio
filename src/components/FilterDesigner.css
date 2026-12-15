@@ -231,17 +231,42 @@
   color: var(--text);
   font-size: 13px;
 }
-.flow-stages {
-  color: var(--circuit-label);
-  font-size: 15px;
+.flow-description .live-badge { color: var(--accent-text); }
+.cascade-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 570px;
+  padding: 2px 0 7px;
+  gap: 16px;
+  color: var(--text-muted);
+  font: 11px var(--font-mono);
 }
-.flow-stages b {
-  font-weight: 500;
+.cascade-strip button {
+  position: relative;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  min-width: 32px;
+  padding: 4px;
 }
-.flow-stages .active, .flow-description .live-badge {
+.cascade-strip button[aria-pressed=true], .cascade-strip button:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
   color: var(--accent-text);
-  font-weight: 650;
 }
+.cascade-strip button::before, .cascade-strip button:last-of-type::after {
+  content: '→';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  font: 14px sans-serif;
+  width: 16px;
+  left: -17px;
+}
+.cascade-strip button:last-of-type::after { left: 100%; }
 .flow-scroll {
   min-width: 0;
   flex: 1;

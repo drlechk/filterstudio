@@ -3,13 +3,17 @@ import { orderedSections } from "./project";
 import { initialComponentUnit, formatComponentValue } from "./component-units";
 import type { ComponentPrecision, Project, Section } from "./types";
 import type { CircuitSymbols, Language } from "./preference-storage";
-import { exportPlots, plotLatex, type ExportPlotContext, type ExportPlotSelection } from "./export-plots";
+import { sheet, grid, escapeLatexText, precise, tablePages, type Sheet } from "./export-sheet";
+import { wdfPages } from "./wdf-export";
+import { exportPlots, plotLatex, plotPicture, frequencyLatex, type ExportPlotContext, type ExportPlotSelection } from "./export-plots";
 
 export type CircuitExportOptions = {
   symbols: CircuitSymbols;
   matrices: "none" | "typeset" | "source";
   includeSourceAndLoad?: boolean;
   plots?: ExportPlotSelection;
+  wdf?: boolean;
+  reference?: { family: string; title: string; order: number; matches: boolean; formulas: string[] };
   language?: Language;
 };
 export type Point = { x: number; y: number };
@@ -18,20 +22,12 @@ export type DrawingItem =
   | { type: "element"; kind: "R" | "L" | "C" | "sV"; from: Point; to: Point; muted?: boolean }
   | { type: "terminal"; at: Point }
   | { type: "junction"; at: Point }
-  | { type: "label"; at: Point; latex: string; anchor: "center" | "west" | "east"; muted?: boolean };
+  | { type: "label"; at: Point; latex: string; anchor: "center" | "west" | "east"; muted?: boolean; maxWidth?: number };
 export type CircuitDrawing = { items: DrawingItem[]; width: number; bottom: number; top: number };
-export type MatrixExportBlock = { title: string; formulas: string[] };
+export type MatrixExportBlock = { title: string; formulas: string[]; count?: number; index?: number };
 export type ComponentListEntry = { reference: string; description: string; value: string };
 
-/** User labels are always literal text, never executable TeX. */
-export function escapeLatexText(text: string): string {
-  const escapes: Record<string, string> = {
-    "\\": "\\textbackslash{}", "{": "\\{", "}": "\\}", "$": "\\$",
-    "&": "\\&", "%": "\\%", "#": "\\#", "_": "\\_",
-    "~": "\\textasciitilde{}", "^": "\\textasciicircum{}",
-  };
-  return text.replace(/[\\{}$&%#_~^]/g, character => escapes[character]).replace(/[\r\n\t]/g, " ");
-}
+export { escapeLatexText } from "./export-sheet";
 
 function valueLatex(value: number, kind: "R" | "L" | "C", precision: ComponentPrecision): string {
   const unit = initialComponentUnit(kind, value);
@@ -72,13 +68,12 @@ export function circuitDrawing(project: Project, { includeSourceAndLoad = true, 
   const at = (x: number, y: number): Point => ({ x, y });
   const wire = (points: Point[], muted = false) => items.push({ type: "wire", points, muted });
   const element = (kind: "R" | "L" | "C" | "sV", from: Point, to: Point, muted = false) => items.push({ type: "element", kind, from, to, muted });
-  const label = (x: number, y: number, latex: string, anchor: "center" | "west" | "east" = "center", muted = false) =>
-    items.push({ type: "label", at: at(x, y), latex, anchor, muted });
+  const label = (x: number, y: number, latex: string, anchor: "center" | "west" | "east" = "center", muted = false, maxWidth?: number) =>
+    items.push({ type: "label", at: at(x, y), latex, anchor, muted, maxWidth });
   const componentLabel = (name: string, value: number, kind: "R" | "L" | "C") =>
     includeValues ? `${name}=${valueLatex(value, kind, precision)}` : name;
   const bottom = -4;
-  // The PDF uses reference-only labels and a separate value list, so its horizontal
-  // spacing can be halved without shrinking symbols or changing the designer.
+  // Reference-only schematics share a compact grid with a separate value list.
   const spacing = includeValues ? 1 : .5;
   const input = includeSourceAndLoad ? 3 * spacing : 0;
   if (includeSourceAndLoad) {
@@ -107,9 +102,10 @@ export function circuitDrawing(project: Project, { includeSourceAndLoad = true, 
     if (section.kind !== "LC") {
       element(section.kind, shunt ? at(center, 0) : at(x, 0), shunt ? at(center, bottom) : at(end, 0));
       label(shunt ? center + .65 : center, shunt ? -2 : .65,
-        componentLabel(name, section.value, section.kind), shunt ? "west" : "center");
+        componentLabel(name, section.value, section.kind), shunt ? "west" : "center", false,
+        shunt ? width / 2 - .65 : width - .15);
     } else {
-      label(center, 1.65, name);
+      label(center, 1.65, name, "center", false, width - .15);
       if (section.resonator === "series") {
         element("L", shunt ? at(center, 0) : at(x, 0), shunt ? at(center, -2) : at(center, 0));
         element("C", shunt ? at(center, -2) : at(center, 0), shunt ? at(center, bottom) : at(end, 0));
@@ -152,50 +148,154 @@ export function circuitDrawing(project: Project, { includeSourceAndLoad = true, 
   return { items, width: includeSourceAndLoad ? load : output, bottom, top: 2.1 };
 }
 
-export function matrixExportBlocks(analysis: NetworkAnalysis, sections: Section[]): MatrixExportBlock[] {
-  return [
-    { title: "M(p)", formulas: [analysis.latex.abcd, analysis.latex.abcdDenominator, ...Object.values(analysis.latex.abcdEntries)] },
-    ...analysis.sectionDerivations.map((derivation, i) => ({
-      title: `M${i + 1}: ${sections[i].label || `${sections[i].kind}${i + 1}`}`,
-      formulas: derivation.groups.flat(),
+const tex = String.raw;
+
+function matrixStrip(s: Sheet, count: number, y: number, selected?: number) {
+  if (!count) return;
+  const mid = selected ?? Math.floor(count / 2);
+  const indices = Array.from({length: count}, (_, i) => i)
+    .filter(i => count <= 10 || i < 2 || i >= count-2 || Math.abs(i-mid) <= 1);
+  const slots = indices.flatMap((v,i) => i && v > indices[i-1]+1 ? [-1,v] : [v]);
+  const step = Math.min(87, 600/slots.length);
+  const start = (s.page.width-step*(slots.length-1))/2;
+  s.label(start-51,y,'1');
+  slots.forEach((v,i) => {
+    const x = start + step*i;
+    s.arrow([x-(i ? step-20 : 42),y],[x-20,y]);
+    if (v === -1) s.label(x,y,'\\cdots');
+    else s.box(x,y,`M_{${v+1}}`,40,v===selected);
+  });
+  const last = start + step*(slots.length-1);
+  s.arrow([last+20,y],[last+42,y]);
+  s.label(last+51,y,'2');
+}
+
+/** Coordinates are shared by native CircuiTikZ elements and SVG symbols. */
+export function circuitSheet(project: Project, options: CircuitExportOptions) {
+  const drawing = circuitDrawing(project, {...options, includeValues:false});
+  const count = orderedSections(project.nodes,project.wires).length;
+  const de = options.language === 'de';
+  const span = drawing.width + 4;
+  const width = Math.max(720, Math.min(13000, Math.ceil(span*25)));
+  const unit = Math.min(34,(width-48)/span);
+  const reference = options.reference?.matches ? options.reference : undefined;
+  const title = reference ? escapeLatexText(reference.title) : de ? 'Schaltung' : 'Circuit';
+  const matrices = options.matrices === 'typeset';
+  const s = sheet('Analog  —  '+title,matrices ? 400 : 320,'analog',width);
+  const center = width/2;
+  s.label(width-22,23,tex`${count}\;\text{${de ? count === 1 ? 'Zweitor' : 'Zweitore' : count === 1 ? 'Two-port' : 'Two-ports'}}`,11,'east');
+  const parameters = reference ? [tex`N=${reference.order}`,tex`f_0=${frequencyLatex(project.settings.cutoff)}`] : [];
+  if (options.includeSourceAndLoad !== false) {
+    const precision = project.componentPrecision ?? 4;
+    parameters.push(tex`R_1=${valueLatex(project.settings.impedance,'R',precision)}`,tex`R_2=${valueLatex(project.z2,'R',precision)}`);
+  }
+  if (parameters.length) s.label(center,68,parameters.join('\\qquad '),12,undefined,width-48);
+  if (matrices) {
+    matrixStrip(s,count,324);
+    s.label(center,367,count ? tex`\mathbf M(p)=\prod_{k=1}^{${count}}\mathbf M_k(p)` : '\\mathbf M(p)=\\mathbf I',14);
+  }
+  // The return wire lies four units below the upper rail, labels up to 1.65 above.
+  return { page:s.page, drawing, unit, left:center-drawing.width*unit/2, top:190-unit };
+}
+
+export function componentPages(project: Project, options: CircuitExportOptions) {
+  const de = options.language === 'de';
+  return tablePages(de ? 'Analog  —  Bauteilliste' : 'Analog  —  Component list',
+    de ? ['Bauteil','Zuordnung','Wert'] : ['Component','Location','Value'], [182,256,238],
+    componentListEntries(project, options).map(e => [e.reference,e.description,e.value]), 'components',
+    de ? 'Keine Bauteile.' : 'No components.');
+}
+
+export function matrixExportBlocks(analysis: NetworkAnalysis, sections: Section[], options?: CircuitExportOptions): MatrixExportBlock[] {
+  const de = options?.language === 'de';
+  const count = sections.length;
+  const { latex, fRef } = analysis;
+  const reference = options?.reference;
+  const blocks: MatrixExportBlock[] = [
+    { title: de ? 'Analog  —  Kettenmatrix' : 'Analog  —  Chain matrix', count,
+      formulas: [tex`p=\frac{s}{2\pi f_0}\qquad f_0=${precise(fRef)}\,\mathrm{Hz}`,latex.abcd,latex.abcdDenominator,...Object.values(latex.abcdEntries)] },
+    ...analysis.sectionDerivations.map((derivation,i) => ({
+      title: `${de ? 'Zweitor' : 'Two-port'} ${i+1} / ${count}  —  ${sections[i].label || sections[i].kind+(i+1)}`,
+      count, index:i, formulas:derivation.groups.flat(),
     })),
+  ];
+  if (reference) {
+    blocks.push(
+      { title: de ? 'Analog  —  Streumatrix' : 'Analog  —  Scattering matrix',
+        formulas:[latex.s,...Object.values(latex.numerators),latex.denominator] },
+      { title: de ? 'Analog  —  Charakteristische Funktion' : 'Analog  —  Characteristic function',
+        formulas:[latex.characteristic,...(latex.characteristicResponse ? [latex.characteristicResponse] : [])] },
+    );
+    if (reference.formulas.length) blocks.push(
+      { title: (de ? 'Entwurfsreferenz  —  ' : 'Design reference  —  ')+reference.family,
+        formulas: [tex`\text{${reference.matches
+          ? de ? 'Die Schaltung entspricht dem Prototyp.' : 'The circuit matches the prototype.'
+          : de ? 'Schaltung oder Torimpedanzen weichen vom Prototyp ab.' : 'Circuit or port impedances differ from the prototype.'}}`,...reference.formulas] },
+    );
+  }
+  return blocks;
+}
+
+export function matrixSheet(block: MatrixExportBlock) {
+  const start = block.count ? 110 : 58;
+  const heights = block.formulas.map(f => f.includes('\\begin{gathered}') ? (f.split('\\\\').length*20+33)
+    : /\\frac|matrix\}/.test(f) ? 67 : 41);
+  const content = heights.reduce((a,b) => a+b,0);
+  const s = sheet(escapeLatexText(block.title),Math.max(300,start+content+20),'analog');
+  if (block.count) matrixStrip(s,block.count,75,block.index);
+  let y = start+(s.page.height-start-content-20)/2;
+  block.formulas.forEach((formula,i) => {
+    if (!i) s.page.decorations.push({type:'rect',x:22,y,width:676,height:heights[i],color:'#edf6f3'});
+    s.label(360,y+heights[i]/2,formula,i ? 12 : 14,undefined,650);
+    y += heights[i];
+    if (i+1 < heights.length) s.path([[22,y],[698,y]],grid,.55);
+  });
+  return s.page;
+}
+
+export function reportPages(project: Project, options: CircuitExportOptions, analysis?: NetworkAnalysis | null, context?: ExportPlotContext) {
+  const matrices = options.matrices === 'typeset';
+  if (matrices && !analysis) throw Error('Matrix analysis is required for this export.');
+  return [
+    ...componentPages(project, options),
+    ...(options.wdf ? wdfPages(project,options.language) : []),
+    ...(matrices ? matrixExportBlocks(analysis!,orderedSections(project.nodes,project.wires),options).map(matrixSheet) : []),
+    ...exportPlots(project,options.plots,analysis,{language:options.language,...context}),
   ];
 }
 
 export function circuitLatex(project: Project, options: CircuitExportOptions, analysis?: NetworkAnalysis | null, plotContext?: ExportPlotContext): string {
   if (options.matrices !== "none" && !analysis) throw new Error("Matrix analysis is required for this export.");
-  const drawing = circuitDrawing(project, options);
-  const point = ({ x, y }: Point) => `(${Number(x.toFixed(5))},${Number(y.toFixed(5))})`;
+  const { drawing, page, unit, left, top } = circuitSheet(project,options);
+  const point = ({ x, y }: Point) => `(${Number((left+x*unit).toFixed(4))},${Number((top-y*unit).toFixed(4))})`;
   const circuit = drawing.items.map(item => {
-    const color = "muted" in item && item.muted ? "gray" : "black";
+    const color = "muted" in item && item.muted ? "FSmuted" : "FSink";
     if (item.type === "wire") return `\\draw[${color}] ${item.points.map(point).join(" -- ")};`;
     if (item.type === "element") return `\\draw[${color}] ${point(item.from)} to[${item.kind}] ${point(item.to)};`;
-    if (item.type === "terminal") return `\\draw[black,fill=white] ${point(item.at)} circle[radius=0.065];`;
-    if (item.type === "junction") return `\\fill[black] ${point(item.at)} circle[radius=0.035];`;
-    if (item.type === "label") return `\\node[anchor=${item.anchor},text=${color},font=\\small] at ${point(item.at)} {$${item.latex}$};`;
-    return "";
+    if (item.type === "terminal") return `\\draw[FSink,fill=white] ${point(item.at)} circle[radius=${.065*unit}pt];`;
+    if (item.type === "junction") return `\\fill[FSink] ${point(item.at)} circle[radius=${.035*unit}pt];`;
+    const text = item.maxWidth ? tex`\FSfit{${item.maxWidth*unit}pt}{$${item.latex}$}` : `$${item.latex}$`;
+    return tex`\node[anchor=${item.anchor},inner sep=0pt,text=${color},font=\fontsize{${Math.min(11,unit*.36)}}{12}\selectfont] at ${point(item.at)} {${text}};`;
   });
-  const blocks = options.matrices === "none" ? [] : matrixExportBlocks(analysis!, orderedSections(project.nodes, project.wires));
-  const appendix = blocks.map(block => [
-    "\\begin{tikzpicture}",
-    "\\node[inner sep=0pt] {\\begin{tabular}{@{}l@{}}",
-    `\\textbf{${escapeLatexText(block.title)}}\\\\[8pt]`,
-    block.formulas.map(formula => `$\\displaystyle ${formula}$`).join("\\\\[8pt]\n"),
-    "\\end{tabular}};",
-    "\\end{tikzpicture}",
-  ].join("\n")).join("\n\n");
+  const appendix = options.matrices === 'source' ? matrixExportBlocks(analysis!, orderedSections(project.nodes,project.wires), options)
+    .map(block => plotLatex(matrixSheet(block))).join('\n').split('\n').map(line => '% '+line) : [];
   return [
     "% Filterstudio - standalone circuit diagram; compile with pdfLaTeX or LuaLaTeX.",
     "% Source and load represent the port reference impedances, not extra filter sections.",
-    "% Circuit layout follows electrical connection order; canvas positions are not exported.",
-    "\\documentclass[border=8pt,multi={circuitikz,tikzpicture}]{standalone}",
-    "\\usepackage[T1]{fontenc}", "\\usepackage[utf8]{inputenc}", "\\usepackage{textcomp}",
-    "\\usepackage{amsmath,amssymb}", `\\usepackage[${options.symbols}]{circuitikz}`,
-    "\\begin{document}", "\\begin{circuitikz}", ...circuit, "\\end{circuitikz}",
-    ...(appendix ? [options.matrices === "source"
-      ? `% Optional matrix pages: uncomment the following lines to typeset them.\n${appendix.split("\n").map(line => `% ${line}`).join("\n")}`
-      : appendix] : []),
-    ...exportPlots(project, options.plots, analysis, plotContext).map(plotLatex),
+    tex`\documentclass[border=8pt,multi={circuitikz,tikzpicture}]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{textcomp,amsmath,amssymb,graphicx}
+\usepackage[${options.symbols}]{circuitikz}
+\definecolor{FSink}{HTML}{334957}
+\definecolor{FSmuted}{HTML}{73838C}
+\newsavebox{\FSbox}
+\newcommand{\FSfit}[2]{\sbox{\FSbox}{#2}\ifdim\wd\FSbox>#1\resizebox{#1}{!}{\usebox{\FSbox}}\else\usebox{\FSbox}\fi}
+\begin{document}`,
+    plotPicture(page,'circuitikz',[tex`\ctikzset{bipoles/length=${unit*1.35}pt}`,...circuit].join('\n')),
+    ...reportPages(project,options,analysis,plotContext).map(p => p.key === 'components'
+      ? plotPicture(p,'circuitikz') : plotLatex(p)),
+    ...appendix,
     "\\end{document}", "",
   ].join("\n");
 }

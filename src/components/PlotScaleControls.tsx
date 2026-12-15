@@ -11,7 +11,7 @@ export type PlotScaleProps = {
   onPhaseModeChange?: (mode: PhaseMode) => void;
 };
 
-export function PlotScaleControls({ frequencyScale, magnitudeScale, onFrequencyScaleChange, onMagnitudeScaleChange, phaseMode = "unwrapped", onPhaseModeChange, quantity }: PlotScaleProps & { quantity: "scattering" | "attenuation" | "transfer" | "phase" }) {
+export function PlotScaleControls({ frequencyScale, magnitudeScale, onFrequencyScaleChange, onMagnitudeScaleChange, phaseMode = "unwrapped", onPhaseModeChange, quantity }: PlotScaleProps & { quantity: "scattering" | "attenuation" | "transfer" | "phase" | "signal" }) {
   const { t } = usePreferences();
   return <div className="plot-scale-controls">
     <label>
@@ -22,10 +22,10 @@ export function PlotScaleControls({ frequencyScale, magnitudeScale, onFrequencyS
       </select>
     </label>
     {quantity !== "phase" && <label>
-      <span>{quantity === "attenuation" ? t("Dämpfung", "Attenuation") : quantity === "transfer" ? t("Übertragung S₂₁", "Transmission S₂₁") : t("S-Parameter", "S-parameters")}</span>
+      <span>{quantity === "signal" ? "|H|" : quantity === "attenuation" ? t("Dämpfung", "Attenuation") : quantity === "transfer" ? t("Übertragung S₂₁", "Transmission S₂₁") : t("S-Parameter", "S-parameters")}</span>
       <select value={magnitudeScale} onChange={event => onMagnitudeScaleChange(event.target.value as MagnitudeScale)}>
         <option value="db">{t("Logarithmisch · dB", "Logarithmic · dB")}</option>
-        <option value="linear">{quantity === "attenuation" ? "Linear · 1/|S₂₁|" : quantity === "transfer" ? "Linear · |S₂₁|" : "Linear · |S|"}</option>
+        <option value="linear">{quantity === "signal" ? "Linear · |H|" : quantity === "attenuation" ? "Linear · 1/|S₂₁|" : quantity === "transfer" ? "Linear · |S₂₁|" : "Linear · |S|"}</option>
       </select>
     </label>}
     {quantity === "phase" && <>

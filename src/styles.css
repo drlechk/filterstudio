@@ -3310,3 +3310,6 @@ textarea::placeholder {
 .tolerance-legend .screenshot-button { margin-left: auto; }
 .plot-legend .screenshot-button + .csv-button { margin-left: 6px; }
 .screenshot-button svg { width: 16px; height: 16px; min-height: 0; margin: 0; }
+
+.sidebar .filter-kind { grid-template-columns: minmax(max-content, 1.65fr) 1fr 1fr; }
+.sidebar .filter-kind .playground-switch { grid-column: 1/-1; gap: 6px; min-height: 27px; }

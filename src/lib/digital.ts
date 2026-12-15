@@ -50,24 +50,34 @@ export function validateDigital(d: DigitalDesign, rate = d.sampleRate) {
     throw Error('Grenzfrequenzen müssen aufsteigend unter der halben Abtastrate liegen.');
 }
 
-// Windowed sinc, odd length and exact symmetry. Normalize at a passband reference.
-export function windowedSinc(d: DigitalDesign, rate: number) {
+// Use the same centered kernel for the design and its visual derivation.
+// Only the derivation needs to retain the two intermediate sequences.
+export function firKernel(d: DigitalDesign, rate = d.sampleRate) {
   const m = (d.taps - 1) / 2;
-  const taps = Array.from({ length: d.taps }, (_, i) => {
-    const x = i - m,
-      w = (Math.PI * x) / m;
-    const window =
-      d.window === 'Hann'
-        ? 0.5 + 0.5 * Math.cos(w)
-        : d.window === 'Hamming'
-          ? 0.54 + 0.46 * Math.cos(w)
-          : 0.42 + 0.5 * Math.cos(w) + 0.08 * Math.cos(2 * w);
-    const low = (f: number) => (x ? Math.sin((tau * x * f) / rate) / (Math.PI * x) : (2 * f) / rate);
+  const reference = d.response === 'highpass' ? rate / 2 : d.response === 'bandpass' ? (d.cutoff + d.upper) / 2 : 0;
+  function window(i: number) {
+    const w = Math.PI * (i - m) / m;
+    return d.window === 'Hann'
+      ? 0.5 + 0.5 * Math.cos(w)
+      : d.window === 'Hamming'
+        ? 0.54 + 0.46 * Math.cos(w)
+        : 0.42 + 0.5 * Math.cos(w) + 0.08 * Math.cos(2 * w);
+  }
+  function ideal(i: number) {
+    const x = i - m;
+    const low = (f: number) => x ? Math.sin((tau * x * f) / rate) / (Math.PI * x) : (2 * f) / rate;
     const pass = bandDesign(d) ? low(d.upper) - low(d.cutoff) : low(d.cutoff);
-    return window * (d.response === 'highpass' || d.response === 'bandstop' ? Number(!x) - pass : pass);
-  });
-  const f = d.response === 'highpass' ? rate / 2 : d.response === 'bandpass' ? (d.cutoff + d.upper) / 2 : 0;
-  const norm = taps.reduce((sum, c, i) => sum + c * Math.cos(((tau * f) / rate) * (i - m)), 0);
+    return d.response === 'highpass' || d.response === 'bandstop' ? Number(!x) - pass : pass;
+  }
+  const norm = (values: number[]) =>
+    values.reduce((sum, c, i) => sum + c * Math.cos(((tau * reference) / rate) * (i - m)), 0);
+  return { m, reference, window, ideal, norm };
+}
+
+export function windowedSinc(d: DigitalDesign, rate: number) {
+  const kernel = firKernel(d, rate);
+  const taps = Array.from({ length: d.taps }, (_, i) => kernel.window(i) * kernel.ideal(i));
+  const norm = kernel.norm(taps);
   if (norm < 1e-10) return null;
   return { taps: taps.map((v) => v / norm) };
 }

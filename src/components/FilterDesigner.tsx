@@ -1,5 +1,6 @@
 import { ScreenshotButton } from './ScreenshotButton';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { DigitalExport } from '../lib/digital-export';
 import { ArrowLeft, ArrowRight, Copy, FolderOpen, Network, Plus, Redo2, SlidersHorizontal, Undo2, X } from 'lucide-react';
 import { blockKey, type BankTuning } from '../simulator/tuning';
 import { usePreferences } from '../lib/preferences';
@@ -16,11 +17,13 @@ import { ToleranceInputs } from './ToleranceControls';
 import { TolerancePlot } from './TolerancePlot';
 import { PositiveInput } from './PositiveInput';
 import { ResponsePlot } from './ResponsePlot';
+import { BiquadTable, DigitalDetails } from './DigitalDetails';
 import { DigitalFlow } from './DigitalFlow';
 import { BankBlockSwitch } from './BankBlockSwitch';
 import './FilterDesigner.css';
 
 type Props = {
+  exportRef?: RefObject<DigitalExport | null>;
   project: Project;
   tunedBlock?: CompiledBlock;
   bankTuning?: BankTuning;
@@ -481,7 +484,8 @@ export default function FilterDesigner(props: Props) {
   const controls = useRef<HTMLDivElement>(null);
   const [previous, setPrevious] = useState(design);
   const [draft, setDraft] = useState(() => maskDraft(design));
-  const [view, setView] = useState<'response' | 'tolerance' | 'coefficients'>(design?.tolerance ? 'tolerance' : 'response');
+  const [view, setView] = useState<'response' | 'tolerance' | 'construction' | 'coefficients'>(design?.tolerance ? 'tolerance' : 'response');
+  const [choice, setChoice] = useState(0);
   const [showFlow, setShowFlow] = useState(true);
   if (previous !== design) {
     setPrevious(design);
@@ -538,9 +542,17 @@ export default function FilterDesigner(props: Props) {
   const band = active && bandDesign(active) ? { lower: active.cutoff, upper: active.upper } : undefined;
   const center = active ? digitalReference(active) : -1;
   const status = pending ? t('Vorschau', 'Preview') : live || liveBank ? 'Live' : undefined;
+  const { exportRef } = props;
+  useLayoutEffect(() => {
+    if (!exportRef) return;
+    exportRef.current = active && model ? { design: active, min, max, frequencyScale, magnitudeScale, phaseMode, status } : null;
+    return () => { exportRef.current = null; };
+  }, [exportRef, active, model, min, max, frequencyScale, magnitudeScale, phaseMode, status]);
   // Keep the plot in place if dragging a mask edge makes the draft infeasible.
   const flowModel = model ?? (block && !('elements' in block) ? block : undefined);
   const flowStatus = model ? status : t('Aktueller Filter', 'Current filter');
+  const stages = flowModel && 'sections' in flowModel ? flowModel.sections.length : 1;
+  const stage = Math.min(choice, stages - 1);
   const currentView = bank ? 'response' : view;
   const flowLabel = t('Signalflussgraph', 'Signal-flow graph');
   const scales = { frequencyScale, onFrequencyScaleChange, magnitudeScale, onMagnitudeScaleChange, phaseMode, onPhaseModeChange };
@@ -572,6 +584,21 @@ export default function FilterDesigner(props: Props) {
           </div>
         </aside>
       )}
+      <div className="digital-workspace">
+      {!bank && <section className="circuit-panel digital-structure">
+        <div className="panel-toolbar">
+          <div className="panel-title">
+            <button className="flow-toggle" aria-label={flowLabel} title={flowLabel}
+              aria-pressed={showFlow} onClick={() => setShowFlow(!showFlow)}>
+              <Network size={16} /><span>{flowLabel}</span>
+            </button>
+            {flowModel && <strong>{t('Ordnung', 'Order')} {'sections' in flowModel ? stages * 2 : flowModel.taps.length - 1}</strong>}
+            {flowModel && 'sections' in flowModel && <span>{stages} {stages === 1 ? 'Biquad' : 'Biquads'}</span>}
+          </div>
+          <div className="canvas-actions"><HistoryActions undo={undo} redo={redo} /></div>
+        </div>
+        {showFlow && flowModel && <DigitalFlow model={flowModel} status={flowStatus} stage={stage} onStage={setChoice} />}
+      </section>}
       {(!bank || project.bank) && <section className="results-panel">
         {!bank && <div className="results-toolbar">
           <div className="result-tabs" role="tablist" aria-label={t('Ergebnisse', 'Results')}>
@@ -580,19 +607,15 @@ export default function FilterDesigner(props: Props) {
             {design && <>
               <button role="tab" className={view === 'tolerance' ? 'active' : ''} aria-selected={view === 'tolerance'}
                 disabled={!mask && digitalMaskLimit(design.sampleRate) <= 1} onClick={() => selectMode(true)}>{t('Toleranzmaske', 'Tolerance mask')}</button>
+              <button role="tab" className={view === 'construction' ? 'active' : ''} aria-selected={view === 'construction'}
+                onClick={() => setView('construction')}>{design.kind === 'IIR' ? 'Biquads · H(z)' : t('Impulsantwort', 'Impulse response')}</button>
               <button role="tab" className={view === 'coefficients' ? 'active' : ''} aria-selected={view === 'coefficients'}
                 onClick={() => setView('coefficients')}>{t('Koeffizienten', 'Coefficients')}</button>
             </>}
           </div>
-          <div className="canvas-actions">
-            <button className="flow-toggle" aria-label={flowLabel} title={flowLabel}
-              aria-pressed={showFlow} onClick={() => setShowFlow(!showFlow)}>
-              <Network size={16} /><span>{flowLabel}</span>
-            </button>
-            <HistoryActions undo={undo} redo={redo} />
-          </div>
         </div>}
-        {!bank && showFlow && flowModel && <DigitalFlow model={flowModel} status={flowStatus} />}
+        {currentView === 'construction' && active && model &&
+          <DigitalDetails design={active} model={model} status={status} stage={stage} onStage={setChoice} />}
         {currentView === 'tolerance' && mask && (
           <TolerancePlot key={mask.spec.response} spec={mask.spec} nyquist={mask.sampleRate / 2} applied={preview.applied}
               preview={preview.analysis ?? null} previewError={preview.error ?? null}
@@ -668,14 +691,19 @@ export default function FilterDesigner(props: Props) {
         {currentView === 'coefficients' && model && (
           <div className="response-content">
             <div className="response-heading">
-              <h2>{t('Koeffizienten', 'Coefficients')} · {'taps' in model ? 'n  h[n]' : 'b₀  b₁  b₂  a₁  a₂'}
+              <h2>{t('Koeffizienten', 'Coefficients')} · {'taps' in model ? 'n  h[n]' : 'a₀ = 1'}
                 {status && ' · ' + status}</h2>
             </div>
-            <pre>{('taps' in model ? model.taps.map((v, i) => [i, v]) : model.sections)
-              .map(row => row.join('  ')).join('\n')}</pre>
+            {'taps' in model
+              ? <pre>{model.taps.map((v, i) => [i, v].join('  ')).join('\n')}</pre>
+              : <BiquadTable sections={model.sections} stage={stage} onStage={i => {
+                  setChoice(i);
+                  setView('construction');
+                }} />}
           </div>
         )}
       </section>}
+      </div>
     </main>
   );
 }

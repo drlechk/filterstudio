@@ -1,3 +1,4 @@
+import { parseGraph } from './playground';
 import { designDigital, validateDigital } from './digital';
 import { meetsDigitalMask } from './digital-tolerance';
 import type { DigitalDesign } from './types';
@@ -150,14 +151,14 @@ export function parseProject(raw: unknown): Project {
     bank = { sampleRate: raw.bank.sampleRate, branches: raw.bank.branches.map(branch => {
       if (!object(branch) || !range(branch.gain, -4, 4) || !Array.isArray(branch.blocks) || !branch.blocks.length || (count += branch.blocks.length) > 32) throw Error(invalid);
       return {gain: branch.gain, blocks: branch.blocks.map(block => {
-        if (!object(block) || block.bank !== undefined) throw Error(invalid);
+        if (!object(block) || block.bank !== undefined || block.playground !== undefined) throw Error(invalid);
         if (block.bypassed !== undefined && typeof block.bypassed !== 'boolean') throw Error(invalid);
         const parsed = parseProject(block);
         return block.bypassed ? { ...parsed, bypassed: true } : parsed;
       })};
     }) };
   }
-  return { ...(digital ? {digital} : {}), ...(bank ? {bank} : {}), version: 1, name: raw.name, settings, nodes, wires, z2: raw.z2, ...(tolerance ? { tolerance } : {}), ...(raw.componentPrecision !== undefined ? { componentPrecision: raw.componentPrecision } : {}), ...(wdf ? { wdf } : {}), sweep: { min: sweep.min, max: sweep.max, points: sweep.points } };
+  return { ...(raw.playground !== undefined ? { playground: parseGraph(raw.playground) } : {}), ...(digital ? {digital} : {}), ...(bank ? {bank} : {}), version: 1, name: raw.name, settings, nodes, wires, z2: raw.z2, ...(tolerance ? { tolerance } : {}), ...(raw.componentPrecision !== undefined ? { componentPrecision: raw.componentPrecision } : {}), ...(wdf ? { wdf } : {}), sweep: { min: sweep.min, max: sweep.max, points: sweep.points } };
 }
 export function downloadFile(name: string, content: string | Blob, type = 'text/plain') {
   const url = URL.createObjectURL(content instanceof Blob ? content : new Blob([content], { type }));
