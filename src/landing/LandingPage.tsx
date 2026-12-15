@@ -29,8 +29,8 @@ const images = import.meta.glob<string>("./screens/*.webp", {
 });
 const views = {
   analog: CircuitBoard,
-  iir: Waypoints,
   wdf: Network,
+  iir: Waypoints,
   play: GitFork,
   water: Layers,
   spectro: AudioLines,
@@ -223,8 +223,8 @@ function Gallery() {
   }
   const labels: Record<View, string> = {
     analog: t("Analoge Filter", "Analog filters"),
-    iir: "IIR/FIR",
     wdf: "WDF",
+    iir: "IIR/FIR",
     play: "Digital Playground",
     water: t("Wasserfall", "Waterfall"),
     spectro: t("Spektrogramm", "Spectrogram"),
