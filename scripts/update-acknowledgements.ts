@@ -40,17 +40,18 @@ const section = [
   "| Project | Version | Purpose | License identifier |", "| --- | --- | --- | --- |",
   ...referenceLibraries.map(project => `| [${project.name}](${project.url}) · [Source](${project.source}) | ${project.version} | ${project.en} | ${project.license} |`), "",
   "### Complete dependency inventory", "",
-  `All **${packages.length} package/version combinations** recorded in the lockfile, including transitive, development and platform-specific dependencies, are listed with package links and license identifiers in [THIRD_PARTY_PACKAGES.md](THIRD_PARTY_PACKAGES.md). They can also be searched on the Credits page. This inventory includes build/server tools that are not shipped in the browser bundle. License identifiers come from package metadata in \`package-lock.json\`; the upstream packages contain the full license texts and notices.`, "",
-  "The runtime and package manager are [Node.js](https://nodejs.org/) and [npm](https://www.npmjs.com/). Mathematical references are credited separately in the filter synthesis and network analysis sections above.", "",
+  `All **${packages.length} package/version combinations** recorded in the lockfile, including transitive, development and platform-specific dependencies, are listed with package links and license identifiers in [THIRD_PARTY_PACKAGES.md](../../THIRD_PARTY_PACKAGES.md). They can also be searched on the Credits page. This inventory includes build/server tools that are not shipped in the browser bundle. License identifiers come from package metadata in \`package-lock.json\`; the upstream packages contain the full license texts and notices.`, "",
+  "The runtime and package manager are [Node.js](https://nodejs.org/) and [npm](https://www.npmjs.com/). See the [technical references](../references/README.md) for the mathematical sources.", "",
   "After changing dependencies, run `npm run acknowledgements`. It updates this section, the complete inventory and the frontend data from the shared project catalogue and lockfile. The development server and browser build also run this command automatically. `npm run acknowledgements:check` checks that these files are current and every direct dependency is credited.",
 ].join("\n");
 const start = "<!-- acknowledgements:start -->", end = "<!-- acknowledgements:end -->";
-const readme = read("README.md");
+const creditsPath = "docs/licenses/README.md";
+const readme = read(creditsPath);
 const startIndex = readme.indexOf(start), endIndex = readme.indexOf(end);
 if ((startIndex >= 0) !== (endIndex >= 0) || (startIndex >= 0 && endIndex < startIndex)) throw new Error("Invalid README acknowledgements markers.");
 const updatedReadme = startIndex < 0 ? `${readme.trimEnd()}\n\n${start}\n${section}\n${end}\n` : `${readme.slice(0, startIndex)}${start}\n${section}\n${end}${readme.slice(endIndex + end.length)}`;
 const fullInventory = ["# Third-party packages", "", "Generated from `package-lock.json` by `npm run acknowledgements`. Versions and license identifiers refer to the locked packages; see the linked package pages for upstream source and full notices. Includes optional platform-specific packages, which may not be installed on every machine.", "", "| Package | Version | Dependency | Usage | License identifier |", "| --- | --- | --- | --- | --- |", ...packages.map(p => `| [${p.name}](${p.url}) | ${p.version} | ${p.direct ? "Direct" : "Transitive"} | ${p.development ? "Development" : "Runtime / shared"} | ${p.license} |`), ""].join("\n");
-const output = { "README.md": updatedReadme, "THIRD_PARTY_PACKAGES.md": fullInventory, "src/data/third-party-packages.json": `${JSON.stringify(packages, null, 2)}\n` };
+const output = { [creditsPath]: updatedReadme, "THIRD_PARTY_PACKAGES.md": fullInventory, "src/data/third-party-packages.json": `${JSON.stringify(packages, null, 2)}\n` };
 const check = process.argv.includes("--check");
 for (const [path, content] of Object.entries(output)) {
   const url = new URL(path, root);

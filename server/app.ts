@@ -68,7 +68,7 @@ export function createApp(options: { distDir?: string; allowedHosts?: string[]; 
   app.get(["/", "/index.html"], (_req, res) => {
     const path = resolve(distDir, "index.html");
     if (!existsSync(path)) { res.status(503).type("text").send("Build the browser app with npm run build, or open the Vite dev URL after npm run dev."); return; }
-    res.type("html").send(readFileSync(path, "utf8").replace("</head>", '<meta name="filterstudio-api" content="enabled"></head>'));
+    res.type("html").send(readFileSync(path, "utf8").replace("<head>", '<head><meta name="filterstudio-api" content="enabled">'));
   });
   app.use(express.static(distDir, { index: false }));
   app.use((_req, res) => res.status(404).json({ error: { status: 404, message: "Endpoint not found. See /docs or /openapi.json." } }));

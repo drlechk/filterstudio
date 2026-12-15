@@ -1,4 +1,6 @@
-body:has(#splash) {
+html[data-page="landing"] #splash { display: none; }
+
+html[data-page="studio"] body:has(#splash) {
   overflow: hidden;
 }
 

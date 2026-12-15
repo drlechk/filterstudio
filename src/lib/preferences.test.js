@@ -111,6 +111,29 @@ describe("persistent display preferences", () => {
     expect(formatNumber(0.000012345, "de", 4)).toBe("0,00001235");
   });
 
+  it.each([
+    ["", "landing", "en", "dark"],
+    ["#learn", "landing", "en", "dark"],
+    ["?utm_source=example#measure", "landing", "en", "dark"],
+    ["?studio", "studio", "en", "light"],
+    ["?manual#digital", "studio", "en", "light"],
+    ["#canvas=abc&view=wdf", "studio", "en", "light"],
+    ["#analyzer/123", "studio", "en", "light"],
+    ["#acknowledgements-license", "studio", "en", "light"],
+    ["?studio&lang=de&theme=dark", "studio", "de", "dark"],
+  ])("selects the initial page and presentation for /%s", (path, page, lang, theme) => {
+    const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+    const documentElement = { dataset: {}, style: {} };
+    runInNewContext(html.match(/<script>\s*([\s\S]*?)<\/script>/)[1], {
+      location: new URL("https://example.test/filterstudio/" + path),
+      URLSearchParams,
+      localStorage: memoryStorage(),
+      matchMedia: () => ({ matches: false }),
+      document: { documentElement, querySelector: selector => selector.includes("filterstudio-api") ? null : {} },
+    });
+    expect(documentElement).toMatchObject({ lang, dataset: { page, theme } });
+  });
+
   it("applies the saved or system theme before app rendering, even when storage is denied", () => {
     const html = readFileSync(
       new URL("../../index.html", import.meta.url),
@@ -158,6 +181,8 @@ describe("persistent display preferences", () => {
       const documentElement = { lang: "", dataset: {}, style: {} };
       const meta = { content: "" };
       runInNewContext(bootstrap, {
+        location: new URL("https://example.test/filterstudio/?studio"),
+        URLSearchParams,
         localStorage: storage,
         matchMedia: () => ({ matches: systemDark }),
         document: { documentElement, querySelector: () => meta },

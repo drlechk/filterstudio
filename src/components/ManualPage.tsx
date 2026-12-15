@@ -105,7 +105,7 @@ export default function ManualPage() {
   return (
     <div className="manual" id="top">
       <header className="manual-header">
-        <a className="brand" href="./" aria-label={t('Studio öffnen', 'Open studio')}>
+        <a className="brand" href="?studio" aria-label={t('Studio öffnen', 'Open studio')}>
           <span className="brand-mark">
             <Activity size={23} />
           </span>

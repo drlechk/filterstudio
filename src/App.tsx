@@ -282,7 +282,7 @@ function DetachedCanvasApp({ id, view }: { id: string; view: DetachedView }) {
   if (!connection.snapshot || !connection.session || !connection.writer) return <main className="detached-unavailable">
     <h1>{t('Die ursprüngliche Ansicht ist nicht mehr erreichbar.', 'The original workspace is no longer available.')}</h1>
     <p>{t('Öffne das Projekt im Studio und kopple die gewünschte Ansicht erneut ab.', 'Open the project in the studio and detach the desired view again.')}</p>
-    <a className="button primary" href="./">{t('Studio öffnen', 'Open studio')}</a>
+    <a className="button primary" href="?studio">{t('Studio öffnen', 'Open studio')}</a>
   </main>;
   return <FilterWorkspace tabId={`detached-${id}`} active startingProject={connection.snapshot.project} startingDirty={false}
     initialView={view} detached={{ session: connection.session, writer: connection.writer, snapshot: connection.snapshot, connected: connection.connected }}

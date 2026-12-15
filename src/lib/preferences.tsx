@@ -54,8 +54,18 @@ const darkPreference = () =>
   typeof window !== "undefined" && typeof window.matchMedia === "function"
     ? window.matchMedia("(prefers-color-scheme: dark)")
     : undefined;
-const initialPreferences = () =>
-  loadPreferences(storage(), darkPreference()?.matches ?? false);
+const landing = () => typeof document !== "undefined" && document.documentElement.dataset.page === "landing";
+const initialPreferences = () => {
+  const values = loadPreferences(storage(), landing() || !!darkPreference()?.matches);
+  // Only used for a handoff when the browser denied preference storage.
+  if (typeof location !== "undefined") {
+    const params = new URLSearchParams(location.search);
+    const theme = params.get("theme"), language = params.get("lang");
+    if (validTheme(theme)) { values.theme = theme; values.themeIsExplicit = true; }
+    if (validLanguage(language)) values.language = language;
+  }
+  return values;
+};
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] =
@@ -96,20 +106,20 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       ?.setAttribute("content", themeColors[theme]);
     document.title =
       language === "de"
-        ? "Filterstudio · Das analoge Filterlabor"
-        : "Filterstudio · The analog filter lab";
+        ? "Filterstudio · Interaktives Filterlabor"
+        : "Filterstudio · Interactive filter lab";
     document
       .querySelector('meta[name="description"]')
       ?.setAttribute(
         "content",
         language === "de"
-          ? "Analoge Filter entwerfen, Schaltungen verstehen und S-Parameter interaktiv untersuchen. Ein lokales Filterlabor für die Lehre."
-          : "Design analog filters, explore circuits, and investigate S-parameters interactively. A browser-based filter lab for teaching.",
+          ? "Filter verstehen, analoge und digitale Filter entwerfen und Audiosignale mit Spektrumanalysator, Wasserfall und Spektrogramm untersuchen."
+          : "Learn how filters work, design analog and digital filters, and measure live audio with a spectrum analyzer, waterfall and spectrogram.",
       );
   }, [language, theme]);
 
   useEffect(() => {
-    if (themeIsExplicit) return;
+    if (themeIsExplicit || landing()) return;
     const media = darkPreference();
     if (!media) return;
     const update = (event: MediaQueryListEvent) =>
@@ -153,7 +163,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         const explicit = validTheme(event.newValue);
         const nextTheme = explicit
           ? (event.newValue as Theme)
-          : darkPreference()?.matches
+          : landing() || darkPreference()?.matches
             ? "dark"
             : "light";
         setPreferences((previous) => ({

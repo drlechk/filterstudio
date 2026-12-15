@@ -1,0 +1,137 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage[margin=24mm]{geometry}
+\usepackage{xcolor}
+\definecolor{ink}{HTML}{183046}
+\definecolor{accent}{HTML}{AE490B}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\newcommand{\chapterhead}[2]{%
+  {\small\bfseries\color{accent} FILTERSTUDIO \hfill #1}\par
+  {\huge\bfseries\color{ink} #2}\par
+  {\color{accent}\hrule}\medskip}
+\newcommand{\topic}[1]{\par\medskip{\large\bfseries\color{ink}#1}\par}
+\begin{document}
+\chapterhead{01 / ANALOG}{From prototype to transmission}
+\topic{Frequency transformations}
+Let $f_0$ be the cutoff or geometric center frequency. For a band with
+edges $f_\ell,f_u$, use $f_0=\sqrt{f_\ell f_u}$ and $b=(f_u-f_\ell)/f_0$.
+With $p=s/(2\pi f_0)$ the normalized prototype argument is
+\[
+ q_{\rm LP}=p,\qquad q_{\rm HP}=\frac1p,\qquad
+ q_{\rm BP}=\frac{p^2+1}{bp},\qquad q_{\rm BS}=\frac{bp}{p^2+1}.
+\]
+\topic{Chain matrices}
+Both currents point into the two-port. Multiply the blocks from source
+to load, preserving circuit order.
+\[
+ \begin{bmatrix}V_1\\I_1\end{bmatrix}
+ = M\begin{bmatrix}V_2\\-I_2\end{bmatrix},\qquad
+ M=\prod_{i=1}^{N}M_i=\begin{bmatrix}A&B\\C&D\end{bmatrix}.
+\]
+\[
+ M_{\rm series}=\begin{bmatrix}1&Z\\0&1\end{bmatrix},\qquad
+ M_{\rm shunt}=\begin{bmatrix}1&0\\Y&1\end{bmatrix}.
+\]
+\topic{Scattering parameters}
+Use positive, real port resistances $R_1,R_2$ and let
+$\Delta=A R_2+B+C R_1R_2+D R_1$.
+\[
+ S_{11}=\frac{A R_2+B-C R_1R_2-D R_1}{\Delta},\qquad
+ S_{21}=\frac{2\sqrt{R_1R_2}}{\Delta}.
+\]
+\topic{Example / One series inductor}
+For $Z=sL$ and $R_1=R_2=R$, the cascade contains a single series block.
+At $s=j2\pi f$,
+\[
+ S_{21}=\frac{2R}{2R+j2\pi fL},\qquad
+ |S_{21}|^2=\frac{1}{1+(\pi fL/R)^2}.
+\]
+To reach half power at $f_c=5\,\mathrm{kHz}$ with $R=50\,\Omega$, choose
+$L=R/(\pi f_c)\approx3.1831\,\mathrm{mH}$. The insertion loss at $f_c$ is
+$10\log_{10}2\approx3.0103\,\mathrm{dB}$.
+\newpage
+\chapterhead{02 / WDF}{Simulating the analog ladder}
+\topic{Port variables}
+For voltage $v$, current $i$ into the element and port resistance $R$,
+the incident and reflected voltage waves are
+\[
+ a=v+Ri,\qquad b=v-Ri,\qquad
+ v=\frac{a+b}{2},\qquad i=\frac{a-b}{2R}.
+\]
+At sample rate $f_s$, each reactive element needs one delay. A matched
+resistor returns zero reflected wave.
+\[
+ R_C=\frac{1}{2f_s C},\quad b_C[n]=a_C[n-1],\qquad
+ R_L=2f_sL,\quad b_L[n]=-a_L[n-1].
+\]
+\topic{Frequency mapping}
+With $q=z^{-1}$ the bilinear substitution maps analog frequency $f_a$
+to digital frequency $f_d$.
+\[
+ s=2 f_s\frac{1-q}{1+q},\qquad
+ f_d=\frac{f_s}{\pi}\arctan\!\left(\frac{\pi f_a}{f_s}\right).
+\]
+To match a chosen $0<f_p<f_s/2$, scale the reactive components for
+simulation while keeping the original circuit values.
+\[
+ k=\frac{\pi f_p/f_s}{\tan(\pi f_p/f_s)},\qquad
+ L'=kL,\qquad C'=kC.
+\]
+\topic{Example / Match the cutoff}
+For the previous inductor at $f_s=48\,\mathrm{kHz}$ and
+$f_p=5\,\mathrm{kHz}$, use $L'=R/(f_s\tan(\pi f_p/f_s))$.
+Substituting $q=\exp(-j2\pi f_p/f_s)$ gives $sL'=j2R$.
+Thus $S_{21}=1/(1+j)$ and the half-power point stays at $5\,\mathrm{kHz}$.
+\topic{Difference equation}
+For the source-to-load voltage transfer $V_{\rm out}/V_s=B(q)/D(q)$,
+write $B(q)=\sum_{k=0}^N b_k q^k$ and $D(q)=\sum_{k=0}^N d_k q^k$.
+With $d_0\ne0$ and zero initial states,
+\[
+ V_{\rm out}[n]=
+ \sum_{k=0}^N\frac{b_k}{d_0}V_s[n-k]-
+ \sum_{k=1}^N\frac{d_k}{d_0}V_{\rm out}[n-k].
+\]
+\newpage
+\chapterhead{03 / DIGITAL}{Design and measurement}
+\topic{Cascaded IIR sections}
+For $q=z^{-1}$ each section has a normalized denominator. At a frequency
+$f$ use $q=\exp(-j2\pi f/f_s)$.
+\[
+ H(z)=\prod_i\frac{b_{0,i}+b_{1,i}q+b_{2,i}q^2}{1+a_{1,i}q+a_{2,i}q^2}.
+\]
+\topic{Windowed FIR low-pass}
+With odd length $N$, midpoint $m=(N-1)/2$ and window $w[n]$, use
+\[
+ g(r)=\begin{cases}
+ 2f_c/f_s & r=0,\\
+ \sin(2\pi f_c r/f_s)/(\pi r)&r\ne0,
+ \end{cases}
+ \qquad h[n]=\frac{w[n]g(n-m)}{\sum_{i=0}^{N-1} w[i]g(i-m)}.
+\]
+The low-pass has unit DC gain. Its transfer is $H(z)=\sum_{n=0}^{N-1}h[n]q^n$.
+\topic{Digital Playground}
+A vector of delay states $x$ evolves with input $u$ and output $y$.
+\[
+ x[n+1]=Ax[n]+Bu[n],\qquad y[n]=Cx[n]+Du[n].
+\]
+Under zero initial conditions, $H(z)=D+qC(I-qA)^{-1}B$.
+For $y[n]=u[n]/4+3y[n-1]/4$, a unit impulse yields
+\[
+ H(z)=\frac{1/4}{1-(3/4)q},\qquad
+ h[n]=\tfrac14(\tfrac34)^n,\qquad n\ge0.
+\]
+The first three samples are $0.25$, $0.1875$ and $0.140625$.
+\topic{One-sided peak spectrum}
+For $N$ samples and FFT length $M\ge N$, set $\mu$ to the frame mean
+if DC removal is enabled and to zero otherwise.
+\[
+ A_k=\frac{c_k}{\sum_{n=0}^{N-1} w[n]}
+ \left|\sum_{n=0}^{N-1} w[n](x[n]-\mu)e^{-j2\pi kn/M}\right|,
+ \qquad f_k=\frac{k f_s}{M}.
+\]
+Set $c_k=1$ at DC and Nyquist, and $c_k=2$ elsewhere on the positive
+half of the spectrum. For $A_k>0$ in full-scale units, the displayed
+level is $20\log_{10}(A_k)$ dBFS.
+\end{document}

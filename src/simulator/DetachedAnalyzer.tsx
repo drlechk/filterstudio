@@ -31,7 +31,7 @@ export default function DetachedAnalyzer({ id }: { id: string }) {
     return (
       <main className="detached-unavailable">
         <h1>{t('Simulator nicht verbunden', 'Simulator disconnected')}</h1>
-        <a className="button secondary" href="./">
+        <a className="button secondary" href="?studio">
           {t('Studio öffnen', 'Open studio')}
         </a>
       </main>

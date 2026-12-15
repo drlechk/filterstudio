@@ -28,7 +28,7 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      output: { manualChunks: { math: ["katex"], canvas: ["@xyflow/react"] } },
+      output: { manualChunks: { math: ["katex"], react: ["react", "react-dom/client"] } },
     },
   },
 });
