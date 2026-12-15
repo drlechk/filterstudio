@@ -1,3 +1,4 @@
+import { ScreenshotButton } from './ScreenshotButton';
 import { validPhase, phaseValues, phaseAxis } from "../lib/phase";
 import { useId, useMemo, useState } from "react";
 import type { Scattering, Complex } from "../lib/network";
@@ -192,6 +193,7 @@ export function ResponsePlot({
   return (
     <div className="response-plot">
       <PlotScaleControls {...scales} quantity={mode === "phase" ? "phase" : "scattering"} />
+      <div className="plot-capture">
       <div className="plot-legend">
         <span className="axis-description">
           {mode === "magnitude" && magnitudeScale === "db" ? (
@@ -237,6 +239,7 @@ export function ResponsePlot({
             </button>
           ))}
         </div>
+        <ScreenshotButton name={(signal ? 'H ' : 'S ') + (mode === 'phase' ? t('Phase', 'Phase') : t('Betrag', 'Magnitude'))} />
         <button className="csv-button" onClick={exportCsv}>
           {t("CSV exportieren ↗", "Export CSV ↗")}
         </button>
@@ -416,6 +419,7 @@ export function ResponsePlot({
           {frequencyScale === "log" ? t("Frequenz · logarithmisch", "Frequency · logarithmic") : t("Frequenz · linear", "Frequency · linear")}
         </text>
       </svg>
+      </div>
       <div className="plot-readout">
         {hi !== null ? (
           <>

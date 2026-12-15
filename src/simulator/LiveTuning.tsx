@@ -156,7 +156,7 @@ export function useLiveTuning(base: Compiled, bank?: FilterBank) {
           const hz = current?.frequencies.get(item.key);
           return <option key={item.key} value={i}>
             {t('Zweig', 'Branch')} {item.path + 1} · Block {item.index + 1} · {format(hz ?? item.reference)}
-            {' · '}{block?.digital?.kind ?? 'WDF'} · {block?.name ?? item.name}{hz !== undefined && ' · Live'}
+            {' · '}{block?.digital?.kind ?? 'WDF'} · {block?.name ?? item.name}{block?.bypassed && ' · Bypass'}{hz !== undefined && ' · Live'}
           </option>;
         })}
       </select>

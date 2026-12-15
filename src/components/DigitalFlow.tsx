@@ -1,3 +1,4 @@
+import { ScreenshotButton } from './ScreenshotButton';
 import { useId, useState, type CSSProperties } from 'react';
 import { usePreferences } from '../lib/preferences';
 import type { DigitalModel } from '../lib/digital';
@@ -102,6 +103,7 @@ export function DigitalFlow({ model, status }: { model: DigitalModel; status?: s
   return <section className="digital-flow" aria-label={t('Signalflussgraph', 'Signal-flow graph')}>
     <div className="flow-description">
       <strong>{label}</strong>
+      <ScreenshotButton name={label} scope=".digital-flow" />
       {sections ? <>
         <span>{t('Direktform II, transponiert', 'Transposed direct form II')}</span>
         {stages && stages.length > 1 && <div className="flow-stages" aria-hidden="true">

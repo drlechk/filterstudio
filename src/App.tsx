@@ -1,3 +1,4 @@
+import { ScreenshotButton } from './components/ScreenshotButton';
 import { CauerVariantControl } from "./components/CauerVariantControl";
 import {
   memo,
@@ -406,9 +407,10 @@ function StudioApp() {
       onTabChange={updateTab}
       onOpenAcknowledgements={openAcknowledgements}
       onFocusTab={() => { closeAcknowledgements(); dispatch({ type: "select", id: tab.id }); }}
-      navigation={
+      navigation={(rename) =>
         tab.id === workspace.activeId && (
           <ProjectTabs
+            onRename={rename}
             tabs={workspace.tabs}
             activeId={workspace.activeId}
             onSelect={(id) => dispatch({ type: "select", id })}
@@ -454,7 +456,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
   detached?: DetachedState;
   mode?: StudioMode; setMode?: (value: StudioMode) => void; openFilters?: (except: string) => Project[];
   initialView?: DetachedView;
-  navigation: ReactNode;
+  navigation: ((rename: (name: string) => void) => ReactNode) | null;
 }) {
   const { language, setLanguage, theme, setTheme, circuitSymbols, setCircuitSymbols, showSourceAndLoad, setShowSourceAndLoad, t, translate, number } =
     usePreferences();
@@ -1114,6 +1116,9 @@ const FilterWorkspace = memo(function FilterWorkspace({
                       ? t("Offen", "Open circuit")
                       : "Live"}
                 </span>
+                <ScreenshotButton scope=".circuit-panel" target=".react-flow"
+                  name={circuitView === 'circuit' ? t('Schaltung', 'Circuit') :
+                    wdfRepresentation === 'signal' ? t('WDF-Signalflussgraph', 'WDF signal-flow graph') : t('WDF-Adaptoren', 'WDF adaptors')} />
                 {!detached && <DetachCanvasButton onOpen={detachCanvas} />}
               </div>
               {circuitView === "circuit" ? <div className="canvas-actions">
@@ -2217,7 +2222,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
           onChange={(e) => void importFile(e.target.files?.[0])}
         />
       </header>
-      {navigation}
+      {navigation?.(name => commit({ ...project, name }))}
       <section
         role="tabpanel"
         id={`filter-panel-${tabId}`}
@@ -2293,7 +2298,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
           undo={history.length ? undo : undefined} redo={future.length ? redo : undefined}/>
       </Suspense>}
       <Suspense fallback={simulating ? <div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div> : null}>
-        <Simulator onBankTuning={setBankTuning} onTunedBlock={setTunedBlock} active={active} visible={simulating} transport={transport} targetSlot={targetSlot} project={project}
+        <Simulator commit={commit} onBankTuning={setBankTuning} onTunedBlock={setTunedBlock} active={active} visible={simulating} transport={transport} targetSlot={targetSlot} project={project}
           bank={bankVisible && !!project.bank} setBank={setRunBank} onPlaying={setPlayingBank}
           filterLabel={project.digital ? responseLabels[project.digital.response] : matchesPrototype
             ? title + " · " + t(`${filterDegree(project.settings)}. Ordnung`, `Order ${filterDegree(project.settings)}`)

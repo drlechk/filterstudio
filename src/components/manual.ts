@@ -45,8 +45,8 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Projekt-Tabs', 'Project tabs'),
           t(
-            'Mit + Neuer Filter öffnest du ein Projekt. Klicke auf den Namen über dem Entwurf, um es umzubenennen. In der Tableiste wechseln Pfeiltasten, Pos1 und Ende den Tab. × oder Entf schließt ihn. Ein Punkt kennzeichnet ungesicherte Änderungen. Speichere vor einem Neuladen als JSON.',
-            'Use + New filter to open a project. Click the name above the design to rename it. In the tab bar use the arrow keys, Home and End to switch projects. Use × or Delete to close one. A dot marks unsaved changes. Save as JSON before reloading.',
+            'Mit + Neuer Filter öffnest du ein Projekt. Klicke auf den aktiven Tab oder drücke dort F2, um das Projekt umzubenennen. Eingabe oder ein Klick außerhalb übernimmt den Namen. Esc verwirft die Änderung. In der Tableiste wechseln Pfeiltasten, Pos1 und Ende den Tab. × oder Entf schließt ihn. Ein Punkt kennzeichnet ungesicherte Änderungen. Speichere vor einem Neuladen als JSON.',
+            'Use + New filter to open a project. Click the active tab or press F2 on it to rename the project. Press Enter or click outside to save the name. Escape cancels the edit. In the tab bar use the arrow keys, Home and End to switch projects. Use × or Delete to close one. A dot marks unsaved changes. Save as JSON before reloading.',
           ),
         ],
         [
@@ -315,6 +315,13 @@ export function manual(t: Translator): Chapter[] {
           ),
         ],
         [
+          t('Blöcke schalten', 'Switch individual blocks'),
+          t(
+            'Mit dem Schalter auf jeder Blockkarte oder im Simulator unter dem Diagramm überbrückst du einen Block. Sein Eingang geht unverändert an die nächste Stufe. Sind alle Blöcke eines Zweigs aus, bleibt dessen Verstärkung aktiv. Stelle den Zweig auf 0 %, um ihn stummzuschalten. Die Projektdatei speichert die Schalterstellungen.',
+            'Use the switch on each block card or below the plot in Simulator to bypass a block. Its input passes straight to the next stage. Branch gain still applies when every block is off. Set the gain to 0% to mute a branch. The project file stores each block switch.',
+          ),
+        ],
+        [
           t('Parallel verarbeiten', 'Process in parallel'),
           t(
             'Parallelzweig führt dasselbe Eingangssignal durch eine weitere Kette. Stelle je Zweig + oder − und 0 bis 400 % ein. In Reihe multiplizieren sich die komplexen Übertragungen. Parallel werden sie gewichtet und summiert. Zwei gleiche Zweige mit +100 % und −100 % löschen sich aus. Unterschiedliche Phasen oder Laufzeiten ändern die Summe.',
@@ -334,6 +341,13 @@ export function manual(t: Translator): Chapter[] {
       id: 'playback',
       title: t('Start, Stopp und Abhören', 'Playback and monitoring'),
       entries: [
+        [
+          t('Filter ein- und ausschalten', 'Switch filter processing on and off'),
+          t(
+            'Klicke während der Wiedergabe auf Filter. Im Bypass laufen die Quellen weiter und der Simulator zeigt am Ausgang das Eingangssignal. Auch das Oversampling pausiert. Klicke auf Bypass, um den aktuellen Entwurf wieder zu hören. Stopp beendet den Bypass.',
+            'Click Filter during playback. In Bypass, sources continue and the simulator shows the input signal at the output. Oversampling pauses too. Click Bypass to hear the current design again. Stop clears the bypass.',
+          ),
+        ],
         [
           t('Während der Wiedergabe entwerfen', 'Edit during playback'),
           t(
@@ -408,6 +422,13 @@ export function manual(t: Translator): Chapter[] {
           t(
             'Multipliziere in Layer 1 zwei Sinustöne mit 1000 und 100 Hz. Im Eingangsspektrum erscheinen 900 und 1100 Hz. Addiere in Layer 2 einen 1000-Hz-Ton als Träger. 100 % entsprechen 0 dB, 50 % etwa −6,02 dB und 0 % Stille. Beide Pegelfelder ändern dieselbe Amplitude.',
             'Multiply 1000 Hz and 100 Hz sine waves in Layer 1. The input spectrum shows 900 and 1100 Hz. Add a 1000 Hz carrier in Layer 2. A level of 100% is 0 dB, 50% is about −6.02 dB and 0% is silence. Both level fields change the same amplitude.',
+          ),
+        ],
+        [
+          t('Radiosender suchen', 'Find radio stations'),
+          t(
+            'Wähle „MP3 / AAC Stream“ im Simulator oder in der Schnellwahl. Gib einen Sendernamen oder ein Thema ein und drücke Enter oder die Lupe. Die Tasten Downtempo, Ambient und Lounge starten eine Genresuche. Radio Browser erhält den Suchbegriff erst beim Absenden. Die Treffer zeigen Land, Format und verfügbare Bitrate. Beim Auswählen prüft der Browser die Verbindung direkt zum Sender. Schlägt die Prüfung fehl, bleibt die bisherige Quelle ausgewählt.',
+            'Choose “MP3 / AAC Stream” in Simulator or in the quick source menu. Enter a station name or topic and press Enter or the search button. Downtempo, Ambient and Lounge start a genre search. Radio Browser receives the query only when you submit it. Results show country, format and available bitrate. Selecting a result checks playback directly with that station. If the check fails, the current source stays selected.',
           ),
         ],
         [
@@ -541,6 +562,13 @@ export function manual(t: Translator): Chapter[] {
       title: t('Speichern und Export', 'Saving and export'),
       entries: [
         [
+          t('Screenshots im Composer', 'Composer screenshots'),
+          t(
+            'Das Kamerasymbol speichert das jeweilige Diagramm mit Legende als PNG. Bei Schaltung, WDF-Adaptoren und WDF-Signalflussgraph bestimmt der aktuelle Zoom den Ausschnitt. Bei IIR, FIR und Filterbank enthält das Bild auch die seitlich herausragenden Stufen.',
+            'The camera saves each plot and its legend as a PNG. For circuits, WDF adaptors and WDF signal-flow graphs, zoom and pan to frame the picture. IIR, FIR and filter bank images include stages outside the horizontal scroll area.',
+          ),
+        ],
+        [
           t('Weiterbearbeiten', 'Continue editing'),
           t(
             'Exportieren → Projekt speichern lädt eine JSON-Datei mit dem angewendeten Entwurf, der Schaltung, WDF-Einstellungen und der Filterbank herunter. Öffnen lädt die Datei in einen neuen Tab. Mixer, lokale Medien, Messdaten und unbestätigte Entwürfe bleiben außerhalb der Datei.',
@@ -564,8 +592,8 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Lokale Verarbeitung', 'Local processing'),
           t(
-            'Entwurf, Messung und Dateiverarbeitung laufen im Browser. Ein aktivierter Stream verbindet sich direkt mit dem Sender und fragt verfügbare Metadaten ab. Die optionale lokale API ermöglicht zusätzliche Automatisierung. Der Status in der Kopfzeile zeigt die Verbindung an, sofern Platz vorhanden ist.',
-            'Designs, measurements and files are processed in the browser. An enabled stream connects directly to the station and requests available metadata. The optional local API supports automation. The header shows connection status when space permits.',
+            'Entwurf, Messung und Dateiverarbeitung laufen im Browser. Die optionale Sendersuche fragt Radio Browser ab. Beim Auswählen eines Treffers und bei der Wiedergabe verbindet sich der Browser direkt mit dem Sender. Die optionale lokale API ermöglicht zusätzliche Automatisierung. Der Status in der Kopfzeile zeigt die Verbindung an, sofern Platz vorhanden ist.',
+            'Designs, measurements and files are processed in the browser. The optional station search queries Radio Browser. Selecting a result or playing a stream connects directly to the station. The optional local API supports automation. The header shows connection status when space permits.',
           ),
         ],
       ],

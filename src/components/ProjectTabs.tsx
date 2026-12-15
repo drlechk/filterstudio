@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, SlidersHorizontal, X } from "lucide-react";
 import { usePreferences } from "../lib/preferences";
 import type { FilterTab } from "../lib/workspace";
@@ -7,16 +7,19 @@ export function ProjectTabs({
   tabs,
   activeId,
   onSelect,
+  onRename,
   onNew,
   onClose,
 }: {
   tabs: FilterTab[];
   activeId: string;
+  onRename: (name: string) => void;
   onSelect: (id: string) => void;
   onNew: () => void;
   onClose: (id: string) => void;
 }) {
   const { t } = usePreferences();
+  const [editing, setEditing] = useState(false);
   const activeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -40,7 +43,31 @@ export function ProjectTabs({
               key={tab.id}
               role="presentation"
             >
+              {active && editing && <input
+                autoFocus
+                className="project-tab-rename"
+                aria-label={t("Filter umbenennen", "Rename filter")}
+                defaultValue={tab.name}
+                maxLength={120}
+                onFocus={event => event.currentTarget.select()}
+                onBlur={event => {
+                  const value = event.currentTarget.value.trim();
+                  if (value && event.currentTarget.value !== tab.name && value !== tab.name) onRename(value);
+                  setEditing(false);
+                }}
+                onKeyDown={event => {
+                  event.stopPropagation();
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === "Escape" || event.key === "Enter") {
+                    event.preventDefault();
+                    if (event.key === "Escape") event.currentTarget.value = tab.name;
+                    event.currentTarget.blur();
+                    requestAnimationFrame(() => activeRef.current?.focus());
+                  }
+                }}
+              />}
               <button
+                style={active && editing ? { visibility: "hidden" } : undefined}
                 ref={active ? activeRef : undefined}
                 className="project-tab-select"
                 role="tab"
@@ -53,11 +80,16 @@ export function ProjectTabs({
                     : name
                 }
                 tabIndex={active ? 0 : -1}
-                title={name}
-                onClick={() => onSelect(tab.id)}
+                title={active ? name + t(" · Umbenennen (F2)", " · Rename (F2)") : name}
+                onClick={() => active ? setEditing(true) : onSelect(tab.id)}
                 onKeyDown={(event) => {
                   let next: number;
                   switch (event.key) {
+                    case "F2":
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setEditing(true);
+                      return;
                     case "ArrowRight":
                       next = (index + 1) % tabs.length;
                       break;

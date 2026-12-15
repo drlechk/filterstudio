@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Play, Square, Volume2, VolumeX } from 'lucide-react';
+import { Play, Power, Square, Volume2, VolumeX } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
 import type { Project } from '../lib/types';
 import { formatEngineering } from '../lib/network';
@@ -16,9 +16,12 @@ import { AnalyzerFeed } from './feed';
 import { Analyzer } from './Analyzer';
 import { blockKey, type BankTuning } from './tuning';
 import { useLiveTuning } from './LiveTuning';
+import { BankBlockSwitch } from '../components/BankBlockSwitch';
+import { playbackFilter } from './processor';
 import './Simulator.css';
 
 type Props = {
+  commit: (next: Project) => void;
   project: Project;
   bank: boolean;
   setBank: (value: boolean) => void;
@@ -40,6 +43,7 @@ type Props = {
 type Playback = { filterLabel: string; bank: boolean; auto: boolean; projectRate: number; factor: Factor; compiled: Compiled };
 
 export default function Simulator({
+  commit,
   project,
   pending,
   filterLabel,
@@ -198,6 +202,7 @@ export default function Simulator({
       )}
       {compiled ? (
         <Runner
+          commit={commit}
           key={override}
           targetSlot={targetSlot}
           editingBank={!visible && requestedBank}
@@ -290,6 +295,7 @@ function Runner({
   notice,
   visited,
   feed,
+  commit,
   project,
   base,
   filterLabel,
@@ -321,6 +327,7 @@ function Runner({
   onSimulator: Props['onSimulator'];
   notice: string;
   feed: AnalyzerFeed;
+  commit: Props['commit'];
   project: Project;
   sources: Source[];
   setSources: (sources: Source[]) => void;
@@ -378,6 +385,7 @@ function Runner({
   const preparing = useRef<AbortController | null>(null);
   const rate = model.sampleRate / factor;
   const audible = canListen(rate);
+  const [bypass, setBypass] = useState(false);
   const [dry, setDry] = useState(false);
   const [volume, setVolume] = useState(0.2);
   const [muted, setMuted] = useState(true);
@@ -401,6 +409,7 @@ function Runner({
   }, []);
   const stop = useCallback(() => {
     disconnect();
+    setBypass(false);
     setStatus('stopped');
     setPlayback(undefined);
   }, [disconnect, setPlayback]);
@@ -413,8 +422,9 @@ function Runner({
     };
   }, [stop, active]);
   useEffect(() => {
-    session.current?.replaceFilter(model, factor);
-  }, [model, factor, status]);
+    const next = playbackFilter(model, factor, bypass);
+    session.current?.replaceFilter(next.model, next.factor);
+  }, [model, factor, bypass, status]);
   useEffect(() => {
     session.current?.update(controls);
   }, [controls]);
@@ -450,10 +460,11 @@ function Runner({
     }).join(' / ');
     const stage = tuning.compiled.paths[0].chain[0];
     const d = stage.digital;
-    const filter = bank ? tuning.compiled.paths.map(({ chain, gain }, path) =>
+    const filter = bank ? tuning.compiled.paths.map(({ chain, gain, bypassed }, path) =>
       gain + ' × [' + chain.map((b, index) => {
         const frequency = bankAdjustments?.frequencies.get(blockKey(path, index));
         const name = b.digital ? b.digital.kind + ' ' + b.digital.response : b.block.name;
+        if (bypassed[index]) return name + ' (Bypass)';
         if (frequency !== undefined) return name + ' · Live ' + hz(frequency);
         return b.digital ? name + ' ' + hz(b.digital.cutoff) : name;
       }).join(' → ') + ']',
@@ -462,18 +473,18 @@ function Runner({
           hz(d.cutoff) + (d.response.startsWith('band') ? ' – ' + hz(d.upper) : '')].join(' · ')
       : [filterLabel, hz(stage.block.settings.cutoff), stage.block.settings.impedance + ' Ω'].join(' · ');
     return {
-      filterLabel: filter + (!bank && tuning.compiled !== base && tuning.frequency ? ' · ' + t('Live-Abstimmung', 'Live tuning') + ' ' + hz(tuning.frequency) : ''),
+      filterLabel: bypass ? 'Bypass' : filter + (!bank && tuning.compiled !== base && tuning.frequency ? ' · ' + t('Live-Abstimmung', 'Live tuning') + ' ' + hz(tuning.frequency) : ''),
       sourceLabel,
       name: project.name + ' · ' + target,
       rate,
-      analysis,
+      analysis: bypass ? () => ({ re: 1, im: 0 }) : analysis,
       preview,
       running,
       transient: selected.some((s) => s.kind === 'impulse' || s.kind === 'step'),
       sweepReady: selected.length === 1 && sweep(selected[0].kind),
       sourceKey: selected.map((s) => [s.id, s.kind, s.layer, s.layerOp, s.op].join('.')).join(','),
     };
-  }, [project.name, target, rate, analysis, preview, running, sources, bank, bankAdjustments, filterLabel, tuning.compiled, base, tuning.frequency, t]);
+  }, [project.name, target, rate, analysis, bypass, preview, running, sources, bank, bankAdjustments, filterLabel, tuning.compiled, base, tuning.frequency, t]);
   useLayoutEffect(() => {
     feed.publish(snapshot);
   }, [feed, snapshot]);
@@ -536,9 +547,10 @@ function Runner({
         adjusted = fitSources(initial.sources, detectedRate);
         setSources(adjusted);
       }
+      const initialFilter = playbackFilter(compiled.model, multiple, bypass);
       session.current = startSession(
-        compiled.model,
-        multiple,
+        initialFilter.model,
+        initialFilter.factor,
         { ...initial, sources: adjusted },
         (block) => {
           feed.emit(block);
@@ -718,6 +730,12 @@ function Runner({
                     layerNames={layerNames}
                     onSimulator={visible ? undefined : onSimulator}
                   />
+                  {running && <button type="button" className="filter-power" role="switch" aria-checked={!bypass}
+                    aria-label={t('Filterverarbeitung', 'Filter processing')}
+                    title={bypass ? t('Filter einschalten', 'Enable filter') : t('Filter ausschalten · Bypass', 'Bypass filter')}
+                    onClick={() => setBypass(value => !value)}>
+                    <Power size={15} />{bypass ? 'Bypass' : 'Filter'}
+                  </button>}
                   {toggle}
                 </div>
               </div>
@@ -806,7 +824,7 @@ function Runner({
             {filterRateText}
           </div>
           <p>
-            {'adaptors' in model ? (
+            {bypass ? 'Bypass' : 'adaptors' in model ? (
               <>
                 {t('Wurzel', 'Root')} {model.adaptors.find((a) => a.id === model.rootId)?.label} ·{' '}
                 {model.adaptors.length} {t('Adaptoren', 'adaptors')} · Prewarp{' '}
@@ -814,11 +832,16 @@ function Runner({
               </>
             ) : (
               model.branches
-                .map((b) => b.blocks.map((m) => ('elements' in m ? 'WDF' : 'taps' in m ? 'FIR' : 'IIR')).join(' → '))
+                .map((b) => b.blocks.map((m) => ('elements' in m ? 'WDF' : 'taps' in m ? 'FIR' : 'IIR')).join(' → ') || 'Bypass')
                 .join(' | ')
             )}{' '}
             · Stereo
           </p>
+          {bank && visible && <div className="sim-blocks">
+            {project.bank?.branches.map(({ blocks }, path) => blocks.map((_, index) =>
+              <BankBlockSwitch key={blockKey(path, index)} project={project} commit={commit} path={path} index={index} />
+            ))}
+          </div>}
         </section>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { ScreenshotButton } from './ScreenshotButton';
 import { phaseValues, phaseAxis } from "../lib/phase";
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FrequencyInput } from './FrequencyInput';
@@ -75,6 +76,7 @@ export function WdfComparisonPlot({ data, min, max, cutoff, sampleRate, prewarpF
     <div className="response-heading"><h3>{mode === 'phase' ? t('Phasengang', 'Phase response') : t('Betragsgang', 'Magnitude response')}</h3></div>
     <div className="response-plot" ref={plotRef}>
       <PlotScaleControls {...plotScales} quantity={mode === 'phase' ? 'phase' : 'transfer'} />
+      <div className="plot-capture">
       <div className="plot-legend">
         <span className="axis-description">{mode === 'phase' ? 'arg S₂₁ / °' : magnitudeScale === 'linear' ? '|S₂₁| · 0–1' :
           <select aria-label={t('Darstellungsbereich in dB', 'Display range in dB')} value={dbRange} onChange={e => onDbRangeChange(Number(e.target.value))}>
@@ -84,6 +86,7 @@ export function WdfComparisonPlot({ data, min, max, cutoff, sampleRate, prewarpF
           onClick={() => setEnabled(previous => previous.includes(curve.key) ? previous.filter(key => key !== curve.key) : [...previous, curve.key])}>
           <span className={curve.key === 'analog' ? 'wdf-reference-swatch' : ''} style={{ color: curve.color, background: curve.key === 'analog' ? 'none' : curve.color }} />{label(curve.key)}
         </button>)}</div>
+        <ScreenshotButton name={'WDF ' + (mode === 'phase' ? t('Phase', 'Phase') : t('Betrag', 'Magnitude'))} />
         <button className="csv-button" onClick={() => downloadFile('filterstudio-wdf-comparison.csv', wdfComparisonCsv(data, sampleRate, phaseMode, prewarpFrequency), 'text/csv')}>{t('CSV exportieren ↗', 'Export CSV ↗')}</button>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={t(
@@ -109,6 +112,7 @@ export function WdfComparisonPlot({ data, min, max, cutoff, sampleRate, prewarpF
         {markers.map((marker, i) => <text key={marker.label} x={width < 520 || i === 0 ? left : width - right} y={width < 520 ? 14 + 16 * i : 14} textAnchor={width < 520 || i === 0 ? 'start' : 'end'} className="cutoff-label">{marker.label} = {engineering(marker.frequency)}</text>)}
         <text x={width - right} y={height - 2} textAnchor="end" className="plot-label">{frequencyScale === 'log' ? t('Frequenz · logarithmisch', 'Frequency · logarithmic') : t('Frequenz · linear', 'Frequency · linear')}</text>
       </svg>
+      </div>
       <div className="plot-readout">{hi === null ? <span>{t('Bewege den Mauszeiger über das Diagramm, um Messwerte abzulesen.', 'Hover over the plot to read exact values.')}</span> : <>
         <strong>{engineering(data[hi].frequency)}</strong>{curves.filter(curve => enabled.includes(curve.key)).map(curve => <span key={curve.key} style={{ color: curve.color }}>{label(curve.key)}{' '}
           <b>{curve.values[hi] === null ? '—' : mode === 'magnitude' && magnitudeScale === 'db' && curve.values[hi]! <= -160 ? '≤ −160' : number(curve.values[hi]!, 7)}{mode === 'phase' ? '°' : magnitudeScale === 'db' ? ' dB' : ''}</b></span>)}</>}</div>

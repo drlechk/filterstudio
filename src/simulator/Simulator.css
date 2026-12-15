@@ -59,6 +59,7 @@
 .sim select,
 .sim-transport select,
 .live-slider select,
+.sim input[type='search'],
 .sim input[type='url'],
 .sim input[type='file'] {
   font-size: 12px;
@@ -737,6 +738,65 @@
   border-left: 2px solid var(--trace-s21);
   padding: 3px 9px;
 }
+.radio-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.radio-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  gap: 5px;
+}
+.radio-search .icon-button {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.radio-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.radio-topics button, .radio-credit {
+  font-size: 11px;
+}
+.radio-topics button {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+.radio-credit a, .radio-credit button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-text);
+}
+.radio-credit button { padding: 0; }
+.radio-feedback:empty { display: none; }
+.radio-feedback { line-height: 1.45; }
+.radio-results {
+  max-height: 204px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.radio-results button {
+  display: grid;
+  width: 100%;
+  padding: 7px 8px;
+  text-align: left;
+  gap: 2px;
+  outline-offset: -2px;
+}
+.radio-results button + button { border-top: 1px solid var(--border); }
+.radio-results button:hover, .radio-topics button:hover { background: var(--surface-hover); }
+.radio-results strong, .radio-results small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .sim-target {
   margin: 0 3% 12px;
 }
@@ -1224,7 +1284,7 @@
     max-width: 10ch;
   }
 }
-@container playback (min-width: 545px) and (max-width: 875px) {
+@container playback (min-width: 545px) and (max-width: 960px) {
   .playback-row .live-enable, .playback-row .source-trigger {
     padding-inline: 6px;
     gap: 5px;
@@ -1240,7 +1300,7 @@
     padding-inline: 4px;
   }
 }
-@container playback (min-width: 545px) and (max-width: 805px) {
+@container playback (min-width: 545px) and (max-width: 895px) {
   .playback-row .sim-monitor output {
     display: none;
   }
@@ -1249,22 +1309,22 @@
   }
 }
 
-@container playback (min-width: 545px) and (max-width: 715px) {
+@container playback (min-width: 545px) and (max-width: 795px) {
   .playback-row .source-trigger span { display: none; }
 }
-@container playback (min-width: 545px) and (max-width: 774px) {
+@container playback (min-width: 545px) and (max-width: 855px) {
   .playback-row .live-enable span {
     max-width: 74px;
     white-space: normal;
     line-height: 1.1;
   }
 }
-@container playback (min-width: 545px) and (max-width: 657px) {
+@container playback (min-width: 545px) and (max-width: 735px) {
   .playback-row .button { min-width: 62px; padding-inline: 6px; }
   .playback-row .sim-transport select { font-size: 11px; }
   .playback-row .composer-status { padding: 0 4px 0 0; }
 }
-@container playback (min-width: 545px) and (max-width: 633px) {
+@container playback (min-width: 545px) and (max-width: 705px) {
   .playback-row .composer-status {
     position: absolute;
     width: 1px;
@@ -1438,4 +1498,44 @@
     width: 100%;
     flex-wrap: wrap;
   }
+}
+
+.sim-blocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.filter-power {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px;
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.filter-power svg { flex: none; }
+.filter-power[aria-checked='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: var(--accent-border);
+}
+.filter-power:hover { border-color: var(--accent); }
+.composer-controls .filter-power { min-width: 77px; }
+@container playback (min-width: 545px) and (max-width: 835px) {
+  .composer-controls .filter-power {
+    min-width: 32px;
+    gap: 0;
+    font-size: 0;
+  }
+}
+
+@container playback (min-width: 545px) and (max-width: 685px) {
+  .playback-row .sim-monitor { flex-basis: 76px; }
+  .playback-row .sim-monitor input[type='range'] { min-width: 34px; }
 }

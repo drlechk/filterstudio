@@ -3289,3 +3289,24 @@ textarea::placeholder {
     font-size: 11px;
   }
 }
+
+.project-tab { position: relative; }
+.project-tab.active .project-tab-name { cursor: text; }
+.project-tab-rename {
+  position: absolute;
+  left: 5px;
+  width: calc(100% - 39px);
+  padding: 6px;
+  border-radius: 4px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  font-size: 12px;
+}
+
+.plot-capture { display: flow-root; }
+.plot-capture .plot-legend { margin-top: 8px; flex-wrap: wrap; }
+.plot-legend .screenshot-button { margin-left: 10px; }
+.tolerance-legend .screenshot-button { margin-left: auto; }
+.plot-legend .screenshot-button + .csv-button { margin-left: 6px; }
+.screenshot-button svg { width: 16px; height: 16px; min-height: 0; margin: 0; }

@@ -1,9 +1,17 @@
 import { createWdfProcessor } from '../lib/wdf-processor';
 import type { WdfModel } from '../lib/wdf';
+import type { Factor } from './oversampling';
 import type { DigitalModel } from '../lib/digital';
 
 export type BlockModel = WdfModel | DigitalModel;
 export type FilterModel = WdfModel | { sampleRate: number; branches: { gain: number; blocks: BlockModel[] }[] };
+
+// A unity path at the input clock bypasses the oversamplers as well as the filter.
+export function playbackFilter(model: FilterModel, factor: Factor, bypass: boolean) {
+  return bypass
+    ? { model: { sampleRate: model.sampleRate / factor, branches: [{ gain: 1, blocks: [] }] }, factor: 1 as const }
+    : { model, factor };
+}
 
 function blockProcessor(model: BlockModel) {
   if ('elements' in model) {

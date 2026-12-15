@@ -104,7 +104,7 @@ describe('Live frequency tuning', () => {
       { gain: 1, blocks: [first, second] },
     ] };
     const next = { sampleRate: rate, branches: [
-      { gain: -0.5, blocks: [second, structuredClone(second), first] },
+      { gain: -0.5, blocks: [second, structuredClone(second), { ...first, bypassed: true }] },
     ] };
     expect(previousBlockKeys(previous, next)).toEqual(new Map([['0:0', '1:1'], ['0:2', '1:0']]));
   });

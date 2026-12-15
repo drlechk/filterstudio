@@ -1,3 +1,4 @@
+import { ScreenshotButton } from './ScreenshotButton';
 import { MIN_PASSBAND_RIPPLE, MAX_PASSBAND_RIPPLE } from "../lib/filter-limits";
 import { validPhase, phaseValues, phaseAxis } from "../lib/phase";
 import { useId, useMemo, useRef, useState, type PointerEvent } from "react";
@@ -236,6 +237,7 @@ export function TolerancePlot({
         </div>
       </div>
       <PlotScaleControls {...scales} quantity="attenuation" />
+      <div className="plot-capture">
       <div className="tolerance-legend">
         <span>
           <i className="mask-swatch" />
@@ -253,6 +255,7 @@ export function TolerancePlot({
           />
           {live ? t("Live-Abstimmung vergleichen", "Compare live tuning") : nyquist ? t("Aktuellen Filter vergleichen", "Compare current filter") : t("Aktuelle Schaltung vergleichen", "Compare current circuit")}
         </label>}
+        <ScreenshotButton name={t('Toleranzmaske', 'Tolerance mask')} />
       </div>
       <svg
         ref={svg}
@@ -572,6 +575,7 @@ export function TolerancePlot({
           );
         })}
       </svg>
+      </div>
       {zoomControl(t("Frequenzzoom Dämpfung", "Attenuation frequency zoom"))}
       <div className="mask-readout">
         {hover !== null && preview ? (
@@ -637,9 +641,11 @@ export function TolerancePlot({
           </div>
         </div>
         <PlotScaleControls {...scales} quantity="phase" />
+        <div className="plot-capture">
         <div className="tolerance-legend">
           <span><i className="preview-swatch" />{t("Vorschau des Entwurfs", "Design preview")}</span>
           {showActual && actual && <span><i className="actual-swatch" />{currentLabel}</span>}
+          <ScreenshotButton name={t('Toleranzmaske Phase', 'Tolerance mask phase')} />
         </div>
         <svg
           className="tolerance-plot"
@@ -675,6 +681,7 @@ export function TolerancePlot({
           <text x="9" y="17" className="mask-axis-label">φ₂₁ / °</text>
           <text x={left + plotW / 2} y={height - 7} textAnchor="middle" className="mask-axis-label">{frequencyAxisLabel}</text>
         </svg>
+        </div>
         {zoomControl(t("Frequenzzoom Phase", "Phase frequency zoom"))}
         <div className="mask-readout">
           {hoveredSample ? <span>

@@ -1,3 +1,4 @@
+import { ScreenshotButton } from './ScreenshotButton';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Copy, FolderOpen, Network, Plus, Redo2, SlidersHorizontal, Undo2, X } from 'lucide-react';
 import { blockKey, type BankTuning } from '../simulator/tuning';
@@ -16,6 +17,7 @@ import { TolerancePlot } from './TolerancePlot';
 import { PositiveInput } from './PositiveInput';
 import { ResponsePlot } from './ResponsePlot';
 import { DigitalFlow } from './DigitalFlow';
+import { BankBlockSwitch } from './BankBlockSwitch';
 import './FilterDesigner.css';
 
 type Props = {
@@ -336,7 +338,10 @@ function BankEditor({ project, commit, openFilters, undo, redo, bankTuning }: Pr
       <section className="design-panel bank-flow">
         <div className="bank-heading">
           <h2>{t('Signalweg', 'Signal path')} <span>IN → Σ → OUT</span></h2>
-          <div className="canvas-actions"><HistoryActions undo={undo} redo={redo} /></div>
+          <div className="canvas-actions">
+            {!!branches.length && <ScreenshotButton name={t('Filterbank', 'Filter bank')} scope=".bank-flow" />}
+            <HistoryActions undo={undo} redo={redo} />
+          </div>
         </div>
         {!branches.length && (
           <p>
@@ -385,7 +390,7 @@ function BankEditor({ project, commit, openFilters, undo, redo, bankTuning }: Pr
                   const selected = bankTuning?.selected === key;
                   const design = block.digital ?? block.settings;
                   const label = target?.band ? t('Mittenfrequenz', 'Center') : t('Grenzfrequenz', 'Cutoff');
-                  return <div className="bank-stage" key={j}>
+                  return <div className="bank-stage" key={j} data-bypassed={!!block.bypassed}>
                     <button className="bank-tune" disabled={!target} title={target ? tune : undefined}
                       aria-label={target ? tune : block.name} aria-pressed={selected}
                       onClick={() => bankTuning?.select(index)}>
@@ -401,6 +406,7 @@ function BankEditor({ project, commit, openFilters, undo, redo, bankTuning }: Pr
                       </span>}
                     </button>
                     <div>
+                      <BankBlockSwitch project={project} commit={commit} path={i} index={j} compact />
                       <button disabled={full} aria-label={copy} title={copy} onClick={() => {
                         const next = blocks.slice();
                         next.splice(j + 1, 0, structuredClone(block));

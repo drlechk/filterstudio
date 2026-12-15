@@ -221,6 +221,7 @@ Generated from `package-lock.json` by `npm run acknowledgements`. Versions and l
 | [has-tostringtag](https://www.npmjs.com/package/has-tostringtag/v/1.0.2) | 1.0.2 | Transitive | Development | MIT |
 | [hasown](https://www.npmjs.com/package/hasown/v/2.0.4) | 2.0.4 | Transitive | Runtime / shared | MIT |
 | [hono](https://www.npmjs.com/package/hono/v/4.13.16) | 4.13.16 | Transitive | Runtime / shared | MIT |
+| [html-to-image](https://www.npmjs.com/package/html-to-image/v/1.11.11) | 1.11.11 | Direct | Runtime / shared | MIT |
 | [html2canvas](https://www.npmjs.com/package/html2canvas/v/1.4.1) | 1.4.1 | Transitive | Runtime / shared | MIT |
 | [http-errors](https://www.npmjs.com/package/http-errors/v/2.0.1) | 2.0.1 | Transitive | Runtime / shared | MIT |
 | [iconv-lite](https://www.npmjs.com/package/iconv-lite/v/0.7.3) | 0.7.3 | Transitive | Runtime / shared | MIT |

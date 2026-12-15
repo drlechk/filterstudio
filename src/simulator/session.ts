@@ -5,7 +5,7 @@ import type { Factor } from './oversampling';
 import type { Translator } from '../lib/preferences';
 
 export function signals(sources: Source[]): Signal[] {
-  return sources.map(({ file: _file, url: _url, ...signal }) => signal);
+  return sources.map(({ file: _file, url: _url, stationName: _stationName, ...signal }) => signal);
 }
 
 export const incomplete = (s: Source) =>

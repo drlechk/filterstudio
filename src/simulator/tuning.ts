@@ -18,15 +18,15 @@ export type TuningTarget = {
 
 export const blockKey = (path: number, index: number) => `${path}:${index}`;
 
-// The editor keeps existing block objects when it changes order or gain.
+// Bypass replaces the block wrapper but keeps its circuit nodes, including for digital designs.
 // A newly inserted copy has its own object, even for an identical design.
 export function previousBlockKeys(previous: FilterBank, next: FilterBank) {
-  const keys = new Map<FilterBlock, string>();
+  const keys = new Map<FilterBlock['nodes'], string>();
   previous.branches.forEach(({ blocks }, path) => blocks.forEach((block, index) =>
-    keys.set(block, blockKey(path, index))));
+    keys.set(block.nodes, blockKey(path, index))));
   const result = new Map<string, string>();
   next.branches.forEach(({ blocks }, path) => blocks.forEach((block, index) => {
-    const key = keys.get(block);
+    const key = keys.get(block.nodes);
     if (key !== undefined) result.set(blockKey(path, index), key);
   }));
   return result;

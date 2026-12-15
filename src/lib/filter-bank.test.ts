@@ -78,3 +78,32 @@ describe('Digital designs and signal routing', () => {
     expect(() => compileFilter(mixed, true, 8000)).toThrow();
   });
 });
+
+describe('filter bank bypass', () => {
+  it('omits only disabled blocks from DSP and transfer while keeping the original tuning slots', () => {
+    const bank = { sampleRate: rate, branches: [
+      { gain: 0.5, blocks: [{ ...analog, bypassed: true }, iir] },
+      { gain: -1, blocks: [{ ...fir, bypassed: true }] },
+    ] };
+    const project = parseProject(JSON.parse(JSON.stringify({ ...analog, bank })));
+    expect(project.bank?.branches[0].blocks[0].bypassed).toBe(true);
+    const compiled = compileFilter(project, true, rate);
+    const reference = compileFilter(iir, false, rate);
+    expect(compiled.paths[0].chain).toHaveLength(2);
+    expect(compiled.branchTransfers[1](500)).toEqual({ re: -1, im: 0 });
+    for (const f of [0, 1000, 8000]) {
+      const expected = reference.transfer(f);
+      expect(compiled.transfer(f)).toEqual({ re: 0.5 * expected.re - 1, im: 0.5 * expected.im });
+    }
+    const run = processor(compiled.model), filter = processor(reference.model);
+    for (let n = 0; n < 128; n++) {
+      const x = Math.sin(n);
+      expect(run(x)).toBe(0.5 * filter(x) - x);
+    }
+  });
+
+  it('rejects invalid switch values in imported blocks', () => {
+    const bank = { sampleRate: rate, branches: [{ gain: 1, blocks: [{ ...analog, bypassed: 'false' }] }] };
+    expect(() => parseProject({ ...analog, bank })).toThrow();
+  });
+});

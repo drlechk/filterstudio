@@ -1,6 +1,8 @@
 import { fileInfo, radioInfo, type MediaInfo } from './media-info';
 import { useEffect, useState } from 'react';
 import { db } from './analysis';
+import { RadioPicker } from './RadioPicker';
+import { stations } from './radio';
 import { AudioLines, ArrowUp, ChevronDown, Layers, Pencil, Plus, Power, X } from 'lucide-react';
 import { PositiveInput } from '../components/PositiveInput';
 import { usePreferences } from '../lib/preferences';
@@ -64,16 +66,6 @@ function LevelField({
   );
 }
 
-const stations = [
-  ['Jazz24', 'https://knkx-live-a.edge.audiocdn.com/6285_128k'],
-  ['Groove Salad', 'https://ice5.somafm.com/groovesalad-128-mp3'],
-  ['Drone Zone', 'https://ice5.somafm.com/dronezone-128-mp3'],
-  ['Secret Agent', 'https://ice5.somafm.com/secretagent-128-mp3'],
-  ['Radio Swiss Jazz', 'https://stream.srg-ssr.ch/srgssr/rsj/mp3/128'],
-  ['TSF Jazz', 'https://tsfjazz.ice.infomaniak.ch/tsfjazz-high.mp3'],
-  ['BR-Klassik', 'https://dispatcher.rndfnk.com/br/brklassik/live/mp3/mid'],
-];
-
 export function newSource(rate: number, id = 1, layer = 1): Source {
   const hz = [1000, 1500, 2500, 500][(id - 1) % 4];
   return {
@@ -87,7 +79,7 @@ export function newSource(rate: number, id = 1, layer = 1): Source {
     frequency: Number(((canListen(rate) ? 1 : rate / clockRate(rate)) * hz).toPrecision(6)),
     seconds: 5,
     end: rate * 0.4,
-    url: stations[0][1],
+    url: stations[0].url,
   };
 }
 
@@ -156,7 +148,7 @@ function MediaDetails({ source, live, initial }: { source: Source; live: boolean
   }, [kind, file, url, enabled, live, initial]);
   const station =
     kind === 'stream' &&
-    (info.station || stations.find(([, value]) => value === url)?.[0] || (URL.canParse(url) && new URL(url).hostname));
+    (info.station || source.stationName || stations.find(item => item.url === url)?.name || (URL.canParse(url) && new URL(url).hostname));
   const title = [info.artist, info.title].filter(Boolean).join(' — ');
   const details = [station, info.genre, info.album, info.codec, info.rate && info.rate + ' Hz']
     .filter(Boolean)
@@ -285,43 +277,7 @@ export function SourceFields({ source: s, rate, set, children }: {
           )}
         </small>
       )}
-      {s.kind === 'stream' && (
-        <>
-          <select
-            aria-label={title + ' · ' + t('Sender', 'Station')}
-            value={stations.find(([, url]) => url === s.url)?.[1] ?? ''}
-            onChange={(e) => set({ url: e.target.value })}
-          >
-            {stations.map(([name, url]) => (
-              <option key={url} value={url}>
-                {name}
-              </option>
-            ))}
-            <option value="">{t('Eigene URL', 'Custom URL')}</option>
-          </select>
-          <input
-            type="url"
-            aria-label={title + ' · URL'}
-            key={s.url}
-            defaultValue={s.url}
-            placeholder="https://…"
-            onBlur={(e) => {
-              const url = e.target.value.trim();
-              if (url !== s.url) set({ url });
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.currentTarget.blur();
-              if (e.key === 'Escape') e.currentTarget.value = s.url;
-            }}
-          />
-          <small>
-            {t(
-              'Direkter Audiostream mit CORS-Freigabe. Die Verbindung erfolgt direkt zum Sender.',
-              'Direct audio stream with CORS permission. Connects directly to the station.',
-            )}
-          </small>
-        </>
-      )}
+      {s.kind === 'stream' && <RadioPicker source={s} title={title} set={set} />}
       {children}
       <div className="sim-source-level">
         <label className="sim-row">

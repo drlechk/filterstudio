@@ -20,7 +20,7 @@ export type CompiledBlock = { model: BlockModel; transfer: Transfer } & (
   | { digital: DigitalDesign }
   | { digital?: never; block: FilterBlock; analog: NetworkAnalysis }
 );
-type Path = { gain: number; chain: CompiledBlock[] };
+type Path = { gain: number; chain: CompiledBlock[]; bypassed: boolean[] };
 export type Compiled = { model: FilterModel; transfer: Transfer; branchTransfers: Transfer[]; paths: Path[] };
 
 export function compileDigital(digital: DigitalDesign): CompiledBlock {
@@ -46,6 +46,7 @@ function compileBlock(block: FilterBlock, rate: number): CompiledBlock {
 export function compileFilter(project: Project, bank: boolean, rate: number): Compiled {
   const paths = branchesFor(project, bank).map(({ gain, blocks }) => ({
     gain,
+    bypassed: blocks.map(block => !!block.bypassed),
     chain: blocks.map((block) => compileBlock(block, rate)),
   }));
   return assembleFilter(paths, bank, rate);
@@ -54,11 +55,15 @@ export function compileFilter(project: Project, bank: boolean, rate: number): Co
 export function assembleFilter(paths: Path[], bank: boolean, rate: number): Compiled {
   if (!paths.length) throw Error('Die Filterbank ist leer.');
   const first = paths[0].chain[0].model;
+  // Preserve editor/tuning indices while omitting bypassed stages from both DSP and analysis.
+  const active = paths.map(({ gain, chain, bypassed }) => ({
+    gain, chain: chain.filter((_, i) => !bypassed[i]),
+  }));
   const model: FilterModel =
     !bank && 'elements' in first
       ? first
-      : { sampleRate: rate, branches: paths.map((p) => ({ gain: p.gain, blocks: p.chain.map((b) => b.model) })) };
-  const branchTransfers = paths.map(({ gain, chain }) => (f: number) => {
+      : { sampleRate: rate, branches: active.map((p) => ({ gain: p.gain, blocks: p.chain.map((b) => b.model) })) };
+  const branchTransfers = active.map(({ gain, chain }) => (f: number) => {
     let branch = { re: gain, im: 0 };
     for (const stage of chain) branch = multiply(branch, stage.transfer(f));
     return branch;

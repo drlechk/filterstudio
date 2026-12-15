@@ -1,3 +1,4 @@
+import { ScreenshotButton } from './ScreenshotButton';
 import { phaseValues, phaseAxis } from "../lib/phase";
 import { useId, useMemo, useState } from "react";
 import { decibels, formatEngineering, magnitude, phaseDegrees, sweepNetwork, type NetworkAnalysis } from "../lib/network";
@@ -83,6 +84,7 @@ export function FrequencyResponsePlot({ analysis, min, max, points, cutoff, band
     <div className="response-plot">
       <PlotScaleControls {...scales} quantity={mode === "phase" ? "phase" : "transfer"} />
       {samples.error ? <p className="empty-analysis" role="status">{translate(samples.error)}</p> : <>
+        <div className="plot-capture">
         <div className="plot-legend">
           <span className="axis-description">
             {mode === "phase" ? "arg S₂₁ / °" : magnitudeScale === "linear" ? "|S₂₁|" : <label>
@@ -92,6 +94,7 @@ export function FrequencyResponsePlot({ analysis, min, max, points, cutoff, band
             </label>}
           </span>
           <div><span className="frequency-response-legend"><i />S₂₁(f)</span></div>
+          <ScreenshotButton name={'S₂₁ ' + (mode === 'phase' ? t('Phase', 'Phase') : t('Betrag', 'Magnitude'))} />
           <button className="csv-button" onClick={() => onExport([
             "frequency_Hz,S21_real,S21_imag,S21_magnitude,S21_dB,S21_phase_deg",
             ...data.map(point => [point.frequency, point.amplitude === null ? "" : point.value.re, point.amplitude === null ? "" : point.value.im,
@@ -129,6 +132,7 @@ export function FrequencyResponsePlot({ analysis, min, max, points, cutoff, band
             y={14} textAnchor={band ? marker.label === "f₁" ? "start" : marker.label === "f₂" ? "end" : "middle" : "start"} className="cutoff-label">{marker.label} = {engineering(marker.f)}</text>)}
           <text x={width - right} y={height - 2} textAnchor="end" className="plot-label">{frequencyScale === "log" ? t("Frequenz · logarithmisch", "Frequency · logarithmic") : t("Frequenz · linear", "Frequency · linear")}</text>
         </svg>
+        </div>
         <div className="plot-readout">
           {hi === null ? <span>{t("Bewege den Mauszeiger über das Diagramm, um Messwerte abzulesen.", "Hover over the plot to read exact values.")}</span> : <>
             <strong>{engineering(data[hi].frequency)}</strong>

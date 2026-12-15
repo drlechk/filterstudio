@@ -6,6 +6,7 @@ import { createCircuit, defaultSettings } from '../lib/project';
 import type { Project } from '../lib/types';
 import { audioEngine, frame, generator, type Signal } from './audio';
 import { conversionDelay, factors, oversample } from './oversampling';
+import { playbackFilter } from './processor';
 import { tuneFilter, tuningTargets } from './tuning';
 
 const rate = 48000;
@@ -105,4 +106,24 @@ describe('global oversampling', () => {
     }
     expect(() => engine.replaceFilter(identity(44100 * 4), 4)).toThrow(/clock/);
   });
+});
+
+it('crossfades into exact stereo bypass at the source rate and resumes the latest model', () => {
+  const muted = { sampleRate: rate * 4, branches: [{ gain: 0, blocks: [] }] };
+  const engine = audioEngine({ model: muted, factor: 4, signals: [{ ...tone, kind: 'mic', level: 1 }] });
+  const samples = frame(2048);
+  const input = [[new Float32Array(2048).fill(0.5), new Float32Array(2048).fill(-0.25)]];
+  const direct = playbackFilter(muted, 4, true);
+  engine.replaceFilter(direct.model, direct.factor);
+  engine.render(samples, 0, 1024, input);
+  expect(samples[2][0]).toBe(0);
+  expect(samples[2][240]).toBeCloseTo(0.25);
+  expect(samples[2][1023]).toBe(0.5);
+  expect(samples[3][1023]).toBe(-0.25);
+  const next = playbackFilter({ sampleRate: rate * 4, branches: [{ gain: 0.5, blocks: [] }] }, 4, false);
+  engine.replaceFilter(next.model, next.factor);
+  engine.render(samples, 1024, 1024, input);
+  expect(samples[2][1024]).toBe(0.5);
+  expect(samples[2][2047]).toBeCloseTo(0.25, 6);
+  expect(samples[3][2047]).toBeCloseTo(-0.125, 6);
 });

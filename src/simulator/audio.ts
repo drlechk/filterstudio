@@ -35,7 +35,7 @@ export type Signal = {
   end: number;
   seconds: number;
 };
-export type Source = Signal & { file?: File; url: string };
+export type Source = Signal & { file?: File; url: string; stationName?: string };
 export const external = (kind: Kind) => kind === 'file' || kind === 'stream' || kind === 'mic';
 export const sweep = (kind: Kind) => kind === 'linear' || kind === 'log';
 export const tonal = (kind: Kind) => ['sine', 'triangle', 'square', 'saw'].includes(kind);

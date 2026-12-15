@@ -61,7 +61,7 @@ export type DigitalDesign = {
   bandMethod?: "butterworth" | "cascade";
   tolerance?: ToleranceSpec;
 };
-export type FilterBlock = Omit<Project, 'bank'>;
+export type FilterBlock = Omit<Project, 'bank'> & { bypassed?: boolean };
 export type Branch = { gain: number; blocks: FilterBlock[] };
 export type FilterBank = { sampleRate: number; branches: Branch[] };
 export type Project = {

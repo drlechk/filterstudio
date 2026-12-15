@@ -355,3 +355,10 @@ button.bank-tune {
   color: var(--success-text);
   font-weight: 650;
 }
+.bank-stage[data-bypassed='true'] {
+  border-style: dashed;
+}
+.bank-stage[data-bypassed='true'] .bank-tune strong {
+  text-decoration: line-through;
+}
+.bank-stage .filter-power { font-size: 11px; min-width: 48px; }

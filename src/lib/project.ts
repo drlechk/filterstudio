@@ -151,7 +151,9 @@ export function parseProject(raw: unknown): Project {
       if (!object(branch) || !range(branch.gain, -4, 4) || !Array.isArray(branch.blocks) || !branch.blocks.length || (count += branch.blocks.length) > 32) throw Error(invalid);
       return {gain: branch.gain, blocks: branch.blocks.map(block => {
         if (!object(block) || block.bank !== undefined) throw Error(invalid);
-        return parseProject(block);
+        if (block.bypassed !== undefined && typeof block.bypassed !== 'boolean') throw Error(invalid);
+        const parsed = parseProject(block);
+        return block.bypassed ? { ...parsed, bypassed: true } : parsed;
       })};
     }) };
   }

@@ -34,7 +34,9 @@ describe('phase display integration', () => {
     for (const phaseMode of ['wrapped', 'unwrapped'] as const) {
       const html = renderToStaticMarkup(<PreferencesProvider>{views[view](phaseMode)}</PreferencesProvider>);
       const phaseSection = view === 'tolerance' ? html.slice(html.indexOf('aria-label="S₂₁ phase response"')) : html;
-      const paths = [...phaseSection.matchAll(/<path[^>]* d="([^"]*)"/g)].map(match => match[1].trim()).filter(Boolean);
+      expect(html.match(/aria-label="Save screenshot as PNG/g)).toHaveLength(view === 'tolerance' ? 2 : 1);
+      const chart = phaseSection.match(/<svg [^>]*role="img"[^>]*>.*?<\/svg>/s)![0];
+      const paths = [...chart.matchAll(/<path[^>]* d="([^"]*)"/g)].map(match => match[1].trim()).filter(Boolean);
       expect(paths.length).toBeGreaterThan(0);
       for (const path of paths) expect((path.match(/M/g) ?? []).length).toBe(phaseMode === 'unwrapped' ? 1 : 3);
       expect(phaseSection).toContain(`aria-pressed="${phaseMode === 'unwrapped'}">Unwrapped</button>`);

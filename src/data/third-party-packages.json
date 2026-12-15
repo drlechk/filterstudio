@@ -1736,6 +1736,14 @@
     "development": false
   },
   {
+    "name": "html-to-image",
+    "version": "1.11.11",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/html-to-image/v/1.11.11",
+    "direct": true,
+    "development": false
+  },
+  {
     "name": "html2canvas",
     "version": "1.4.1",
     "license": "MIT",

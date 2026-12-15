@@ -37,7 +37,7 @@ export function createApp(options: { distDir?: string; allowedHosts?: string[]; 
     next();
   });
   app.use(express.json({ limit: "1mb" }));
-  app.get("/api/health", (_req, res) => res.json({ status: "ok", name: "Filterstudio", version: "1.6.0", authentication: "none" }));
+  app.get("/api/health", (_req, res) => res.json({ status: "ok", name: "Filterstudio", version: "1.7.0", authentication: "none" }));
   app.get("/openapi.json", (_req, res) => res.json(openapi));
   app.get(["/docs", "/docs/", "/swagger", "/swagger/"], (_req, res) => {
     res.type("html").send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Filterstudio API</title><link rel="stylesheet" href="/docs/assets/swagger-ui.css"></head><body><div id="swagger-ui"></div><script src="/docs/assets/swagger-ui-bundle.js"></script><script src="/docs/assets/swagger-ui-standalone-preset.js"></script><script>SwaggerUIBundle({url:"/openapi.json",dom_id:"#swagger-ui",presets:[SwaggerUIBundle.presets.apis,SwaggerUIStandalonePreset],layout:"StandaloneLayout",validatorUrl:null,tryItOutEnabled:true});</script></body></html>`);
