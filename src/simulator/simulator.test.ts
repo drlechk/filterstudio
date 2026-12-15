@@ -32,6 +32,35 @@ const project = {
 const model = buildWdf(project, rate, 'adaptor:b');
 
 describe('stereo simulation', () => {
+  it('applies signed constants at their exact value and updates a running mix without restarting the tone', () => {
+    const dc = { ...signal, kind: 'constant' as const, id: 2, constant: -0.25, level: 0, op: '×' as const };
+    const bias = { ...dc, id: 3, layer: 2, constant: 0.125 };
+    const engine = audioEngine({ model, signals: [signal, dc, bias] });
+    const reference = generator(rate);
+    const data = frame(128);
+    for (const constant of [-0.25, 0, 2]) {
+      engine.configure([signal, { ...dc, constant }, bias]);
+      engine.render(data, 0, 128, []);
+      for (const x of data[0]) expect(x).toBe(Math.fround(reference(signal) * signal.level * constant + 0.125));
+      expect(data[1]).toEqual(data[0]);
+    }
+  });
+
+  it('removes the last bank block without introducing an oversampling delay or falling back to the Composer', () => {
+    const direct = { sampleRate: rate * 4, emptyBank: true as const };
+    const engine = audioEngine({ model: direct, factor: 4, signals: [signal] });
+    const data = frame(1024);
+    engine.render(data, 0, 1024, []);
+    expect(data[2]).toEqual(data[0]);
+    engine.replaceFilter({ sampleRate: rate * 4, branches: [{ gain: 0.25, blocks: [{ taps: [1] }] }] });
+    engine.render(data, 0, 1024, []);
+    expect(level(data[2].slice(768)).rms).toBeCloseTo(0.25 * level(data[0].slice(768)).rms, 4);
+    engine.replaceFilter(direct);
+    engine.render(data, 0, 1024, []);
+    expect(data[2].slice(768)).toEqual(data[0].slice(768));
+    expect(data[3].slice(768)).toEqual(data[1].slice(768));
+  });
+
   it('uses the Composer WDF at the requested rate and measures normalized S21 across block boundaries', () => {
     const engine = audioEngine({ model, signals: [signal] });
     const data = frame(8192);

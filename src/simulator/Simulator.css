@@ -336,6 +336,11 @@
 .sim-tools {
   padding: 12px 18px;
 }
+.sim-tools:has(.sim-dc) {
+  padding-inline: 12px;
+  gap: 5px;
+}
+.sim-tools:has(.sim-dc) > button { padding-inline: 7px; }
 .sim-tools label {
   gap: 6px;
 }
@@ -533,8 +538,41 @@
 .sim-layer-head {
   flex-wrap: wrap;
 }
+.sim-layer-head, .sim-source-head {
+  gap: 5px;
+}
+.sim-fold {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  min-height: 28px;
+  min-width: 0;
+  padding: 0;
+  gap: 6px;
+  border-radius: 4px;
+  color: var(--text-muted);
+}
+.sim-fold:hover { color: var(--accent-text); background: var(--surface-hover); }
+.sim-fold > svg { flex: none; }
+.sim-fold[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+.sim-fold > span { min-width: 0; }
+.sim-fold strong, .sim-fold small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.sim-fold small { margin-top: 2px; }
+.sim-layer-head > .sim-fold[aria-expanded="true"] { flex: 0 0 20px; }
+.sim-layer[data-folded="true"] .sim-fold,
+.sim-source-head .sim-fold { flex: 1 1 0; }
+.sim-layer[data-folded="true"] > .sim-layer-items,
+.sim-layer[data-folded="true"] > .sim-add,
+.sim-sources section[data-folded="true"] > :not(.sim-source-head) { display: none; }
+.sim-sources section[data-folded="true"] { padding-block: 9px; }
+.sim-layer[data-folded="true"] + .sim-add-layer { margin-top: 12px; }
 .sim-layer-name {
-  flex: 1 1 100%;
+  flex: 1 1 calc(100% - 25px);
   min-width: 0;
   cursor: text;
 }

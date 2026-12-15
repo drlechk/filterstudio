@@ -5,7 +5,10 @@ import type { DigitalModel } from '../lib/digital';
 
 export type BlockModel = WdfModel | DigitalModel;
 type StateSpace = { a: number[][]; b: number[]; c: number[]; d: number };
-export type FilterModel = WdfModel | { sampleRate: number; stateSpace: StateSpace } | { sampleRate: number; branches: { gain: number; blocks: BlockModel[] }[] };
+export type FilterModel = WdfModel
+  | { sampleRate: number; emptyBank: true }
+  | { sampleRate: number; stateSpace: StateSpace }
+  | { sampleRate: number; branches: { gain: number; blocks: BlockModel[] }[] };
 
 // A unity path at the input clock bypasses the oversamplers as well as the filter.
 export function playbackFilter(model: FilterModel, factor: Factor, bypass: boolean) {
@@ -78,6 +81,7 @@ function graphProcessor({ a, b, c, d }: StateSpace) {
 }
 
 export function processor(model: FilterModel) {
+  if ('emptyBank' in model) return (x: number) => x;
   if ('stateSpace' in model) return graphProcessor(model.stateSpace);
   if ('elements' in model) return blockProcessor(model);
   const paths = model.branches.map(({ gain, blocks }) => ({ gain, chain: blocks.map(blockProcessor) }));

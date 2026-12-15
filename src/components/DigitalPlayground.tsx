@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Background, BaseEdge, Controls, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, type EdgeProps,
+import { Background, BackgroundVariant, BaseEdge, ConnectionLineType, Controls, getSmoothStepPath, Handle, Position, ReactFlow, ReactFlowProvider, type Edge, type EdgeProps,
   useReactFlow, type Node, type NodeProps, type XYPosition } from '@xyflow/react';
-import { GripVertical, Redo2, Trash2, Undo2 } from 'lucide-react';
+import { AlignHorizontalDistributeCenter, GripVertical, Redo2, Trash2, Undo2 } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
 import { example, inputs, maxBlocks, operators, type Block, type Graph, type Operator } from '../lib/playground';
+import { CIRCUIT_GRID, CIRCUIT_SNAP_GRID } from '../lib/circuit-layout';
+import { blockHeight, blockWidth, drawRoutes, freePosition, portY, removeBlock, routeGraph, straightenGraph, wireId,
+  type WireDrawing } from '../lib/playground-layout';
 import { analyzeGraph, graphError } from '../lib/playground-analysis';
 import { sum } from '../lib/digital-formulas';
 import { signalAnalysis } from '../lib/filter-bank';
@@ -15,6 +18,8 @@ import { Sequence } from './FirConstruction';
 import { RootDiagram } from './PoleZeroPlot';
 import { ResponsePlot } from './ResponsePlot';
 import { ScreenshotButton } from './ScreenshotButton';
+import '@xyflow/react/dist/style.css';
+import './CircuitEditor.css';
 import './DigitalDetails.css';
 import './DigitalPlayground.css';
 
@@ -32,22 +37,31 @@ function Operation({ data }: NodeProps<GraphNode>) {
   const count = inputs(data.type);
   return <div className="lab-operation" data-kind={data.type}>
     {Array.from({ length: count }, (_, i) => <Handle key={i} id={String(i)} type="target" position={Position.Left}
-      style={{ top: count === 1 ? '50%' : i ? '75%' : '25%' }} />)}
+      style={{ top: portY(i) }} />)}
     {count === 2 && <span className="lab-signs">+<br/>{data.type === 'add' ? '+' : '−'}</span>}
     <strong>{symbols[data.type]}{(data.type === 'multiply' || data.type === 'divide') && ' ' + number(data.factor, 6)}</strong>
     <small>{names[data.type]}</small>
-    {data.type !== 'out' && <Handle type="source" position={Position.Right} />}
+    {data.type !== 'out' && <Handle type="source" position={Position.Right} style={{ top: portY() }} />}
   </div>;
 }
 const nodeTypes = { operation: Operation };
-// A return wire at the same height as its source would run through both blocks.
-function ReturnWire({ sourceX, sourceY, targetX, targetY, ...props }: EdgeProps) {
-  const y = Math.max(sourceY, targetY) + 52;
-  return <BaseEdge id={props.id} style={props.style} markerEnd={props.markerEnd}
-    path={`M${sourceX} ${sourceY} h22 V${y} H${targetX - 22} V${targetY} H${targetX}`} />;
+type GraphEdge = Edge<WireDrawing, 'wire'>;
+function Wire(props: EdgeProps<GraphEdge>) {
+  const { id, sourceX, sourceY, targetX, targetY, style, data } = props;
+  // During a drag, follow the live handles without running the grid search
+  // on every pointer event. Old off-grid projects also use this preview.
+  const path = data?.path ?? (sourceX >= targetX
+    ? `M${sourceX} ${sourceY} h24 V${Math.max(sourceY, targetY) + 60} H${targetX - 24} V${targetY} H${targetX}`
+    : getSmoothStepPath({ ...props, borderRadius: 0 })[0]);
+  return <>
+    <BaseEdge id={id} style={style} interactionWidth={20} path={path} />
+    <path d={`M${targetX - 7} ${targetY} l-13 -6 v12 Z`} fill={style?.stroke} pointerEvents="none" />
+    {data?.junctions.map(p => <circle key={p.x + ':' + p.y} cx={p.x} cy={p.y} r={4}
+      fill={style?.stroke} pointerEvents="none" />)}
+  </>;
 }
-const edgeTypes = { feedback: ReturnWire };
-const fitOptions = { padding: .17, maxZoom: 1.3 };
+const edgeTypes = { wire: Wire };
+const fitOptions = { padding: .18, maxZoom: 1.3, minZoom: .005 };
 const dragType = 'application/filterstudio-operator';
 type Props = { graph: Graph; change: (g: Graph) => void; selector: ReactNode; undo?: () => void; redo?: () => void };
 
@@ -57,11 +71,11 @@ function GraphEditor({ graph, change, selector, undo, redo }: Props) {
   const names = useNames();
   const area = useRef<HTMLDivElement>(null);
   const [selected, select] = useState<string>();
-  const [wire, setWire] = useState<number>();
+  const [wire, setWire] = useState<string>();
   const [drag, setDrag] = useState<{ id: string; position: XYPosition }>();
   const current = graph.blocks.find(b => b.id === selected);
   const removable = current && current.type !== 'in' && current.type !== 'out';
-  function pick(id?: string, edge?: number) { select(id); setWire(edge); }
+  function pick(id?: string, edge?: string) { select(id); setWire(edge); }
   const fit = () => requestAnimationFrame(() => { void fitView(fitOptions); });
   useEffect(() => {
     const canvas = area.current!;
@@ -83,33 +97,51 @@ function GraphEditor({ graph, change, selector, undo, redo }: Props) {
     const rect = area.current!.getBoundingClientRect();
     const pos = screenToFlowPosition(client ?? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
     const id = crypto.randomUUID();
-    let x = pos.x - 55, y = pos.y - 28;
-    if (!client) while (graph.blocks.some(n => Math.abs(n.x - x) < 112 && Math.abs(n.y - y) < 58)) {
-      y += 78;
-      if (y > pos.y + 175) { y = pos.y - 110; x += 135; }
-    }
+    const { x, y } = freePosition(graph.blocks, { x: pos.x - blockWidth / 2, y: pos.y - blockHeight / 2 });
     change({ ...graph, blocks: [...graph.blocks, { type, id, x, y, factor: type === 'divide' ? 2 : 0.5 }] });
     pick(id);
     if (!client) fit();
   }
   function remove() {
-    if (removable) change({ ...graph, blocks: graph.blocks.filter(b => b !== current),
-      links: graph.links.filter(e => e.to !== selected && e.from !== selected) });
-    else if (wire !== undefined) change({ ...graph, links: graph.links.filter((_, i) => i !== wire) });
+    if (removable) change(removeBlock(graph, current.id));
+    else if (wire !== undefined) change({ ...graph, links: graph.links.filter(e => wireId(e) !== wire) });
     pick();
   }
+  function align() {
+    const next = straightenGraph(graph);
+    if (next !== graph) change(next);
+    fit();
+  }
+  const drawings = useMemo(() => {
+    try { return drawRoutes(routeGraph(graph)); }
+    catch {
+      // Manually placed blocks may leave no routing channel. Keep all
+      // connections editable so the user can move or straighten the graph.
+      return new Map<string, WireDrawing>();
+    }
+  }, [graph]);
   const nodes: GraphNode[] = graph.blocks.map(b => ({
     id: b.id, type: 'operation', position: drag?.id === b.id ? drag.position : { x: b.x, y: b.y },
-    data: b, selected: selected === b.id, width: 110, height: 56, ariaLabel: names[b.type],
+    data: b, selected: selected === b.id, width: blockWidth, height: blockHeight, ariaLabel: names[b.type],
   }));
-  const positions = new Map(nodes.map(n => [n.id, n.position.x]));
-  const edges = graph.links.map((e, i) => ({
-    id: e.to + ':' + e.port, source: e.from, target: e.to, targetHandle: String(e.port),
-    selected: i === wire, type: positions.get(e.from)! >= positions.get(e.to)! ? 'feedback' : 'smoothstep',
-    style: { stroke: i === wire ? 'var(--accent)' : 'var(--circuit-wire)', strokeWidth: 1.8 },
-    markerEnd: { type: MarkerType.ArrowClosed, color: i === wire ? 'var(--accent)' : 'var(--circuit-wire)' },
-  }));
-  return <main className="studio-layout lab">
+  const edges: GraphEdge[] = graph.links.map(e => {
+    const id = wireId(e);
+    const color = id === wire ? 'var(--accent)' : 'var(--circuit-wire)';
+    return {
+      id, source: e.from, target: e.to, targetHandle: String(e.port),
+      selected: id === wire, type: 'wire', data: drag ? undefined : drawings.get(id),
+      style: { stroke: color, strokeWidth: 1.8 },
+    };
+  });
+  const deleteLabel = t('Auswahl löschen', 'Delete selection');
+  return <main className="studio-layout lab" onKeyDown={event => {
+    if ((event.target as HTMLElement).closest('input, select, textarea, [contenteditable]')) return;
+    if (event.key === 'Escape') pick();
+    if ((event.key === 'Delete' || event.key === 'Backspace') && (removable || wire !== undefined)) {
+      event.preventDefault();
+      remove();
+    }
+  }}>
     <aside className="sidebar">
       {selector}
       <div className="lab-palette">
@@ -150,6 +182,62 @@ function GraphEditor({ graph, change, selector, undo, redo }: Props) {
             </select>
           </div>
           <div className="canvas-actions">
+            <button type="button" className="circuit-align-button" onClick={align}
+              title={t('Bausteine von links nach rechts ausrichten und Leitungen neu führen.', 'Arrange blocks from left to right and reroute wires.')}>
+              <AlignHorizontalDistributeCenter size={15}/>{t('Ausrichten', 'Straighten graph')}
+            </button>
+            <button type="button" className="circuit-clear-button" disabled={graph.blocks.length === 2 && !graph.links.length}
+              onClick={() => { change(example('blank', graph.rate)); pick(); fit(); }}
+              title={t('Alle Bausteine und Leitungen entfernen. Rückgängig ist möglich.', 'Remove all blocks and wires. This can be undone.')}>
+              <Trash2 size={15}/>{t('Graph leeren', 'Clear graph')}
+            </button>
+            <span className="toolbar-separator" />
+            <button className="icon-button" disabled={!undo} onClick={() => { pick(); undo?.(); fit(); }}
+              title={t('Rückgängig', 'Undo')} aria-label={t('Rückgängig', 'Undo')}><Undo2 size={16}/></button>
+            <button className="icon-button" disabled={!redo} onClick={() => { pick(); redo?.(); fit(); }}
+              title={t('Wiederholen', 'Redo')} aria-label={t('Wiederholen', 'Redo')}><Redo2 size={16}/></button>
+          </div>
+        </div>
+        <div className="circuit-canvas lab-canvas" ref={area} tabIndex={0}
+          onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }}
+          onDrop={event => { event.preventDefault(); add(event.dataTransfer.getData(dragType) as Operator, { x: event.clientX, y: event.clientY }); }}>
+          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView fitViewOptions={fitOptions}
+            colorMode={theme} minZoom={fitOptions.minZoom} deleteKeyCode={null} nodesConnectable multiSelectionKeyCode={null}
+            snapToGrid snapGrid={CIRCUIT_SNAP_GRID} connectionLineType={ConnectionLineType.Step}
+            connectionRadius={24} connectionLineStyle={{ stroke: 'var(--accent)', strokeWidth: 1.6 }}
+            aria-label={t('Interaktiver Signalflussgraph', 'Interactive signal-flow graph')}
+            onNodesChange={changes => {
+              for (const edit of changes) {
+                if (edit.type === 'select' && edit.selected) pick(edit.id);
+                if (edit.type === 'position' && edit.position && !edit.dragging) {
+                  const pos = freePosition(graph.blocks, edit.position, edit.id);
+                  const block = graph.blocks.find(b => b.id === edit.id);
+                  if (block && (pos.x !== block.x || pos.y !== block.y))
+                    change({ ...graph, blocks: graph.blocks.map(b => b === block ? { ...b, ...pos } : b) });
+                }
+              }
+            }}
+            onEdgesChange={changes => {
+              for (const edit of changes) if (edit.type === 'select' && edit.selected) pick(undefined, edit.id);
+            }}
+            onPaneClick={() => pick()} onNodeClick={(_, node) => pick(node.id)}
+            onEdgeClick={(_, edge) => pick(undefined, edge.id)}
+            onNodeDragStart={(_, node) => pick(node.id)}
+            onNodeDrag={(_, node) => setDrag({ id: node.id, position: node.position })}
+            onNodeDragStop={() => setDrag(undefined)}
+            onConnect={e => {
+              const port = e.targetHandle === '1' ? 1 : 0;
+              const links = graph.links.filter(l => l.to !== e.target || l.port !== port);
+              change({ ...graph, links: [...links, { from: e.source, to: e.target, port }] });
+              pick();
+            }}>
+            <Background id="playground" variant={BackgroundVariant.Dots} gap={CIRCUIT_GRID} color="var(--circuit-grid)" size={1} />
+            <Controls orientation="horizontal" showInteractive={false} />
+          </ReactFlow>
+        </div>
+        <div className="lab-hint">
+          {removable || wire !== undefined ? <>
+            <span>{current ? names[current.type] : t('Leitung', 'Wire')}</span>
             {current && (current.type === 'multiply' || current.type === 'divide') && <label>
               {current.type === 'divide' ? 'Divisor' : t('Faktor', 'Gain')}
               <input key={current.id + current.factor} type="number" step="any" min={-1e6} max={1e6}
@@ -162,37 +250,15 @@ function GraphEditor({ graph, change, selector, undo, redo }: Props) {
                   else if (factor !== current.factor) change({ ...graph, blocks: graph.blocks.map(b => b === current ? { ...b, factor } : b) });
                 }} />
             </label>}
-            <button type="button" className="icon-button" disabled={!removable && wire === undefined} onClick={remove}
-              aria-label={t('Auswahl löschen', 'Delete selection')}><Trash2 size={16}/></button>
-            <button className="icon-button" disabled={!undo} onClick={() => { pick(); undo?.(); }} aria-label={t('Rückgängig', 'Undo')}><Undo2 size={16}/></button>
-            <button className="icon-button" disabled={!redo} onClick={() => { pick(); redo?.(); }} aria-label={t('Wiederholen', 'Redo')}><Redo2 size={16}/></button>
-          </div>
+            <button type="button" className="circuit-clear-button" onClick={remove} title={deleteLabel + ' · Del'}>
+              <Trash2 size={15}/>{deleteLabel}
+            </button>
+          </> : <span role="status">{graph.links.length && !drawings.size
+            ? t('Mit „Ausrichten“ Platz für die Leitungen schaffen.', 'Use Straighten graph to make room for the wires.')
+            : result.data?.unused
+            ? t(`${result.data.unused} Blöcke außerhalb des Ausgangspfads.`, `${result.data.unused} blocks outside the output path.`)
+            : t('Baustein oder Leitung zum Bearbeiten oder Löschen auswählen.', 'Select a block or wire to edit or delete it.')}</span>}
         </div>
-        <div className="lab-canvas" ref={area} tabIndex={0} onKeyDown={event => {
-          if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); remove(); }
-        }} onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }}
-          onDrop={event => { event.preventDefault(); add(event.dataTransfer.getData(dragType) as Operator, { x: event.clientX, y: event.clientY }); }}>
-          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView fitViewOptions={fitOptions}
-            colorMode={theme} minZoom={.05} deleteKeyCode={null} nodesConnectable multiSelectionKeyCode={null}
-            onPaneClick={() => pick()} onNodeClick={(_, node) => pick(node.id)}
-            onEdgeClick={(_, edge) => pick(undefined, edges.findIndex(e => e.id === edge.id))}
-            onNodeDrag={(_, node) => setDrag({ id: node.id, position: node.position })}
-            onNodeDragStop={(_, node) => {
-              setDrag(undefined);
-              change({ ...graph, blocks: graph.blocks.map(b => b.id === node.id ? { ...b, ...node.position } : b) });
-            }}
-            onConnect={e => {
-              const port = e.targetHandle === '1' ? 1 : 0;
-              const links = graph.links.filter(l => l.to !== e.target || l.port !== port);
-              change({ ...graph, links: [...links, { from: e.source, to: e.target, port }] });
-              pick();
-            }}>
-            <Background gap={18} /><Controls showInteractive={false} />
-          </ReactFlow>
-        </div>
-        <div className="lab-hint" role="status">{result.data?.unused
-          ? t(`${result.data.unused} Blöcke außerhalb des Ausgangspfads.`, `${result.data.unused} blocks outside the output path.`)
-          : t('Faktor oder Divisor anklicken und oben bearbeiten. Leitung zum Löschen auswählen.', 'Click a gain or divider to edit it above. Select a wire to delete it.')}</div>
       </section>
       {result.data ? <>
         <Results data={result.data} rate={graph.rate} />

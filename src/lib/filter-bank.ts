@@ -53,7 +53,9 @@ export function compileFilter(project: Project, bank: boolean, rate: number): Co
 }
 
 export function assembleFilter(paths: Path[], bank: boolean, rate: number): Compiled {
-  if (!paths.length) throw Error('Die Filterbank ist leer.');
+  if (bank && !paths.length) {
+    return { paths, model: { sampleRate: rate, emptyBank: true }, transfer: () => ({ re: 1, im: 0 }), branchTransfers: [] };
+  }
   const first = paths[0].chain[0].model;
   // Preserve editor/tuning indices while omitting bypassed stages from both DSP and analysis.
   const active = paths.map(({ gain, chain, bypassed }) => ({

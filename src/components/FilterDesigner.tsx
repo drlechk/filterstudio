@@ -340,7 +340,7 @@ function BankEditor({ project, commit, openFilters, undo, redo, bankTuning }: Pr
       </aside>
       <section className="design-panel bank-flow">
         <div className="bank-heading">
-          <h2>{t('Signalweg', 'Signal path')} <span>IN → Σ → OUT</span></h2>
+          <h2>{t('Signalweg', 'Signal path')} <span>{branches.length ? 'IN → Σ → OUT' : 'IN → OUT · Bypass'}</span></h2>
           <div className="canvas-actions">
             {!!branches.length && <ScreenshotButton name={t('Filterbank', 'Filter bank')} scope=".bank-flow" />}
             <HistoryActions undo={undo} redo={redo} />
@@ -349,8 +349,8 @@ function BankEditor({ project, commit, openFilters, undo, redo, bankTuning }: Pr
         {!branches.length && (
           <p>
             {t(
-              'Wähle einen geöffneten oder gespeicherten Filter für den ersten Zweig.',
-              'Choose an open or saved filter for the first branch.',
+              'Die leere Filterbank gibt das Eingangssignal unverändert aus. Wähle einen geöffneten oder gespeicherten Filter für den ersten Zweig.',
+              'The empty bank passes the input through unchanged. Choose an open or saved filter for the first branch.',
             )}
           </p>
         )}

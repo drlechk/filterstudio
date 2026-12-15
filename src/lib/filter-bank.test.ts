@@ -29,6 +29,16 @@ const mixed: Project = {
   },
 };
 describe('Digital designs and signal routing', () => {
+  it('represents an empty bank as a direct path independent of the Composer design', () => {
+    const direct = compileFilter(iir, true, rate);
+    expect(direct.paths).toEqual([]);
+    expect(direct.branchTransfers).toEqual([]);
+    for (const hz of [0, 1000, rate / 2]) expect(direct.transfer(hz)).toEqual({ re: 1, im: 0 });
+    const pass = processor(direct.model);
+    expect([1, 0, -0.5, 0.125].map(pass)).toEqual([1, 0, -0.5, 0.125]);
+    expect(magnitude(compileFilter(iir, false, rate).transfer(rate / 2))).toBeLessThan(0.01);
+  });
+
   for (const response of ['lowpass', 'highpass', 'bandpass', 'bandstop'] as const) {
     it('sets the IIR half-power edges for ' + response, () => {
       for (const order of [2, 6, 20]) {

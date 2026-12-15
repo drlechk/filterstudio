@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, AudioLines, ChevronDown, Power, X } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
-import type { Source } from './audio';
+import { constantValue, type Source } from './audio';
 import { SourceFields, useSourceNames, type LayerNames } from './Sources';
 
 export function QuickSources({ sources, rate, change, layerNames, onSimulator }: {
@@ -11,7 +11,7 @@ export function QuickSources({ sources, rate, change, layerNames, onSimulator }:
   layerNames: LayerNames;
   onSimulator?: () => void;
 }) {
-  const { t } = usePreferences();
+  const { t, number } = usePreferences();
   const names = useSourceNames();
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -22,7 +22,8 @@ export function QuickSources({ sources, rate, change, layerNames, onSimulator }:
   const label = t('Eingangssignal', 'Input signal');
   const summary = sources.length > 1
     ? t(`${sources.length} Quellen`, `${sources.length} sources`)
-    : source.enabled ? names[source.kind] : t('Aus', 'Off');
+    : !source.enabled ? t('Aus', 'Off')
+    : source.kind === 'constant' ? names.constant + ' · ' + number(constantValue(source), 7) : names[source.kind];
   function set(patch: Partial<Source>) {
     change(sources.map((s) => s === source ? { ...s, ...patch } : s));
   }

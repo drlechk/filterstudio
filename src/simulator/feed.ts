@@ -40,6 +40,7 @@ export type Snapshot = {
   sourceLabel: string;
   analysis: Transfer;
   rate: number;
+  hasConstant: boolean;
   transient: boolean;
   sweepReady: boolean;
   sourceKey: string;

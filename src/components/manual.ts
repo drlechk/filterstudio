@@ -274,6 +274,13 @@ export function manual(t: Translator): Chapter[] {
           ),
         ],
         [
+          t('Graph ausrichten und bearbeiten', 'Arrange and edit the graph'),
+          t(
+            'Beim Einfügen und Verschieben rasten die Bausteine im Punktraster ein. „Ausrichten“ ordnet den Signalweg von links nach rechts an und führt die Rückkopplungen außen herum. Ein Punkt kennzeichnet eine Verzweigung, ein kleiner Bogen eine Kreuzung ohne Verbindung. Wähle einen Baustein oder eine Leitung und klicke unter dem Graphen auf „Auswahl löschen“ oder drücke Entf. „Graph leeren“ behält nur Ein- und Ausgang. Über „Rückgängig“ kannst du die vorherige Anordnung wiederherstellen.',
+            'Blocks snap to the dot grid when added or moved. Straighten graph arranges the signal path from left to right and routes feedback around the blocks. A dot marks a branch. A small bridge marks a crossing without a connection. Select a block or wire and click Delete selection below the graph or press Delete. Clear graph keeps only the input and output. Use Undo to restore the previous layout.',
+          ),
+        ],
+        [
           t('LaTeX und PDF', 'LaTeX and PDF'),
           t(
             'Klicke in der kleinen IIR-Kaskade auf ein Rechteck, um die Stufe im Detail zu sehen. „Exportieren“ erstellt für IIR und FIR ein Vektor-PDF oder eine bearbeitbare TikZ-Datei für pdfLaTeX. Der Export enthält den angezeigten Entwurf samt Signalfluss, Betrag, Phase und allen Koeffizienten. Eine gültige Vorschau hat Vorrang vor der Live-Abstimmung. IIR zeigt jede Stufe mit Polen und Nullstellen, FIR die ideale Folge, das Fenster und die Impulsantwort.',
@@ -324,8 +331,8 @@ export function manual(t: Translator): Chapter[] {
         [
           t('Blöcke zusammenstellen', 'Assemble blocks'),
           t(
-            'Wähle einen geöffneten Entwurf oder lade gespeicherte Projekte mit Dateien laden. Erster Block legt einen Zweig an. Das + rechts im Zweig hängt den gewählten Filter in Reihe an. Mit Pfeilen verschiebst du Blöcke, mit × entfernst du sie. Duplizieren fügt rechts eine unabhängige Kopie mit der ursprünglichen Entwurfsfrequenz ein. Beim Verschieben behält jeder Block seine eigene Abstimmung. Für spätere Änderungen ersetze den Block.',
-            'Select an open design or use Load files for saved projects. First block creates a branch. The + on the right appends the chosen filter in series. Move blocks with the arrows and remove them with ×. Duplicate inserts an independent copy to the right at the original design frequency. Moving a block preserves its own tuning. Replace the block to use a revised design.',
+            'Eine leere Filterbank leitet das Eingangssignal ohne Filterung und Oversampling weiter. Das gilt auch beim Entfernen des letzten Blocks während der Wiedergabe. Wähle einen geöffneten Entwurf oder lade gespeicherte Projekte mit Dateien laden. Erster Block legt einen Zweig an. Das + rechts im Zweig hängt den gewählten Filter in Reihe an. Mit Pfeilen verschiebst du Blöcke, mit × entfernst du sie. Duplizieren fügt rechts eine unabhängige Kopie mit der ursprünglichen Entwurfsfrequenz ein. Beim Verschieben behält jeder Block seine eigene Abstimmung. Für spätere Änderungen ersetze den Block.',
+            'An empty filter bank passes the input through without filtering or oversampling. This also applies when you remove the last block during playback. Select an open design or use Load files for saved projects. First block creates a branch. The + on the right appends the chosen filter in series. Move blocks with the arrows and remove them with ×. Duplicate inserts an independent copy to the right at the original design frequency. Moving a block preserves its own tuning. Replace the block to use a revised design.',
           ),
         ],
         [
@@ -422,6 +429,20 @@ export function manual(t: Translator): Chapter[] {
           t(
             'Sinus testet eine Frequenz. Rechteck, Dreieck und Sägezahn enthalten Oberwellen. Weißes, rosa und braunes Rauschen verteilen Energie unterschiedlich über die Frequenz. Impuls und Sprung zeigen das Einschwingverhalten. Lineare und logarithmische Sweeps durchlaufen Start- und Endfrequenz in der eingestellten Zeit.',
             'Sine tests a single frequency. Square, triangle and sawtooth contain harmonics. White, pink and brown noise distribute energy differently across frequencies. Impulse and step reveal transients. Linear and logarithmic sweeps traverse the start and end frequencies over the selected duration.',
+          ),
+        ],
+        [
+          t('Konstante', 'Constant'),
+          t(
+            'Wähle „Konstante“ und stelle den Wert mit dem Regler von −1 bis +1 ein. Im Zahlenfeld kannst du auch größere Beträge eingeben. Die Konstante geht direkt in die Mischung ein. Addiere 0,1 für einen Gleichanteil oder multipliziere mit −1, um das Vorzeichen umzukehren. Mit „DC anzeigen“ siehst du im Spektrum auch 0 Hz.',
+            'Choose Constant and use the slider from −1 to +1. The number field also accepts larger magnitudes. The constant enters the mix directly. Add 0.1 for a DC offset or multiply by −1 to invert the signal. Use Show DC to include 0 Hz in the spectrum.',
+          ),
+        ],
+        [
+          t('Quellen und Layer einklappen', 'Collapse sources and layers'),
+          t(
+            'Über den Pfeil links im Kopf einer Quelle oder eines Layers klappst du die Einstellungen ein und aus. Die Wiedergabe läuft weiter. Bei Quellen siehst du Signalart und Werte, bei Layern die Zahl aktiver Quellen und die Mischung. Die Schalter der eingeklappten Quellen bleiben bedienbar.',
+            'Use the arrow to the left of a source or layer to collapse or expand its settings. Playback continues. Each source shows its signal type and values, and each layer shows the active source count and mix. You can still switch a collapsed source on or off.',
           ),
         ],
         [

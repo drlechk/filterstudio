@@ -65,6 +65,7 @@ export function Analyzer({
   initial,
   sweepReady,
   sourceKey,
+  hasConstant,
   transient,
 }: Props) {
   const { t, theme, language, number } = usePreferences();
@@ -221,6 +222,16 @@ export function Analyzer({
       return frequencyPosition(hz, span.min, span.max, log ? 'linear' : 'log');
     }));
     setLog(!log);
+  }
+  const showingDC = !config.removeDC && !log && low === 0;
+  function toggleDC() {
+    if (!showingDC && (log || low > 0)) {
+      // A DC bin needs a linear axis starting at zero. Keep marker frequencies.
+      setMarkers(markers.map(x => frequency(plot, x) / max));
+      setLog(false);
+      setMin(0);
+    }
+    fft({ removeDC: showingDC });
   }
   function changeLevels(next: FrequencySpan | null) {
     const span = next ?? levelDomains[mode];
@@ -484,6 +495,12 @@ export function Analyzer({
                 <button aria-pressed={log} onClick={changeFrequencyScale}>
                   Log Hz
                 </button>
+                {hasConstant && !sweep && (
+                  <button className="sim-dc" aria-pressed={showingDC} onClick={toggleDC}
+                    title={t('Gleichanteil bei 0 Hz anzeigen oder entfernen', 'Show or remove the DC component at 0 Hz')}>
+                    {t('DC anzeigen', 'Show DC')}
+                  </button>
+                )}
                 <button aria-pressed={linear} onClick={() => setLinear(!linear)}>
                   {linear ? 'FS' : 'dBFS'}
                 </button>

@@ -10,6 +10,7 @@ import { formatEngineering } from '../lib/network';
 import { factors, type Factor } from './oversampling';
 import {
   canListen,
+  constantValue,
   external,
   groupSignals,
   kinds,
@@ -175,6 +176,7 @@ export function useSourceNames(): Record<Kind, string> {
     brown: t('Braunes Rauschen', 'Brown noise'),
     impulse: t('Impuls', 'Impulse'),
     step: t('Sprung', 'Step'),
+    constant: t('Konstante', 'Constant'),
     file: t('Audiodatei', 'Audio file'),
     stream: 'MP3 / AAC Stream',
     mic: t('Mikrofon', 'Microphone'),
@@ -212,6 +214,18 @@ export function SourceFields({ source: s, rate, set, children }: {
           </option>
         ))}
       </select>
+      {s.kind === 'constant' && <>
+        <div className="sim-row">
+          {t('Wert', 'Value')}
+          <PositiveInput value={constantValue(s)} label={title + ' · ' + t('Wert', 'Value')}
+            unit="" min={-1e15} onChange={constant => set({ constant })} />
+        </div>
+        <input type="range" min={-1} max={1} step={0.001} value={constantValue(s)}
+          aria-label={title + ' · ' + t('Konstante von −1 bis +1', 'Constant from −1 to +1')}
+          onChange={event => set({ constant: +event.target.value })} />
+        <small>{t('Der Wert geht direkt in die Mischung ein. Für Werte außerhalb von ±1 das Zahlenfeld verwenden.',
+          'The value enters the mix directly. Use the number field for values outside ±1.')}</small>
+      </>}
       {(tonal(s.kind) || sweep(s.kind)) && (
         <>
           <div className="sim-row">
@@ -279,7 +293,7 @@ export function SourceFields({ source: s, rate, set, children }: {
       )}
       {s.kind === 'stream' && <RadioPicker source={s} title={title} set={set} />}
       {children}
-      <div className="sim-source-level">
+      {s.kind !== 'constant' && <div className="sim-source-level">
         <label className="sim-row">
           {t('Pegel', 'Level')}
           <input
@@ -294,16 +308,17 @@ export function SourceFields({ source: s, rate, set, children }: {
         </label>
         <LevelField label={levelLabel} unit="%" value={s.level} set={(level) => set({ level })} />
         <LevelField label={levelLabel} unit="dB" value={s.level} set={(level) => set({ level })} />
-      </div>
+      </div>}
     </>
   );
 }
 
-export function OversamplingControl({ factor, change, rate, filterRate }: {
+export function OversamplingControl({ factor, change, rate, filterRate, paused }: {
   factor: Factor;
   change: (factor: Factor) => void;
   rate: number;
   filterRate?: number;
+  paused?: boolean;
 }) {
   const { t, language } = usePreferences();
   const hz = (value: number) => formatEngineering(value, 'Hz', 6, language);
@@ -315,7 +330,8 @@ export function OversamplingControl({ factor, change, rate, filterRate }: {
           {factors.map(n => <option key={n} value={n}>{n === 1 ? t('Aus', 'Off') : n + '×'}</option>)}
         </select>
       </label>
-      {filterRate && filterRate !== rate && (
+      {paused && factor > 1 && <small>{t('Pausiert, bis ein Block eingefügt wird.', 'Paused until a block is added.')}</small>}
+      {!paused && filterRate && filterRate !== rate && (
         <div className="sim-rates" aria-live="polite">
           <small>{t('Eingang', 'Input')}<strong>{hz(rate)}</strong></small>
           <span>↑</span>
@@ -326,6 +342,19 @@ export function OversamplingControl({ factor, change, rate, filterRate }: {
       )}
     </div>
   );
+}
+
+function sourceDetails(source: Source, language: string, number: (n: number, digits: number) => string) {
+  const hz = (f: number) => formatEngineering(f, 'Hz', 5, language);
+  const { kind, frequency, seconds, level, url } = source;
+  if (kind === 'constant') return number(constantValue(source), 7);
+  const detail = sweep(kind) ? `${hz(frequency)} → ${hz(source.end)} · ${number(seconds, 5)} s`
+    : tonal(kind) ? hz(frequency)
+    : kind === 'step' || kind === 'impulse' ? number(seconds, 5) + ' s'
+    : kind === 'file' ? source.file?.name
+    : kind === 'stream' ? source.stationName || stations.find(item => item.url === url)?.name || (URL.canParse(url) && new URL(url).hostname)
+    : '';
+  return [detail, number(level * 100, 5) + ' %'].filter(Boolean).join(' · ');
 }
 
 export function Sources({
@@ -347,7 +376,31 @@ export function Sources({
   rate: number;
   change: (next: Source[]) => void;
 }) {
-  const { t } = usePreferences();
+  const { t, number, language } = usePreferences();
+  const names = useSourceNames();
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  // IDs survive reordering, but the mixer can reuse the highest deleted ID.
+  useEffect(() => {
+    if (!collapsed.size) return;
+    const present = new Set(sources.flatMap(s => ['s' + s.id, 'l' + s.layer]));
+    setCollapsed(previous => [...previous].every(key => present.has(key))
+      ? previous : new Set([...previous].filter(key => present.has(key))));
+  }, [sources, collapsed.size]);
+  function foldControl(key: string, name: string) {
+    const folded = collapsed.has(key);
+    const label = name + ' · ' + (folded ? t('Ausklappen', 'Expand') : t('Einklappen', 'Collapse'));
+    return {
+      'aria-label': label,
+      'aria-expanded': !folded,
+      title: label,
+      onClick: () => setCollapsed(previous => {
+        const next = new Set(previous);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+      }),
+    };
+  }
   const layerName = (id: number) => layerNames[id]?.trim() || 'Layer ' + id;
   const layers = [...new Set(sources.map((s) => s.layer))];
   const nextId = Math.max(...sources.map((s) => s.id)) + 1;
@@ -378,6 +431,9 @@ export function Sources({
         const members = sources.filter((s) => s.layer === layer);
         const first = sources.indexOf(members[0]);
         const name = layerName(layer);
+        const layerKey = 'l' + layer;
+        const folded = collapsed.has(layerKey);
+        const enabled = members.filter(s => s.enabled);
         function moveLayerUp() {
           const previous = sources.filter((s) => s.layer === layers[group - 1]);
           const next = sources.slice();
@@ -395,51 +451,63 @@ export function Sources({
           change(next);
         }
         return (
-          <div key={layer} className="sim-layer">
+          <div key={layer} className="sim-layer" data-folded={folded}>
             <div className="sim-row sim-layer-head">
-              <label className="sim-layer-name">
-                <Layers size={14} />
-                <input
-                  aria-label={t('Name von Layer ', 'Name of layer ') + layer}
-                  placeholder={'Layer ' + layer}
-                  title={name}
-                  maxLength={60}
-                  value={layerNames[layer] ?? name}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onChange={(e) => renameLayer(layer, e.target.value)}
-                  onBlur={(e) => {
-                    if (e.target.value !== name) renameLayer(layer, name);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.currentTarget.blur();
-                  }}
-                />
-                <Pencil size={12} />
-              </label>
-              {group > 0 && (
-                <button
-                  className="sim-move"
-                  aria-label={name + ' · ' + t('Nach oben', 'Move up')}
-                  onClick={moveLayerUp}
-                >
-                  <ArrowUp size={14} />
-                </button>
-              )}
-              {group > 0 && (
-                <Operator
-                  name={name}
-                  value={members[0].layerOp}
-                  set={(layerOp) => change(sources.map((s) => (s.layer === layer ? { ...s, layerOp } : s)))}
-                />
-              )}
+              <button type="button" className="sim-fold" {...foldControl(layerKey, name)}>
+                <ChevronDown size={16} />
+                {folded && <span>
+                  <strong>{group > 0 && members[0].layerOp + ' '}{name}</strong>
+                  <small>{enabled.length}/{members.length} {t('aktiv', 'active')} · {expression(members)}</small>
+                </span>}
+              </button>
+              {!folded && <>
+                <label className="sim-layer-name">
+                  <Layers size={14} />
+                  <input
+                    aria-label={t('Name von Layer ', 'Name of layer ') + layer}
+                    placeholder={'Layer ' + layer}
+                    title={name}
+                    maxLength={60}
+                    value={layerNames[layer] ?? name}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => renameLayer(layer, e.target.value)}
+                    onBlur={(e) => {
+                      if (e.target.value !== name) renameLayer(layer, name);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur();
+                    }}
+                  />
+                  <Pencil size={12} />
+                </label>
+                {group > 0 && (
+                  <button
+                    className="sim-move"
+                    aria-label={name + ' · ' + t('Nach oben', 'Move up')}
+                    onClick={moveLayerUp}
+                  >
+                    <ArrowUp size={14} />
+                  </button>
+                )}
+                {group > 0 && (
+                  <Operator
+                    name={name}
+                    value={members[0].layerOp}
+                    set={(layerOp) => change(sources.map((s) => (s.layer === layer ? { ...s, layerOp } : s)))}
+                  />
+                )}
+              </>}
             </div>
             <div className="sim-layer-items">
               {members.map((s, index) => {
                 const title = t('Quelle ', 'Source ') + s.id;
+                const sourceKey = 's' + s.id;
+                const compact = collapsed.has(sourceKey);
+                const details = compact ? sourceDetails(s, language, number) : '';
                 const set = (patch: Partial<Source>) => change(sources.map((x) => (x === s ? { ...x, ...patch } : x)));
                 return (
-                  <section key={s.id} aria-label={title}>
-                    {index > 0 && (
+                  <section key={s.id} aria-label={title} data-folded={compact}>
+                    {!compact && index > 0 && (
                       <div className="sim-row">
                         <Operator name={title} value={s.op} set={(op) => set({ op })} />
                         <button
@@ -451,10 +519,14 @@ export function Sources({
                         </button>
                       </div>
                     )}
-                    <div className="sim-row">
-                      <strong>
-                        S{s.id} · {title}
-                      </strong>
+                    <div className="sim-row sim-source-head">
+                      <button type="button" className="sim-fold" {...foldControl(sourceKey, title)}>
+                        <ChevronDown size={16} />
+                        <span>
+                          <strong>{compact && index > 0 && s.op + ' '}S{s.id} · {compact ? names[s.kind] : title}</strong>
+                          {compact && <small title={details}>{details}</small>}
+                        </span>
+                      </button>
                       <button
                         className="sim-switch"
                         aria-label={title}

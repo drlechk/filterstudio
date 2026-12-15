@@ -491,9 +491,9 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const analogVisible = mode === "composer" && !project.digital;
   const graph = useMemo(() => project.playground ?? example("fir", project.digital?.sampleRate),
     [project.playground, project.digital?.sampleRate]);
-  const bankVisible = building || (simulating && runTarget === "bank" && !!project.bank);
+  const bankVisible = building || (simulating && runTarget === "bank");
   const playground = mode === "playground" || (simulating && runTarget === "playground");
-  const requestedTarget = playground ? "playground" : bankVisible && project.bank ? "bank" : "filter";
+  const requestedTarget = playground ? "playground" : bankVisible ? "bank" : "filter";
   function openComposer() {
     setMode?.(playground || (building && playingTarget === "playground") ? "playground" : "composer");
   }

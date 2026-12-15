@@ -29,7 +29,7 @@ export function PositiveInput({
   }, [value, language, number]);
   const commit = () => {
     if (!draftChanged.current) return;
-    const n = Number(draft.replace(",", "."));
+    const n = Number(draft.replace(",", ".").replace("−", "-"));
     if (Number.isFinite(n) && n >= min && n <= max) {
       setInvalid(false);
       draftChanged.current = false;
@@ -44,7 +44,7 @@ export function PositiveInput({
         aria-label={label}
         aria-invalid={invalid}
         type="text"
-        inputMode="decimal"
+        inputMode={min < 0 ? "text" : "decimal"}
         value={draft}
         onChange={(e) => {
           draftChanged.current = true;

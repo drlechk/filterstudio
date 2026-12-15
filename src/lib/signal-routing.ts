@@ -32,7 +32,7 @@ class Heap {
   get length() { return this.items.length; }
 }
 
-export type RoutingOptions = { boundaryLead?: number; bendPenalty?: number; trackSpacing?: number };
+export type RoutingOptions = { boundaryLead?: number; terminalLead?: number; bendPenalty?: number; crossingPenalty?: number; trackSpacing?: number };
 export function routeSignalWires(width: number, height: number, obstacles: Rect[], requests: WireRequest[], step = 20, topPadding = 40, options: RoutingOptions = {}): RoutedWire[] {
   const columns = Math.round(width / step) + 1, rows = Math.round(height / step) + 1, size = columns * rows;
   const cell = (p: Point) => Math.round(p.y / step) * columns + Math.round(p.x / step);
@@ -48,7 +48,8 @@ export function routeSignalWires(width: number, height: number, obstacles: Rect[
     const d = delta[direction], distance = (other.x - p.x) * d.x + (other.y - p.y) * d.y;
     const aligned = d.x ? p.y === other.y : p.x === other.x;
     const maxLength = aligned && distance > 0 ? Math.max(1, Math.round(distance / step) - 1) : Infinity;
-    const length = boundary ? Math.min(maxLength, Math.max(1, Math.round((options.boundaryLead ?? step) / step))) : 1;
+    const leadLength = boundary ? options.boundaryLead : options.terminalLead;
+    const length = Math.min(maxLength, Math.max(1, Math.round((leadLength ?? step) / step)));
     return Array.from({ length: length + 1 }, (_, i) => cell({ x: p.x + i * step * d.x, y: p.y + i * step * d.y }));
   };
   requests.forEach(r => [[r.start, r.startDirection, r.end], [r.end, r.endDirection, r.start]].forEach(([pointValue, directionValue, other]) => {
@@ -102,7 +103,7 @@ export function routeSignalWires(width: number, height: number, obstacles: Rect[
         if (crossing && axis !== move.axis) continue;
         const nextState = next * 3 + move.axis;
         const cost = distance[state] + (used === request.net ? .25 : 1) + (axis !== move.axis ? options.bendPenalty ?? .8 : 0)
-          + (crossing ? 4 : 0) + proximityCost(next, request.net, move.axis);
+          + (crossing ? options.crossingPenalty ?? 4 : 0) + proximityCost(next, request.net, move.axis);
         if (cost >= distance[nextState]) continue;
         distance[nextState] = cost; previous[nextState] = state;
         const endPoint = point(endLead), heuristic = (Math.abs(nx * step - endPoint.x) + Math.abs(ny * step - endPoint.y)) / step * .25;

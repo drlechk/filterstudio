@@ -17,6 +17,7 @@ export const kinds = [
   'log',
   'impulse',
   'step',
+  'constant',
   'file',
   'stream',
   'mic',
@@ -31,11 +32,13 @@ export type Signal = {
   kind: Kind;
   enabled: boolean;
   level: number;
+  constant?: number;
   frequency: number;
   end: number;
   seconds: number;
 };
 export type Source = Signal & { file?: File; url: string; stationName?: string };
+export const constantValue = (s: Signal) => s.constant ?? 0.5;
 export const external = (kind: Kind) => kind === 'file' || kind === 'stream' || kind === 'mic';
 export const sweep = (kind: Kind) => kind === 'linear' || kind === 'log';
 export const tonal = (kind: Kind) => ['sine', 'triangle', 'square', 'saw'].includes(kind);
@@ -50,6 +53,7 @@ export function generator(rate: number) {
   let sum = 0;
   const noise = () => Math.random() * 2 - 1;
   return (s: Signal) => {
+    if (s.kind === 'constant') return constantValue(s);
     const n = index++;
     if (s.kind === 'white') return noise();
     if (s.kind === 'brown') return (brown = brown * 0.995 + noise() * 0.05);
@@ -109,11 +113,16 @@ export const frame = (size: number): Frame => Array.from({ length: 4 }, () => ne
 /** Identical WDF and generator paths for the stopped preview and the AudioWorklet. */
 export function audioEngine({ model, signals, factor = 1 }: AudioSetup) {
   const rate = model.sampleRate / factor;
-  const stereo = (filter: FilterModel, multiple: Factor) => ({
-    left: oversample(processor(filter), multiple),
-    right: oversample(processor(filter), multiple),
-    delay: conversionDelay(multiple),
-  });
+  const stereo = (filter: FilterModel, multiple: Factor) => {
+    // An empty bank is an unfiltered wire. Keep the requested factor for
+    // the first block, but add no resampling delay or coloration here.
+    const n = 'emptyBank' in filter ? 1 : multiple;
+    return {
+      left: oversample(processor(filter), n),
+      right: oversample(processor(filter), n),
+      delay: conversionDelay(n),
+    };
+  };
   let filters = stereo(model, factor);
   let previous: typeof filters | undefined;
   let pending: typeof filters | undefined;
@@ -165,7 +174,9 @@ export function audioEngine({ model, signals, factor = 1 }: AudioSetup) {
               x = (input?.[0]?.[i] ?? 0) * s.level;
               y = ((input?.[1] ?? input?.[0])?.[i] ?? 0) * s.level;
             } else {
-              x = y = generators[k](s) * s.level;
+              // A signed constant is the operand itself, independent of the
+              // level remembered for tones and external media.
+              x = y = generators[k](s) * (s.kind === 'constant' ? 1 : s.level);
             }
             layerL = j ? combine(layerL, x, s.op) : x;
             layerR = j ? combine(layerR, y, s.op) : y;

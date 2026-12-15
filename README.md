@@ -298,13 +298,15 @@ Select a stage in the miniature IIR cascade to inspect its transposed direct for
 
 Open **Digital Playground** below the filter selector to experiment with signal-flow graphs. Start with a moving average, a feedback smoother or an empty canvas. Drop a block or click its name, then connect a right output to a left input. Multipliers and dividers use editable constants. Subtractors subtract their lower input. Feedback requires a delay. The analyzer follows the output path through up to 32 active delays and computes H(z), finite poles and zeros, frequency response and the first 128 impulse samples. Project JSON preserves unfinished graphs.
 
+Blocks snap to the same grid as the analog circuit editor. **Straighten graph** arranges the signal path from left to right and routes feedback around the blocks. Dots show junctions and bridges indicate crossings without a connection. Select a block or wire and press **Delete** or click **Delete selection** below the canvas. **Clear graph** keeps the input, output and sample rate. Use **Undo** to restore the previous graph.
+
 Choose a source in the Playground toolbar and press **Start** to run the graph in stereo. Open **Simulator** for the same live session, meters, analyzer and oversampling controls. The **Simulate** selector switches between Digital Playground, the Composer filter and an available filter bank. Each delay represents one sample at the internal filter rate. Valid edits take effect live. If a connection is missing or feedback becomes unstable, playback keeps the last valid graph until you fix the problem or press **Stop**.
 
 ### Live tuning
 
 Composer and Simulator share the same playback controls, including mute and volume. Simulator also offers sample rate, monitoring and filter bank selection. Turn on **Live tuning** in either view. Choose **Logarithmic** (default) for equal frequency ratios or **Linear** for equal steps in hertz beside the slider. Switching scales keeps the current frequency and playback unchanged. Move the slider or enter an exact frequency while listening or watching the analyzer. Low-pass and high-pass filters use the cutoff, band-pass and band-stop filters use the center.
 
-When a bank exists, **Filter bank · Live** or **Composer · Live** identifies the active playback target. **Preview** means playback is stopped. Opening the bank keeps the current source running. Click a block card to switch to the bank and adjust that block, or choose **Filter block** in Simulator with the bank selected.
+When a bank exists, **Filter bank · Live** or **Composer · Live** identifies the active playback target. **Preview** means playback is stopped. Opening the bank keeps the current source running. An empty bank passes both input channels through unchanged, including when you remove its last block. Oversampling resumes when you add a block. Click a block card to switch to the bank and adjust that block, or choose **Filter block** in Simulator with the bank selected.
 
 Each block retains its live frequency when you select another block or move it within a branch. **Duplicate** inserts an independent copy at the original design frequency. The branch and total response plots follow the combined adjustments. The reset arrow restores the selected block. **Reset all** or switching tuning off restores the entire bank. These adjustments leave the project, tolerance mask and undo history unchanged.
 
@@ -341,7 +343,9 @@ In Composer, click the source next to **Start** or **Stop** to change the signal
 
 During playback the new signal or station plays automatically. For a local file, choose the file first. Press Enter or leave the field to confirm a custom stream URL. **Stop** cancels a pending switch.
 
-- Rename layers in their headers. Each source level is editable both as a percentage and in amplitude dB, with 100% equal to 0 dB.
+- Collapse individual sources or whole layers with the arrow in each header. Source summaries show signal settings. Layer summaries show the active count and mix. Collapsing controls leaves playback unchanged.
+- Choose **Constant** for a signed value on both channels. The slider covers −1 to +1 and the number field accepts larger values. The value enters the mix directly. For example, add 0.1 for a DC offset or multiply by −1 to invert a signal. **Show DC** includes 0 Hz in the spectrum.
+- Rename layers in their headers. For other source types, edit the level as a percentage or in amplitude dB, with 100% equal to 0 dB.
 - **Add source** adds an operand to the layer. **Add layer** starts a new group. Choose +, − or × between operands. The mixer evaluates each layer from top to bottom and combines the layer results in the same order. For example, place S1 and S2 in Layer 1 with × and add Layer 2 with S3 to obtain (S1 × S2) + S3.
 - Use the arrows to reorder sources or layers. With multiple layers the assignment menu moves a source between them. The mixer skips disabled sources and empty layers. The first enabled operand sets the starting value at each level. Watch the expression and stereo RMS meters. Lower source levels if the mix clips.
 - Choose sine, triangle, square, sawtooth, white/pink/brown noise, a repeating linear or logarithmic sweep, impulse or step. A stopped generator mix has an 8192-sample preview. Press **Start** for continuous data and longer analysis windows.
