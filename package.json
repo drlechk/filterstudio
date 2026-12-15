@@ -13,6 +13,7 @@
     "dev": "vite --host 127.0.0.1",
     "dev:server": "tsx watch server/http.ts",
     "build": "npm run build:server && tsc -b && vite build",
+    "build:pages": "npm run build -- --base=/filterstudio/ --manifest && node scripts/prerender-pages.mjs",
     "build:standalone": "npm run acknowledgements:check && tsc -b && node scripts/build-standalone.mjs",
     "build:client": "tsc -b && vite build",
     "build:server": "tsc -p tsconfig.server.json && node scripts/build-server.mjs",

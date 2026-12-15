@@ -54,7 +54,8 @@ const darkPreference = () =>
   typeof window !== "undefined" && typeof window.matchMedia === "function"
     ? window.matchMedia("(prefers-color-scheme: dark)")
     : undefined;
-const landing = () => typeof document !== "undefined" && document.documentElement.dataset.page === "landing";
+// The only server-rendered view is the GitHub Pages landing page.
+const landing = () => typeof document === "undefined" || document.documentElement.dataset.page === "landing";
 const initialPreferences = () => {
   const values = loadPreferences(storage(), landing() || !!darkPreference()?.matches);
   // Only used for a handoff when the browser denied preference storage.
