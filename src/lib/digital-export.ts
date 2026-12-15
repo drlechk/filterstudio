@@ -7,6 +7,7 @@ import { frequencyLatex, plotLatex, type ExportPlot } from './export-plots';
 import { frequencyAt, frequencyPosition, frequencyTicks, linearTicks, type FrequencyScale, type MagnitudeScale } from './plot-scales';
 import { phaseValues, validPhase, phaseAxis, type PhaseMode } from './phase';
 import { toleranceRegions } from './tolerance';
+import type { Complex } from './network';
 import type { DigitalDesign } from './types';
 
 export type DigitalExport = {
@@ -174,20 +175,33 @@ function responsePages(source: DigitalExport, model: DigitalModel, t: Translate)
   const samples = [...new Set([...frequencies,...extras])].sort((a,b) => a-b);
   const response = samples.map(f => digitalResponse(model, 2*Math.PI*f/d.sampleRate));
   if (response.some(v => !Number.isFinite(v.re) || !Number.isFinite(v.im))) throw Error('Invalid digital response');
+  return responseSheets({ samples, response, min, max, frequencyScale, phaseMode, magnitudeScale,
+    markers, design: d }, t);
+}
+
+type ResponseOptions = {
+  samples: number[]; response: Complex[]; min: number; max: number;
+  frequencyScale: FrequencyScale; magnitudeScale: MagnitudeScale; phaseMode: PhaseMode;
+  markers?: number[]; design?: DigitalDesign; bounds?: { lower: number; upper: number };
+};
+
+export function responseSheets({ samples, response, min, max, frequencyScale, phaseMode, magnitudeScale,
+  markers = [], design, bounds }: ResponseOptions, t: Translate) {
+  const spec = design?.tolerance;
   const db = magnitudeScale === 'db';
   const gain = response.map(v => Math.hypot(v.re,v.im)).map(v => db ? 20*Math.log10(v) : v);
   const phases = phaseValues(response.map(validPhase),phaseMode);
   const x = (f: number) => 76+610*frequencyPosition(f,min,max,frequencyScale);
   return [false,true].map(phase => {
     const { page, label, path } = sheet(phase ? t('Phasengang','Phase response') : t('Betragsfrequenzgang','Magnitude response'));
-    const lower = db ? Math.floor(Math.min(...gain.filter(Number.isFinite),-20,-(spec?.stopbandLoss ?? 0)-10)/10)*10 : 0;
-    const upper = Math.max(...gain,db ? 0 : 1)+(db ? 3 : .04);
+    const lower = bounds?.lower ?? (db ? Math.floor(Math.min(...gain.filter(Number.isFinite),-20,-(spec?.stopbandLoss ?? 0)-10)/10)*10 : 0);
+    const upper = bounds?.upper ?? (Math.max(...gain,db ? 0 : 1)+(db ? 3 : .04));
     const axis = phase ? phaseAxis(phases,phaseMode) : { lower,upper,ticks:linearTicks(lower,upper,6) };
     const y = (v: number) => 80+260*(axis.upper-v)/(axis.upper-axis.lower);
     label(76,60,phase ? '\\arg H(e^{j\\omega})\\,/\\,{}^\\circ' : db ? '20\\log_{10}|H(e^{j\\omega})|\\,/\\,\\mathrm{dB}' : '|H(e^{j\\omega})|',10,'west');
-    if (spec && !phase) {
+    if (design && spec && !phase) {
       label(685,60,tex`\text{${t('Schattiert ist der unzulässige Bereich','Shading marks the forbidden region')}}`,10,'east');
-      for (const [key,ranges] of Object.entries(toleranceRegions(spec,0,d.sampleRate/2))) {
+      for (const [key,ranges] of Object.entries(toleranceRegions(spec,0,design.sampleRate/2))) {
         const pass = key === 'passband', loss = pass ? spec.passbandLoss : spec.stopbandLoss;
         const edge = y(db ? -loss : 10**(-loss/20));
         for (const [a,b] of ranges) {
@@ -216,10 +230,10 @@ function responsePages(source: DigitalExport, model: DigitalModel, t: Translate)
       segment = [];
     }
     values.forEach((v,i) => {
-      if (v === null) return flush();
+      if (v === null || Number.isNaN(v) || v === Infinity) return flush();
       const last = values[i-1];
       if (phase && phaseMode === 'wrapped' && last != null && Math.abs(last-v)>180) flush();
-      segment.push([x(samples[i]),y(v === -Infinity ? lower : v)]);
+      segment.push([x(samples[i]),y(Math.max(axis.lower, Math.min(axis.upper, v)))]);
       if (segment.length === 400) {
         const end = segment[399];
         flush();

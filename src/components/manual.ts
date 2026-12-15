@@ -281,6 +281,13 @@ export function manual(t: Translator): Chapter[] {
           ),
         ],
         [
+          t('PDF im Digital Playground', 'Digital Playground PDF'),
+          t(
+            '„Exportieren“ → „PDF exportieren“ speichert den Signalflussgraphen als Vektorgrafik. Bei einem vollständigen Signalweg enthält das PDF auch H(z), Betrag und Phase mit den gewählten Achsen, Impulsantwort, Pole, Nullstellen und Koeffizienten. Bei einem unvollständigen Graphen steht der Prüfhinweis unter der Zeichnung.',
+            'Choose Export → Export PDF to save the signal-flow graph as a vector drawing. A complete signal path also includes H(z), magnitude and phase with the selected scales, impulse response, poles, zeros and coefficients. For an incomplete graph, the report shows the diagnostic below the drawing.',
+          ),
+        ],
+        [
           t('LaTeX und PDF', 'LaTeX and PDF'),
           t(
             'Klicke in der kleinen IIR-Kaskade auf ein Rechteck, um die Stufe im Detail zu sehen. „Exportieren“ erstellt für IIR und FIR ein Vektor-PDF oder eine bearbeitbare TikZ-Datei für pdfLaTeX. Der Export enthält den angezeigten Entwurf samt Signalfluss, Betrag, Phase und allen Koeffizienten. Eine gültige Vorschau hat Vorrang vor der Live-Abstimmung. IIR zeigt jede Stufe mit Polen und Nullstellen, FIR die ideale Folge, das Fenster und die Impulsantwort.',

@@ -10,7 +10,7 @@ import {
 } from "../lib/network";
 
 import { usePreferences } from "../lib/preferences";
-import { frequencyAt, frequencyPosition, frequencyTicks, lossRange } from "../lib/plot-scales";
+import { frequencyAt, frequencyPosition, frequencyTicks, lossRange, signalLimits } from "../lib/plot-scales";
 import { PlotScaleControls, type PlotScaleProps } from "./PlotScaleControls";
 
 type Key = "s21" | "s11" | "s12" | "s22";
@@ -116,9 +116,7 @@ export function ResponsePlot({
   const value = (i: number, key: Key) =>
     mode === "phase" ? phases[key][i] ?? NaN
       : magnitudeScale === "db" ? decibels(data[i][key], selectedRange ? -160 : -dbRange) : magnitude(data[i][key]);
-  const peak = signal ? Math.max(1, ...data.map(d => magnitude(d.s21)).filter(Number.isFinite)) : 1;
-  const top = peak > 1.00001 ? Math.ceil(20*Math.log10(peak)) : 0;
-  const linearTop = top ? Math.ceil(peak * 10) / 10 : 1;
+  const { top, linearTop } = signalLimits(signal ? data.map(d => magnitude(d.s21)) : []);
   const y = (v: number) =>
     margin.top +
     (mode === "magnitude"

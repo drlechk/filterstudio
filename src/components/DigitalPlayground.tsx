@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useImperativeHandle, type Ref, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Background, BackgroundVariant, BaseEdge, ConnectionLineType, Controls, getSmoothStepPath, Handle, Position, ReactFlow, ReactFlowProvider, type Edge, type EdgeProps,
   useReactFlow, type Node, type NodeProps, type XYPosition } from '@xyflow/react';
 import { AlignHorizontalDistributeCenter, GripVertical, Redo2, Trash2, Undo2 } from 'lucide-react';
@@ -8,7 +8,8 @@ import { CIRCUIT_GRID, CIRCUIT_SNAP_GRID } from '../lib/circuit-layout';
 import { blockHeight, blockWidth, drawRoutes, freePosition, portY, removeBlock, routeGraph, straightenGraph, wireId,
   type WireDrawing } from '../lib/playground-layout';
 import { analyzeGraph, graphError } from '../lib/playground-analysis';
-import { sum } from '../lib/digital-formulas';
+import { graphTransfer } from '../lib/digital-formulas';
+import type { PlaygroundScales } from '../lib/playground-export';
 import { signalAnalysis } from '../lib/filter-bank';
 import { downloadFile } from '../lib/project';
 import type { FrequencyScale, MagnitudeScale } from '../lib/plot-scales';
@@ -63,9 +64,9 @@ function Wire(props: EdgeProps<GraphEdge>) {
 const edgeTypes = { wire: Wire };
 const fitOptions = { padding: .18, maxZoom: 1.3, minZoom: .005 };
 const dragType = 'application/filterstudio-operator';
-type Props = { graph: Graph; change: (g: Graph) => void; selector: ReactNode; undo?: () => void; redo?: () => void };
+type Props = { scalesRef: Ref<PlaygroundScales>; graph: Graph; change: (g: Graph) => void; selector: ReactNode; undo?: () => void; redo?: () => void };
 
-function GraphEditor({ graph, change, selector, undo, redo }: Props) {
+function GraphEditor({ scalesRef, graph, change, selector, undo, redo }: Props) {
   const { t, theme } = usePreferences();
   const { screenToFlowPosition, fitView } = useReactFlow();
   const names = useNames();
@@ -261,7 +262,7 @@ function GraphEditor({ graph, change, selector, undo, redo }: Props) {
         </div>
       </section>
       {result.data ? <>
-        <Results data={result.data} rate={graph.rate} />
+        <Results scalesRef={scalesRef} data={result.data} rate={graph.rate} />
         <RootDiagram custom roots={[result.data]} />
       </> : <aside className="lab-help" role="status">
         <h3>{t('Signalweg prüfen', 'Check the signal path')}</h3>
@@ -275,7 +276,7 @@ function GraphEditor({ graph, change, selector, undo, redo }: Props) {
   </main>;
 }
 
-function Results({ data, rate }: { data: ReturnType<typeof analyzeGraph>; rate: number }) {
+function Results({ data, rate, scalesRef }: Pick<Props, 'scalesRef'> & { data: ReturnType<typeof analyzeGraph>; rate: number }) {
   const { t } = usePreferences();
   const [index, select] = useState(0);
   const [mode, setMode] = useState<'magnitude' | 'phase'>('magnitude');
@@ -284,11 +285,12 @@ function Results({ data, rate }: { data: ReturnType<typeof analyzeGraph>; rate: 
   const [phaseMode, onPhaseModeChange] = useState<PhaseMode>('unwrapped');
   const [dbRange, onDbRangeChange] = useState(0);
   const analysis = useMemo(() => signalAnalysis(data.transfer), [data]);
-  const powers = data.den.map((_, i) => i ? `z^{-${i}}` : '');
+  useImperativeHandle(scalesRef, () => ({ frequencyScale, magnitudeScale, phaseMode, dbRange }),
+    [frequencyScale, magnitudeScale, phaseMode, dbRange]);
   return <section className="results-panel digital-details">
     <div>
         <MathView title={t('Übertragungsfunktion', 'Transfer function')}
-          latex={`H(z)=\\frac{${sum(data.num, powers)}}{${sum(data.den, powers)}}`} />
+          latex={graphTransfer(data)} />
         <div className="detail-caption">
           <h3>{t('Frequenzgang', 'Frequency response')}</h3>
           <div className="segmented">

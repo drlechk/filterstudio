@@ -72,6 +72,13 @@ export function lossRange(losses: readonly (number | null)[], minimumUpper = 20)
   return { maximum, minimum };
 }
 
+/** Keep gain above unity visible in both the interactive plot and vector report. */
+export function signalLimits(amplitudes: number[]) {
+  const peak = Math.max(1, ...amplitudes.filter(Number.isFinite));
+  const top = peak > 1.00001 ? Math.ceil(20 * Math.log10(peak)) : 0;
+  return { top, linearTop: top ? Math.ceil(peak * 10) / 10 : 1 };
+}
+
 export const zoomSteps = 100000;
 export type FrequencySpan = { min: number; max: number };
 

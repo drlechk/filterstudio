@@ -1,5 +1,6 @@
 import type { SimulationTarget } from "./simulator/Simulator";
 import { example } from "./lib/playground";
+import type { PlaygroundScales } from "./lib/playground-export";
 import type { DigitalExport } from "./lib/digital-export";
 import { ScreenshotButton } from './components/ScreenshotButton';
 import { CauerVariantControl } from "./components/CauerVariantControl";
@@ -555,6 +556,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const [fitKey, setFitKey] = useState(0);
   const [toast, setToast] = useState("");
   const [showExport, setShowExport] = useState(false);
+  const playgroundScales = useRef<PlaygroundScales | null>(null);
   const digitalExportRef = useRef<DigitalExport | null>(null);
   const [exportingReport, setExportingReport] = useState(false);
   const [showCircuitExport, setShowCircuitExport] = useState(false);
@@ -1016,13 +1018,19 @@ const FilterWorkspace = memo(function FilterWorkspace({
   async function exportReport(format: "tex" | "pdf") {
     setShowExport(false);
     const source = simulating && project.digital ? { design: tunedBlock?.digital ?? project.digital } : digitalExportRef.current;
-    if (project.digital ? !source : !analysis) return setToast(t("Kein gültiger Entwurf zum Exportieren.", "No valid design to export."));
+    if (!playground && (project.digital ? !source : !analysis)) return setToast(t("Kein gültiger Entwurf zum Exportieren.", "No valid design to export."));
     setExportingReport(true);
     try {
       const name = project.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "filter";
       let file: string | Blob;
       let kind: string;
-      if (project.digital && source) {
+      if (playground) {
+        const scales = playgroundScales.current;
+        const { playgroundPages } = await import("./lib/playground-export");
+        const pages = playgroundPages(graph, language, scales ?? {});
+        file = await (await studioModules.pdf()).digitalPdf(project.name, pages);
+        kind = "Playground";
+      } else if (project.digital && source) {
         const { digitalPages, digitalLatex } = await import("./lib/digital-export");
         const pages = digitalPages(source, language);
         file = format === "tex" ? digitalLatex(pages) : await (await studioModules.pdf()).digitalPdf(project.name, pages);
@@ -2210,15 +2218,16 @@ const FilterWorkspace = memo(function FilterWorkspace({
                     </small>
                   </span>
                 </button>
-                {!playground && !bankVisible && <>
-                  <button disabled={exportingReport || (!project.digital && !analysis)} onClick={() => exportReport("tex")}>
+                {!bankVisible && <>
+                  {!playground && <button disabled={exportingReport || (!project.digital && !analysis)} onClick={() => exportReport("tex")}>
                     <Code2 size={17} /><span>{t("LaTeX exportieren", "Export LaTeX")}
                       <small>{project.digital ? t("TikZ · Signalfluss, Plots und Formeln", "TikZ · signal flow, plots and formulas")
                         : t("TikZ · Schaltung, Plots und Matrizen", "TikZ · circuit, plots and matrices")}</small></span>
-                  </button>
-                  <button disabled={exportingReport || (!project.digital && !analysis)} onClick={() => exportReport("pdf")}>
+                  </button>}
+                  <button disabled={exportingReport || (!playground && !project.digital && !analysis)} onClick={() => exportReport("pdf")}>
                     <Download size={17} /><span>{t("PDF exportieren", "Export PDF")}
-                      <small>{project.digital ? t("Vektorgrafiken und Koeffizienten", "Vector graphics and coefficients")
+                      <small>{playground ? t("Signalflussgraph und Analyse", "Signal-flow graph and analysis")
+                        : project.digital ? t("Vektorgrafiken und Koeffizienten", "Vector graphics and coefficients")
                         : t("Vektorbericht mit Schaltung und Analyse", "Vector report with circuit and analysis")}</small></span>
                   </button>
                 </>}
@@ -2326,7 +2335,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
         </div>}
       </div>
       {active && mode === "playground" && <Suspense fallback={<div aria-busy="true"/>}>
-        <DigitalPlayground graph={graph}
+        <DigitalPlayground graph={graph} scalesRef={playgroundScales}
           selector={filterSelector} change={graph => commit({ ...project, playground: graph })}
           undo={history.length ? undo : undefined} redo={future.length ? redo : undefined} />
       </Suspense>}

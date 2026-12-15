@@ -6,6 +6,11 @@ export function sum(coefficients: number[], variables: string[]) {
     .join('').replace(/^\+/, '') || '0';
 }
 
+export function graphTransfer({ num, den }: { num: number[]; den: number[] }) {
+  const powers = den.map((_, i) => i ? `z^{-${i}}` : '');
+  return tex`H(z)=\frac{${sum(num, powers)}}{${sum(den, powers)}}`;
+}
+
 export function transfer(row: number[], index: number) {
   const powers = ['', 'z^{-1}', 'z^{-2}'];
   return tex`H_{${index + 1}}(z)\approx\frac{${sum(row.slice(0, 3), powers)}}{${sum([1, row[3], row[4]], powers)}}`;
