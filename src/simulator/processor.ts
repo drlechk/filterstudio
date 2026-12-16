@@ -17,7 +17,7 @@ export function playbackFilter(model: FilterModel, factor: Factor, bypass: boole
     : { model, factor };
 }
 
-function blockProcessor(model: BlockModel) {
+function blockProcessor(model: BlockModel): (x: number) => number {
   if ('elements' in model) {
     const filter = createWdfProcessor(model);
     const source = model.elements.find((e) => e.id === 'source')!;
@@ -26,6 +26,13 @@ function blockProcessor(model: BlockModel) {
     return (x: number) => filter.process(x) * normalization;
   }
   if ('taps' in model) {
+    if (model.stages && model.stages.length > 1) {
+      const chain = model.stages.map(taps => blockProcessor({ taps }));
+      return x => {
+        for (const stage of chain) x = stage(x);
+        return x;
+      };
+    }
     const { taps } = model;
     const line = new Float64Array(taps.length);
     let pos = 0;

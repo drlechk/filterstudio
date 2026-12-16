@@ -1,9 +1,9 @@
 import type { Branch, DigitalDesign, FilterBlock, Project } from './types';
-import { designDigital, digitalResponse, edge, multiply } from './digital';
+import { designDigital, digitalResponse, edge, multiply, stableSection } from './digital';
 import { designDigitalTolerance } from './digital-tolerance';
 import { analyzeNetwork, type Complex, type NetworkAnalysis } from './network';
 import { orderedSections } from './project';
-import { buildWdf, defaultWdfSampleRate } from './wdf';
+import { buildWdf, defaultWdfSampleRate, type WdfModel } from './wdf';
 import { wdfTransfer } from './wdf-response';
 import type { BlockModel, FilterModel } from '../simulator/processor';
 
@@ -16,9 +16,10 @@ export const snapshotBlock = ({ bank: _bank, playground: _playground, ...block }
 export const branchesFor = (project: Project, bank: boolean): Branch[] =>
   bank ? (project.bank?.branches ?? []) : [{ gain: 1, blocks: [snapshotBlock(project)] }];
 export type Transfer = (f: number) => Complex;
+export type LiveCircuit = Required<Pick<Project, 'nodes' | 'settings' | 'wdf'>> & { model: WdfModel };
 export type CompiledBlock = { model: BlockModel; transfer: Transfer } & (
   | { digital: DigitalDesign }
-  | { digital?: never; block: FilterBlock; analog: NetworkAnalysis }
+  | { digital?: never; block: FilterBlock; analog: NetworkAnalysis; liveCircuit: LiveCircuit }
 );
 type Path = { gain: number; chain: CompiledBlock[]; bypassed: boolean[] };
 export type Compiled = { model: FilterModel; transfer: Transfer; branchTransfers: Transfer[]; paths: Path[] };
@@ -39,16 +40,20 @@ function compileBlock(block: FilterBlock, rate: number): CompiledBlock {
     z1: block.settings.impedance,
     z2: block.z2,
   });
-  return { block, analog, model, transfer: wdfTransfer(analog, rate, model.prewarpFrequency) };
+  const liveCircuit = { nodes: block.nodes, settings: block.settings, wdf: { ...block.wdf, sampleRate: rate }, model };
+  return { block, analog, model, liveCircuit, transfer: wdfTransfer(analog, rate, model.prewarpFrequency) };
 }
 
 // Buffered DSP blocks. Each WDF is independently terminated and S21-normalized.
-export function compileFilter(project: Project, bank: boolean, rate: number): Compiled {
+export function compileFilter(project: Project, bank: boolean, rate: number, analysisOnly = false): Compiled {
   const paths = branchesFor(project, bank).map(({ gain, blocks }) => ({
     gain,
     bypassed: blocks.map(block => !!block.bypassed),
     chain: blocks.map((block) => compileBlock(block, rate)),
   }));
+  if (!analysisOnly && paths.some(({ chain, bypassed }) => chain.some(({ digital }, i) =>
+    !bypassed[i] && digital?.kind === 'IIR' && digital.manual?.some(row => !stableSection(row)))))
+    throw Error('Instabile IIR-Stufe. Wiedergabe dieses Entwurfs gesperrt.');
   return assembleFilter(paths, bank, rate);
 }
 

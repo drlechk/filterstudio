@@ -11,8 +11,13 @@ export const defaultDigital: DigitalDesign = {
   taps: 129,
   window: 'Hamming',
 };
+// A manual design can run at a lower rate than its inactive design parameters.
+export function parameterDesign(d: DigitalDesign): DigitalDesign {
+  const { manual: _manual, tolerance: _tolerance, ...params } = d;
+  return edge(params) < d.sampleRate / 2 ? params : { ...params, cutoff: d.sampleRate / 8, upper: d.sampleRate / 4 };
+}
 export const bandDesign = (d: DigitalDesign) => d.response === 'bandpass' || d.response === 'bandstop';
-export const edge = (d: DigitalDesign) => (bandDesign(d) ? d.upper : d.cutoff);
+export const edge = (d: DigitalDesign) => d.manual ? 0 : (bandDesign(d) ? d.upper : d.cutoff);
 /** Center of the linear-phase FIR band or bilinear IIR band. */
 export function digitalReference(d: DigitalDesign) {
   if (!bandDesign(d)) return d.cutoff;
@@ -20,7 +25,19 @@ export function digitalReference(d: DigitalDesign) {
   const warp = (f: number) => Math.tan(Math.PI * f / d.sampleRate);
   return d.sampleRate / Math.PI * Math.atan(Math.sqrt(warp(d.cutoff) * warp(d.upper)));
 }
-export type DigitalModel = { taps: number[] } | { sections: number[][] };
+export type DigitalModel = { taps: number[]; stages?: number[][] } | { sections: number[][] };
+
+export const maxStages = 12;
+export const maxFirOrder = 1024;
+export const unityStage = (kind: DigitalDesign['kind']) => kind === 'IIR' ? [1, 0, 0, 0, 0] : [1];
+export const stableSection = ([, , , a1, a2]: number[]) => Math.abs(a2) < 1 && Math.abs(a1) < 1 + a2;
+
+function convolve(x: number[], y: number[]) {
+  const result = Array<number>(x.length + y.length - 1).fill(0);
+  for (let i = 0; i < x.length; i++)
+    for (let j = 0; j < y.length; j++) result[i + j] += x[i] * y[j];
+  return result;
+}
 
 const tau = 2 * Math.PI;
 export function validateDigital(d: DigitalDesign, rate = d.sampleRate) {
@@ -46,6 +63,16 @@ export function validateDigital(d: DigitalDesign, rate = d.sampleRate) {
     d.upper <= 0
   )
     throw Error('Ungültige digitale Filterparameter.');
+  if (d.manual !== undefined) {
+    const rows = d.manual;
+    if (d.tolerance || !Array.isArray(rows) || !rows.length || rows.length > maxStages ||
+        rows.some(row => !Array.isArray(row) || !row.length || row.length > maxFirOrder + 1 ||
+          (d.kind === 'IIR' && row.length !== 5) ||
+          row.some(value => !Number.isFinite(value) || Math.abs(value) > 1e6)) ||
+        (d.kind === 'FIR' && rows.reduce((n, row) => n + row.length - 1, 0) > maxFirOrder))
+      throw Error('Ungültige Stufen oder Koeffizienten.');
+    return;
+  }
   if ((bandDesign(d) && d.upper <= d.cutoff) || edge(d) >= rate / 2)
     throw Error('Grenzfrequenzen müssen aufsteigend unter der halben Abtastrate liegen.');
 }
@@ -151,6 +178,9 @@ function iir(d: DigitalDesign, rate: number) {
 
 export function designDigital(d: DigitalDesign, rate = d.sampleRate): DigitalModel {
   validateDigital(d, rate);
+  if (d.manual) return d.kind === 'IIR'
+    ? { sections: d.manual }
+    : { stages: d.manual, taps: d.manual.reduce(convolve) };
   if (d.kind === 'IIR') return iir(d, rate);
   const model = windowedSinc(d, rate);
   if (!model) throw Error('Für diesen Frequenzbereich werden mehr FIR-Koeffizienten benötigt.');
@@ -167,8 +197,13 @@ export function digitalResponse(model: DigitalModel, w: number) {
     }
     return v;
   }
-  if ('taps' in model) return polynomial(model.taps);
   let h = { re: 1, im: 0 };
+  if ('taps' in model) {
+    if (!model.stages) return polynomial(model.taps);
+    // Evaluate the same factors as playback to retain deep notches.
+    for (const row of model.stages) h = multiply(h, polynomial(row));
+    return h;
+  }
   for (const [b0, b1, b2, a1, a2] of model.sections) {
     const den = polynomial([1, a1, a2]);
     const norm = den.re ** 2 + den.im ** 2;

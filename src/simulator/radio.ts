@@ -30,18 +30,32 @@ function streamUrl(raw: unknown) {
   return url.href;
 }
 
+export function radioFormats() {
+  const formats = new Set(['MP3', 'AAC', 'AAC+']);
+  // The station probe uses the browser media element on every platform.
+  if (typeof Audio === 'undefined') return formats;
+  const audio = new Audio();
+  if (audio.canPlayType('audio/ogg; codecs="vorbis"')) formats.add('VORBIS');
+  if (audio.canPlayType('audio/ogg; codecs="opus"')) formats.add('OPUS');
+  if (formats.has('VORBIS') || formats.has('OPUS')) formats.add('OGG');
+  if (audio.canPlayType('audio/flac')) formats.add('FLAC');
+  return formats;
+}
+
 export function catalogStations(rows: unknown): Station[] {
   if (!Array.isArray(rows)) throw Error('Invalid station catalog');
+  const formats = radioFormats();
   const results = new Map<string, Station>();
   for (const row of rows) {
-    if (!row || typeof row.name !== 'string' || row.lastcheckok === 0 || row.hls ||
-      !['MP3', 'AAC', 'AAC+'].includes(row.codec)) continue;
+    if (!row || typeof row.name !== 'string' || row.lastcheckok === 0 || row.hls || typeof row.codec !== 'string') continue;
+    const codec = row.codec.trim().toUpperCase().replace(/^OGG[ /-]+(VORBIS|OPUS)$/, '$1');
+    if (!formats.has(codec)) continue;
     const url = streamUrl(row.url_resolved) ?? streamUrl(row.url);
     const name = row.name.trim().replace(/\s+/g, ' ');
     if (!url || !name || results.has(url) || /\bsoma\s*fm\b/i.test(name)) continue;
     const details = [
       typeof row.countrycode === 'string' && row.countrycode,
-      row.codec, Number(row.bitrate) > 0 && row.bitrate + ' kb/s',
+      codec, Number(row.bitrate) > 0 && row.bitrate + ' kb/s',
       typeof row.tags === 'string' && row.tags.split(',').slice(0, 2).join(', '),
     ].filter(Boolean).join(' · ');
     results.set(url, { name, url, details });

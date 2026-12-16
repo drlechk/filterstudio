@@ -37,3 +37,17 @@ describe('digital vector export', () => {
     for (const page of pages) expect(plotSvg(page).source).not.toMatch(/merror|NaN|Infinity|<image/);
   });
 });
+
+it('exports the actual manual stages without generated design claims', () => {
+  for (const design of [
+    { ...defaultDigital, kind: 'FIR' as const, manual: [[0]] },
+    { ...defaultDigital, kind: 'FIR' as const, manual: [[1, 0, -.1, 0, .2, 0], [2]] },
+    { ...defaultDigital, manual: [[0, 1, 0, -.5, 0], [1, 0, 0, -1, 0]] },
+  ]) {
+    const pages = digitalPages({ design }, 'en');
+    const latex = digitalLatex(pages);
+    expect(latex).toContain('Manual');
+    expect(latex).not.toMatch(/Butterworth|Hamming|f_c=|NaN|Infinity|undefined/);
+    for (const page of pages) expect(plotSvg(page).source).not.toMatch(/merror|NaN|Infinity/);
+  }
+});

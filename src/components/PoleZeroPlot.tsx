@@ -76,7 +76,7 @@ export function RootDiagram({ roots, stage = 0, custom = false }: {
           <td title={String(radius(p))}>r = {radiusText(radius(p))}</td>
         </tr>))}</tbody>
     </table>
-    {custom ? <p>{largest >= 1 ? t('Pol auf oder außerhalb des Einheitskreises. Das Filter ist nicht BIBO-stabil.', 'Pole on or outside the unit circle. The filter is not BIBO stable.') : t('Das Filter ist stabil.', 'The filter is stable.')}</p> :
+    {custom || largest >= 1 ? <p>{largest >= 1 ? t('Pol auf oder außerhalb des Einheitskreises. Das Filter ist nicht BIBO-stabil.', 'Pole on or outside the unit circle. The filter is not BIBO stable.') : t('Das Filter ist stabil.', 'The filter is stable.')}</p> :
     <p>{t('Alle Pole liegen innerhalb des Einheitskreises. Die Kaskade ist stabil.',
       'All poles lie inside the unit circle. The cascade is stable.')}</p>}
     {roots[stage].poles.length > 0 && <strong title={String(largest)} style={largest >= 1 ? {color:'var(--danger)'} : undefined}>max |p| = {radiusText(largest)}</strong>}

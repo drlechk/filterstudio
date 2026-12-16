@@ -58,12 +58,13 @@ function section(row: number[], index: number, count: number, t: Translate) {
     path(Array.from({ length: 81 }, (_, i) => [x+r*Math.cos(i*Math.PI/40), y+r*Math.sin(i*Math.PI/40)]), color, 1.2);
   path([[464,184],[668,184]], grid);
   path([[566,82],[566,286]], grid);
-  circle(566,184,80,ink);
+  const scale = 80 / Math.max(1, ...[...poles,...zeros].map(p => Math.hypot(p.re,p.im)));
+  circle(566,184,scale,ink);
   label(680,184,'\\Re',10);
   label(579,90,'\\Im',9);
   for (const [j, roots] of [poles, zeros].entries()) {
     for (const { re, im } of roots) {
-      const x = 566+80*re, y = 184-80*im;
+      const x = 566+scale*re, y = 184-scale*im;
       if (j) circle(x,y,4,blue);
       else {
         path([[x-4,y-4],[x+4,y+4]],red,1.8);
@@ -71,7 +72,7 @@ function section(row: number[], index: number, count: number, t: Translate) {
       }
     }
     const coords = roots.map(({ re, im }) => num(re) + (im ? (im > 0 ? '+' : '') + num(im) + 'j' : ''));
-    label(566, 289+j*16, (j ? '\\circ\\;z_{1,2}' : '\\times\\;p_{1,2}') + '\\approx ' + coords.join(',\\;'), 9);
+    if (roots.length) label(566, 289+j*16, (j ? roots.length === 1 ? 'z' : '\\circ\\;z_{1,2}' : '\\times\\;p_{1,2}') + '\\approx ' + coords.join(',\\;'), 9);
   }
   label(360,340,transfer(row,index),13);
   label(360,384,difference(row,index,count).replace('&',''),10);
@@ -81,22 +82,23 @@ function section(row: number[], index: number, count: number, t: Translate) {
 }
 
 function overview({ design: d, status }: DigitalExport, model: DigitalModel, t: Translate) {
-  const name = { lowpass: t('Tiefpass','Low-pass'), highpass: t('Hochpass','High-pass'),
+  const name = d.manual ? t('Manuell','Manual') : { lowpass: t('Tiefpass','Low-pass'), highpass: t('Hochpass','High-pass'),
     bandpass: t('Bandpass','Band-pass'), bandstop: t('Bandsperre','Band-stop') }[d.response];
   const s = sheet(`${d.kind}  —  ${name}  —  ${t('Signalflussgraph','Signal-flow graph')}${status ? '  (' + status + ')' : ''}`);
   const { label, arrow, box } = s;
   const order = 'sections' in model ? 2 * model.sections.length : model.taps.length-1;
-  label(360,67,tex`N=${order}\qquad f_s=${num(d.sampleRate)}\,\mathrm{Hz}\qquad f_c=${num(d.cutoff)}${bandDesign(d) ? ',\\;' + num(d.upper) : ''}\,\mathrm{Hz}`,13);
+  if (d.manual) label(360,67,tex`K=${d.manual.length}\qquad f_s=${num(d.sampleRate)}\,\mathrm{Hz}`,13);
+  else label(360,67,tex`N=${order}\qquad f_s=${num(d.sampleRate)}\,\mathrm{Hz}\qquad f_c=${num(d.cutoff)}${bandDesign(d) ? ',\\;' + num(d.upper) : ''}\,\mathrm{Hz}`,13);
   if ('sections' in model) {
     const k = model.sections.length;
     cascade(s,k,132);
     const method = bandDesign(d) && d.bandMethod !== 'butterworth' ? t('Gleiche Bandstufen','Repeated band sections') : 'Butterworth';
-    label(360,192,tex`\text{${method}}\qquad K=N/2=${k}\quad\text{${t('Stufen zweiter Ordnung','second-order sections')}}`,13);
+    if (!d.manual) label(360,192,tex`\text{${method}}\qquad K=N/2=${k}\quad\text{${t('Stufen zweiter Ordnung','second-order sections')}}`,13);
     label(360,250,tex`H(z)=\prod_{k=1}^{${k}}H_k(z)=\prod_{k=1}^{${k}}\frac{b_{0,k}+b_{1,k}z^{-1}+b_{2,k}z^{-2}}{1+a_{1,k}z^{-1}+a_{2,k}z^{-2}}`,16);
     label(360,310,tex`v_0[n]=x[n]\qquad v_{${k}}[n]=y[n]`);
   } else {
-    const indices = order <= 4 ? model.taps.map((_,i) => i) : [0,1,order/2,order-1,order];
-    const step = 550 / (indices.length-1);
+    const indices = order <= 4 ? model.taps.map((_,i) => i) : [0,1,Math.floor(order/2),order-1,order];
+    const step = 550 / Math.max(1,indices.length-1);
     label(32,119,'x[n]');
     arrow([50,119],[85,119]);
     indices.forEach((tap,i) => {
@@ -114,10 +116,11 @@ function overview({ design: d, status }: DigitalExport, model: DigitalModel, t: 
       box(x,169,`h[${tap}]`,64);
       arrow([x,181],[x,i ? 209 : 221]);
     });
-    arrow([647,221],[668,221]);
+    arrow([order ? 647 : 85,221],[668,221]);
     label(687,221,'y[n]');
     label(360,270,tex`H(z)=\sum_{n=0}^{${order}} h[n]z^{-n}\qquad y[n]=\sum_{k=0}^{${order}}h[k]x[n-k]`,14);
-    label(360,315,tex`\text{${d.window}}\qquad L=${order+1}\qquad \tau_g=N/2=${order/2}\;\text{Samples}`,12);
+    if (d.manual) cascade(s,d.manual.length,322);
+    else label(360,315,tex`\text{${d.window}}\qquad L=${order+1}\qquad \tau_g=N/2=${order/2}\;\text{Samples}`,12);
   }
   if (d.tolerance) {
     const spec = d.tolerance;
@@ -128,33 +131,48 @@ function overview({ design: d, status }: DigitalExport, model: DigitalModel, t: 
 }
 
 function firPages(d: DigitalDesign, taps: number[], t: Translate) {
-  const kernel = firKernel(d);
-  const ideal = taps.map((_,i) => kernel.ideal(i)), window = taps.map((_,i) => kernel.window(i));
-  const norm = kernel.norm(ideal.map((v,i) => v * window[i]));
-  const { page, label, path } = sheet(t('FIR  —  Fenster und Impulsantwort','FIR  —  Window and impulse response'),502);
-  label(360,64,tex`h[n]=h_{\mathrm{id}}[n]\,w[n]/G\qquad G\approx ${num(norm)}\qquad f_{\mathrm{ref}}=${frequencyLatex(kernel.reference)}`);
-  [ideal,window,taps].forEach((values,j) => {
+  const { page, label, path } = d.manual
+    ? sheet(t('FIR  —  Impulsantwort','FIR  —  Impulse response'),240)
+    : sheet(t('FIR  —  Fenster und Impulsantwort','FIR  —  Window and impulse response'),502);
+  const plots = [taps];
+  if (d.manual) {
+    label(360,64,tex`H(z)=\prod_{k=1}^{${d.manual.length}}H_k(z)`);
+  } else {
+    const kernel = firKernel(d);
+    const ideal = taps.map((_,i) => kernel.ideal(i)), window = taps.map((_,i) => kernel.window(i));
+    const norm = kernel.norm(ideal.map((v,i) => v * window[i]));
+    label(360,64,tex`h[n]=h_{\mathrm{id}}[n]\,w[n]/G\qquad G\approx ${num(norm)}\qquad f_{\mathrm{ref}}=${frequencyLatex(kernel.reference)}`);
+    plots.unshift(ideal,window);
+  }
+  plots.forEach((values,j) => {
     const top = 96+j*134;
     const min = Math.min(0,...values), max = Math.max(0,...values);
-    const y = (v: number) => top + 92 * (max-v)/(max-min);
-    label(22,top+42,['h_{\\mathrm{id}}[n]', 'w[n]', 'h[n]'][j],11,'west');
+    const y = (v: number) => top + 92 * (max-v)/(max-min || 1);
+    label(22,top+42,d.manual ? 'h[n]' : ['h_{\\mathrm{id}}[n]', 'w[n]', 'h[n]'][j],11,'west');
     label(87,top,num(max),9,'east');
     label(87,top+92,num(min),9,'east');
     path([[96,top],[96,top+92]],ink);
     path([[96,y(0)],[690,y(0)]],grid);
     values.forEach((v,i) => {
-      const x = 96+594*i/(taps.length-1);
+      const x = 96+594*i/Math.max(1,taps.length-1);
       const color = [blue,red,green][j];
       path([[x,y(0)],[x,y(v)]],color,Math.min(1.3,475/taps.length));
       if (taps.length < 190) path([[x-1.3,y(v)],[x+1.3,y(v)]],color,2.4);
-      if (i % kernel.m === 0) label(x,top+106,`n=${i}`,9);
+      if (!i || i === taps.length-1 || i === Math.floor((taps.length-1)/2)) label(x,top+106,`n=${i}`,9);
     });
   });
   const result = [page];
+  if (d.manual && d.manual.length > 1)
+    d.manual.forEach((row,i) => result.push(...coefficientPages(row, t('Stufe ', 'Stage ') + (i+1))));
+  return [...result, ...coefficientPages(taps, t('Koeffizienten','Coefficients'))];
+}
+
+function coefficientPages(taps: number[], title: string) {
+  const result = [];
   const rows = 22;
   for (let first = 0; first < taps.length; first += rows*3) {
     const block = taps.slice(first,first+rows*3);
-    const s = sheet(`FIR  —  ${t('Koeffizienten','Coefficients')}  (${first} – ${first+block.length-1})`,468);
+    const s = sheet(`FIR  —  ${title}  (${first} – ${first+block.length-1})`,468);
     block.forEach((v,i) => s.label(20+232*Math.floor(i/rows),63+18*(i%rows),`h[${first+i}]=${precise(v)}`,10,'west'));
     result.push(s.page);
   }
@@ -165,8 +183,8 @@ function responsePages(source: DigitalExport, model: DigitalModel, t: Translate)
   const { design: d, frequencyScale = 'linear', phaseMode = 'unwrapped', magnitudeScale = 'db',
     max = d.sampleRate/2, min = frequencyScale === 'linear' ? 0 : max/10000 } = source;
   const spec = d.tolerance;
-  const markers = spec ? [...spec.passband,...spec.stopband] : bandDesign(d) ? [d.cutoff,d.upper] : [d.cutoff];
-  const extras = [...markers,digitalReference(d)].filter(f => f >= min && f <= max);
+  const markers = d.manual ? [] : spec ? [...spec.passband,...spec.stopband] : bandDesign(d) ? [d.cutoff,d.upper] : [d.cutoff];
+  const extras = d.manual ? [] : [...markers,digitalReference(d)].filter(f => f >= min && f <= max);
   const count = 'taps' in model ? Math.max(900,4*model.taps.length) : 900;
   const frequencies = Array.from({length: count+1},(_,i) => frequencyAt(i/count,min,max,frequencyScale));
   // Include a uniform frequency grid for long FIR phase traces on log axes.
@@ -174,7 +192,7 @@ function responsePages(source: DigitalExport, model: DigitalModel, t: Translate)
     for (let i=1;i<count;i++) frequencies.push(min + i*(max-min)/count);
   const samples = [...new Set([...frequencies,...extras])].sort((a,b) => a-b);
   const response = samples.map(f => digitalResponse(model, 2*Math.PI*f/d.sampleRate));
-  if (response.some(v => !Number.isFinite(v.re) || !Number.isFinite(v.im))) throw Error('Invalid digital response');
+  if (!d.manual && response.some(v => !Number.isFinite(v.re) || !Number.isFinite(v.im))) throw Error('Invalid digital response');
   return responseSheets({ samples, response, min, max, frequencyScale, phaseMode, magnitudeScale,
     markers, design: d }, t);
 }
@@ -195,7 +213,7 @@ export function responseSheets({ samples, response, min, max, frequencyScale, ph
   return [false,true].map(phase => {
     const { page, label, path } = sheet(phase ? t('Phasengang','Phase response') : t('Betragsfrequenzgang','Magnitude response'));
     const lower = bounds?.lower ?? (db ? Math.floor(Math.min(...gain.filter(Number.isFinite),-20,-(spec?.stopbandLoss ?? 0)-10)/10)*10 : 0);
-    const upper = bounds?.upper ?? (Math.max(...gain,db ? 0 : 1)+(db ? 3 : .04));
+    const upper = bounds?.upper ?? (Math.max(...gain.filter(Number.isFinite),db ? 0 : 1)+(db ? 3 : .04));
     const axis = phase ? phaseAxis(phases,phaseMode) : { lower,upper,ticks:linearTicks(lower,upper,6) };
     const y = (v: number) => 80+260*(axis.upper-v)/(axis.upper-axis.lower);
     label(76,60,phase ? '\\arg H(e^{j\\omega})\\,/\\,{}^\\circ' : db ? '20\\log_{10}|H(e^{j\\omega})|\\,/\\,\\mathrm{dB}' : '|H(e^{j\\omega})|',10,'west');

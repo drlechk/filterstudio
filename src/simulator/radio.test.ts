@@ -8,7 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 it('selects direct HTTPS audio, normalizes labels and deduplicates resolved URLs', () => {
   const resolved = 'https://radio.example.org/stream';
   const results = catalogStations([
-    null, { ...station, hls: 1 }, { ...station, codec: 'OGG' }, { ...station, lastcheckok: 0 },
+    null, { ...station, hls: 1 }, { ...station, codec: 'UNKNOWN' }, { ...station, lastcheckok: 0 },
     ...['', 'not a URL', 'http://example.org/live', 'https://example.org/live.m3u8?x=1',
       'https://127.0.0.1/live', 'https://ice5.somafm.com/dronezone-128-mp3'].map(url => ({ ...station, url })),
     { ...station, url_resolved: resolved }, { ...station, url: resolved },
@@ -19,6 +19,18 @@ it('selects direct HTTPS audio, normalizes labels and deduplicates resolved URLs
     { name: 'Test FM', url: station.url, details: 'DE · AAC+ · 128 kb/s · ambient, downtempo' },
   ]);
   expect(() => catalogStations({})).toThrow();
+});
+
+it('offers only additional stream formats that the active playback path can handle', () => {
+  const rows = ['MP3', 'AAC+', 'OGG', 'Ogg Vorbis', 'opus', 'FLAC', 'WMA'].map((codec, i) =>
+    ({ ...station, url: station.url + i, codec, name: codec }));
+  const names = () => catalogStations(rows).map(s => s.name);
+  vi.stubGlobal('Audio', class {
+    canPlayType(type: string) { return type.includes('vorbis') || type === 'audio/flac' ? 'probably' : ''; }
+  });
+  expect(names()).toEqual(['MP3', 'AAC+', 'OGG', 'Ogg Vorbis', 'FLAC']);
+  vi.stubGlobal('Audio', class { canPlayType() { return 'maybe'; } });
+  expect(names()).toEqual(['MP3', 'AAC+', 'OGG', 'Ogg Vorbis', 'opus', 'FLAC']);
 });
 
 it('searches by name and lowercase topic, translates common German tags and merges matches', async () => {

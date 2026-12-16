@@ -387,3 +387,58 @@ button.bank-tune {
   text-decoration: line-through;
 }
 .bank-stage .filter-power { font-size: 11px; min-width: 48px; }
+
+.filter-design .design-mode button {
+  flex: auto;
+  padding-inline: 4px;
+}
+.manual-stages, .coefficient-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.manual-stages .stage-actions, .coefficient-inputs > div {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+.manual-stages .stage-actions select, .coefficient-inputs label {
+  flex: 1;
+}
+.manual-stages .icon-button {
+  padding: 5px;
+  width: 26px;
+  height: 30px;
+}
+.manual-stages .coefficient-inputs {
+  gap: 5px;
+  max-height: 310px;
+  overflow: auto;
+}
+.manual-stages .coefficient-inputs label {
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.manual-stages small {
+  grid-column: 1 / -1;
+}
+.manual-stages input, .manual-stages textarea {
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--input-bg);
+  color: var(--text);
+  font: 13px monospace;
+}
+.manual-stages input[aria-invalid=true] {
+  border-color: var(--danger);
+}
+.manual-stages summary {
+  cursor: pointer;
+  color: var(--accent-text);
+}
+.manual-stages details > * + * {
+  margin-top: 8px;
+}

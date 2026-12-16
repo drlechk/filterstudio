@@ -7,9 +7,14 @@ Generated from `package-lock.json` by `npm run acknowledgements`. Versions and l
 | [@audio/decode-aiff](https://www.npmjs.com/package/@audio/decode-aiff/v/1.3.1) | 1.3.1 | Direct | Runtime / shared | MIT |
 | [@audio/decode-amr](https://www.npmjs.com/package/@audio/decode-amr/v/1.3.1) | 1.3.1 | Direct | Runtime / shared | Apache-2.0 |
 | [@audio/decode-caf](https://www.npmjs.com/package/@audio/decode-caf/v/1.4.2) | 1.4.2 | Direct | Runtime / shared | MIT |
+| [@audio/decode-flac](https://www.npmjs.com/package/@audio/decode-flac/v/2.0.0) | 2.0.0 | Direct | Runtime / shared | MIT |
 | [@audio/decode-gsm](https://www.npmjs.com/package/@audio/decode-gsm/v/0.1.0) | 0.1.0 | Direct | Runtime / shared | MIT |
+| [@audio/decode-mod](https://www.npmjs.com/package/@audio/decode-mod/v/1.0.0) | 1.0.0 | Direct | Runtime / shared | BSD-3-Clause |
 | [@audio/decode-mpc](https://www.npmjs.com/package/@audio/decode-mpc/v/1.0.0) | 1.0.0 | Direct | Runtime / shared | BSD-3-Clause |
+| [@audio/decode-opus](https://www.npmjs.com/package/@audio/decode-opus/v/1.3.3) | 1.3.3 | Direct | Runtime / shared | MIT |
+| [@audio/decode-qoa](https://www.npmjs.com/package/@audio/decode-qoa/v/2.0.0) | 2.0.0 | Direct | Runtime / shared | MIT |
 | [@audio/decode-tta](https://www.npmjs.com/package/@audio/decode-tta/v/2.0.0) | 2.0.0 | Direct | Runtime / shared | MIT |
+| [@audio/decode-vorbis](https://www.npmjs.com/package/@audio/decode-vorbis/v/1.3.4) | 1.3.4 | Direct | Runtime / shared | MIT |
 | [@audio/decode-wav](https://www.npmjs.com/package/@audio/decode-wav/v/2.0.1) | 2.0.1 | Direct | Runtime / shared | MIT |
 | [@audio/decode-wavpack](https://www.npmjs.com/package/@audio/decode-wavpack/v/2.0.0) | 2.0.0 | Direct | Runtime / shared | BSD-3-Clause |
 | [@babel/code-frame](https://www.npmjs.com/package/@babel/code-frame/v/7.29.7) | 7.29.7 | Transitive | Development | MIT |
@@ -60,6 +65,7 @@ Generated from `package-lock.json` by `npm run acknowledgements`. Versions and l
 | [@esbuild/win32-arm64](https://www.npmjs.com/package/@esbuild/win32-arm64/v/0.28.2) | 0.28.2 | Transitive | Development | MIT |
 | [@esbuild/win32-ia32](https://www.npmjs.com/package/@esbuild/win32-ia32/v/0.28.2) | 0.28.2 | Transitive | Development | MIT |
 | [@esbuild/win32-x64](https://www.npmjs.com/package/@esbuild/win32-x64/v/0.28.2) | 0.28.2 | Transitive | Development | MIT |
+| [@eshaz/web-worker](https://www.npmjs.com/package/@eshaz/web-worker/v/1.2.2) | 1.2.2 | Transitive | Runtime / shared | Apache-2.0 |
 | [@eslint-community/eslint-utils](https://www.npmjs.com/package/@eslint-community/eslint-utils/v/4.10.1) | 4.10.1 | Transitive | Development | MIT |
 | [@eslint-community/regexpp](https://www.npmjs.com/package/@eslint-community/regexpp/v/4.12.4) | 4.12.4 | Transitive | Development | MIT |
 | [@eslint/config-array](https://www.npmjs.com/package/@eslint/config-array/v/0.23.7) | 0.23.7 | Transitive | Development | Apache-2.0 |
@@ -119,6 +125,8 @@ Generated from `package-lock.json` by `npm run acknowledgements`. Versions and l
 | [@rollup/rollup-win32-x64-gnu](https://www.npmjs.com/package/@rollup/rollup-win32-x64-gnu/v/4.67.2) | 4.67.2 | Transitive | Development | MIT |
 | [@rollup/rollup-win32-x64-msvc](https://www.npmjs.com/package/@rollup/rollup-win32-x64-msvc/v/4.67.2) | 4.67.2 | Transitive | Development | MIT |
 | [@scarf/scarf](https://www.npmjs.com/package/@scarf/scarf/v/1.4.0) | 1.4.0 | Transitive | Runtime / shared | Apache-2.0 |
+| [@thi.ng/bitstream](https://www.npmjs.com/package/@thi.ng/bitstream/v/2.4.55) | 2.4.55 | Transitive | Runtime / shared | Apache-2.0 |
+| [@thi.ng/errors](https://www.npmjs.com/package/@thi.ng/errors/v/2.6.17) | 2.6.17 | Transitive | Runtime / shared | Apache-2.0 |
 | [@types/babel__core](https://www.npmjs.com/package/@types/babel__core/v/7.20.5) | 7.20.5 | Transitive | Development | MIT |
 | [@types/babel__generator](https://www.npmjs.com/package/@types/babel__generator/v/7.27.0) | 7.27.0 | Transitive | Development | MIT |
 | [@types/babel__template](https://www.npmjs.com/package/@types/babel__template/v/7.4.4) | 7.4.4 | Transitive | Development | MIT |
@@ -165,6 +173,9 @@ Generated from `package-lock.json` by `npm run acknowledgements`. Versions and l
 | [@vitejs/plugin-react](https://www.npmjs.com/package/@vitejs/plugin-react/v/5.2.0) | 5.2.0 | Direct | Development | MIT |
 | [@vitest/mocker](https://www.npmjs.com/package/@vitest/mocker/v/5.0.5) | 5.0.5 | Transitive | Development | MIT |
 | [@vitest/spy](https://www.npmjs.com/package/@vitest/spy/v/5.0.5) | 5.0.5 | Transitive | Development | MIT |
+| [@wasm-audio-decoders/common](https://www.npmjs.com/package/@wasm-audio-decoders/common/v/9.0.7) | 9.0.7 | Transitive | Runtime / shared | MIT |
+| [@wasm-audio-decoders/flac](https://www.npmjs.com/package/@wasm-audio-decoders/flac/v/0.2.12) | 0.2.12 | Transitive | Runtime / shared | MIT |
+| [@wasm-audio-decoders/ogg-vorbis](https://www.npmjs.com/package/@wasm-audio-decoders/ogg-vorbis/v/0.1.20) | 0.1.20 | Transitive | Runtime / shared | MIT |
 | [@xmldom/xmldom](https://www.npmjs.com/package/@xmldom/xmldom/v/0.9.12) | 0.9.12 | Transitive | Runtime / shared | MIT |
 | [@xyflow/react](https://www.npmjs.com/package/@xyflow/react/v/12.12.0) | 12.12.0 | Direct | Runtime / shared | MIT |
 | [@xyflow/system](https://www.npmjs.com/package/@xyflow/system/v/0.0.83) | 0.0.83 | Transitive | Runtime / shared | MIT |
@@ -192,6 +203,7 @@ Generated from `package-lock.json` by `npm run acknowledgements`. Versions and l
 | [canvg](https://www.npmjs.com/package/canvg/v/3.0.11) | 3.0.11 | Transitive | Runtime / shared | MIT |
 | [chai](https://www.npmjs.com/package/chai/v/6.3.0) | 6.3.0 | Transitive | Development | MIT |
 | [classcat](https://www.npmjs.com/package/classcat/v/5.0.5) | 5.0.5 | Transitive | Runtime / shared | MIT |
+| [codec-parser](https://www.npmjs.com/package/codec-parser/v/2.5.0) | 2.5.0 | Transitive | Runtime / shared | LGPL-3.0-or-later |
 | [combined-stream](https://www.npmjs.com/package/combined-stream/v/1.0.8) | 1.0.8 | Transitive | Development | MIT |
 | [commander](https://www.npmjs.com/package/commander/v/13.1.0) | 13.1.0 | Transitive | Runtime / shared | MIT |
 | [commander](https://www.npmjs.com/package/commander/v/15.0.0) | 15.0.0 | Transitive | Runtime / shared | MIT |
@@ -365,6 +377,7 @@ Generated from `package-lock.json` by `npm run acknowledgements`. Versions and l
 | [proxy-addr](https://www.npmjs.com/package/proxy-addr/v/2.0.8) | 2.0.8 | Transitive | Runtime / shared | MIT |
 | [punycode](https://www.npmjs.com/package/punycode/v/2.3.1) | 2.3.1 | Transitive | Development | MIT |
 | [qified](https://www.npmjs.com/package/qified/v/0.10.1) | 0.10.1 | Transitive | Development | MIT |
+| [qoa-format](https://www.npmjs.com/package/qoa-format/v/1.0.1) | 1.0.1 | Transitive | Runtime / shared | MIT |
 | [qs](https://www.npmjs.com/package/qs/v/6.17.1) | 6.17.1 | Transitive | Runtime / shared | BSD-3-Clause |
 | [raf](https://www.npmjs.com/package/raf/v/3.4.1) | 3.4.1 | Transitive | Runtime / shared | MIT |
 | [range-parser](https://www.npmjs.com/package/range-parser/v/1.3.0) | 1.3.0 | Transitive | Runtime / shared | MIT |
@@ -390,6 +403,7 @@ Generated from `package-lock.json` by `npm run acknowledgements`. Versions and l
 | [side-channel-list](https://www.npmjs.com/package/side-channel-list/v/1.0.1) | 1.0.1 | Transitive | Runtime / shared | MIT |
 | [side-channel-map](https://www.npmjs.com/package/side-channel-map/v/1.0.1) | 1.0.1 | Transitive | Runtime / shared | MIT |
 | [side-channel-weakmap](https://www.npmjs.com/package/side-channel-weakmap/v/1.0.2) | 1.0.2 | Transitive | Runtime / shared | MIT |
+| [simple-yenc](https://www.npmjs.com/package/simple-yenc/v/1.0.4) | 1.0.4 | Transitive | Runtime / shared | MIT |
 | [source-map-js](https://www.npmjs.com/package/source-map-js/v/1.2.2) | 1.2.2 | Transitive | Development | BSD-3-Clause |
 | [specificity](https://www.npmjs.com/package/specificity/v/0.4.1) | 0.4.1 | Transitive | Runtime / shared | MIT |
 | [speech-rule-engine](https://www.npmjs.com/package/speech-rule-engine/v/4.1.5) | 4.1.5 | Transitive | Runtime / shared | Apache-2.0 |

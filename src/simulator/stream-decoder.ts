@@ -1,3 +1,5 @@
+import { openStreamDecoder } from './ogg-flac';
+
 // Some WebKit live media elements play outside the Web Audio graph. Keep the
 // media player out of this path and send decoded PCM only to the mixer input.
 const mpeg1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
@@ -78,6 +80,14 @@ export async function playRadio(
   let offset = 0, start = 0, timestampUs = 0;
   let failure: Error | undefined;
   const cancel = () => { void reader.cancel().catch(() => {}); };
+  function schedule(pcm: AudioBuffer) {
+    const source = context.createBufferSource();
+    source.buffer = pcm;
+    source.connect(input);
+    if (start <= context.currentTime) start = context.currentTime + 0.35;
+    source.start(start);
+    start += pcm.duration;
+  }
   const decoder = new codecs.AudioDecoder({
     error(error) {
       failure = error;
@@ -99,12 +109,7 @@ export async function playRadio(
           pos += count;
           offset += count;
           if (offset === buffer.length) {
-            const source = context.createBufferSource();
-            source.buffer = buffer;
-            source.connect(input);
-            if (start <= context.currentTime) start = context.currentTime + 0.35;
-            source.start(start);
-            start += buffer.duration;
+            schedule(buffer);
             offset = 0;
             buffer = undefined;
           }
@@ -123,12 +128,45 @@ export async function playRadio(
     cancel();
   };
   signal.addEventListener('abort', stop, { once: true });
+  let first = true;
+  let bundled: Awaited<ReturnType<typeof openStreamDecoder>>;
   try {
     while (!signal.aborted) {
       const { value, done } = await reader.read();
       if (signal.aborted) return;
       if (done) throw failure ?? Error('Radio stream ended');
-      for (const packet of parse(value)) {
+      let chunk = value;
+      if (first) {
+        first = false;
+        // Allow a fragmented Ogg identification header, even with 255 laces.
+        while (chunk.length < 4 || (chunk[0] === 0x4f && chunk.length < 295)) {
+          const next = await reader.read();
+          if (signal.aborted) return;
+          if (next.done) throw Error('Incomplete radio header');
+          const joined = new Uint8Array(chunk.length + next.value.length);
+          joined.set(chunk);
+          joined.set(next.value, chunk.length);
+          chunk = joined;
+        }
+        bundled = await openStreamDecoder(chunk);
+      }
+      if (bundled) {
+        // Use the same offline codecs as file playback and route only PCM
+        // through the filter. Limit how far a fast station can queue ahead.
+        for (let i = 0; i < chunk.length; i += 8192) {
+          while (!signal.aborted && start > context.currentTime + 3)
+            await new Promise(resolve => setTimeout(resolve, 40));
+          if (signal.aborted) return;
+          const { channelData, sampleRate } = bundled.decode(chunk.subarray(i, i + 8192));
+          const length = channelData[0]?.length;
+          if (!length) continue;
+          const pcm = context.createBuffer(channelData.length, length, sampleRate);
+          channelData.forEach((samples, ch) => pcm.getChannelData(ch).set(samples));
+          schedule(pcm);
+        }
+        continue;
+      }
+      for (const packet of parse(chunk)) {
         // Bound both the decoder queue and the scheduled audio, even if
         // the context is suspended or the station sends a large burst.
         while (!signal.aborted && !failure && (decoder.decodeQueueSize > 32 || start > context.currentTime + 3))
@@ -144,6 +182,7 @@ export async function playRadio(
       }
     }
   } finally {
+    bundled?.free();
     signal.removeEventListener('abort', stop);
     if (!signal.aborted) stop();
   }

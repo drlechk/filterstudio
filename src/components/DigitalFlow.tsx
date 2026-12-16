@@ -21,7 +21,7 @@ function Gain({ x, y, label, value }: { x: number; y: number; label: string; val
   const { number, language } = usePreferences();
   const formatted = value !== 0 && Math.abs(value) < 1e-4
     ? value.toExponential(4).replace('.', language === 'de' ? ',' : '.')
-    : number(value, 5);
+    : number(value === 0 ? 0 : value, 5);
   return <g>
     <title>{`${label} = ${value}`}</title>
     <rect className="flow-gain" x={x - 53} y={y - 18} width={106} height={36} rx={5} />
@@ -60,12 +60,12 @@ function Biquad({ row, index, count }: { row: number[]; index: number; count: nu
   </>;
 }
 
-function FirChain({ taps }: { taps: number[] }) {
+function FirChain({ taps, index, count }: { taps: number[]; index: number; count: number }) {
   const last = taps.length - 1;
-  const indices = last <= 4 ? taps.map((_, i) => i) : [0, 1, last / 2, last - 1, last];
-  const stride = 540 / (indices.length - 1);
+  const indices = last <= 4 ? taps.map((_, i) => i) : [0, 1, Math.floor(last / 2), last - 1, last];
+  const stride = 540 / Math.max(1, indices.length - 1);
   return <>
-    <text x={36} y={28}>x[n]</text>
+    <text x={36} y={28}>{index ? 'v' + index + '[n]' : 'x[n]'}</text>
     <Wire d="M58 28 H90" />
     {indices.map((tap, i) => {
       const x = 90 + stride * i;
@@ -87,8 +87,8 @@ function FirChain({ taps }: { taps: number[] }) {
         {i > 0 && <Sum x={x} y={144} />}
       </g>;
     })}
-    <Wire d="M643 144 H666" />
-    <text x={689} y={144}>y[n]</text>
+    <Wire d={last ? "M643 144 H666" : "M90 144 H666"} />
+    <text x={689} y={144}>{index + 1 === count ? 'y[n]' : 'v' + (index + 1) + '[n]'}</text>
   </>;
 }
 
@@ -97,9 +97,10 @@ export function DigitalFlow({ model, status, stage = 0, onStage }: {
 }) {
   const { t } = usePreferences();
   const id = useId().replace(/:/g, '');
-  const sections = 'sections' in model ? model.sections : null;
+  const iir = 'sections' in model;
+  const sections = iir ? model.sections : model.stages;
   const index = Math.min(stage, (sections?.length ?? 1) - 1);
-  const label = sections ? t('Biquad-Kaskade', 'Biquad cascade') : t('FIR-Verzögerungskette', 'FIR delay line');
+  const label = iir ? t('Biquad-Kaskade', 'Biquad cascade') : t('FIR-Verzögerungskette', 'FIR delay line');
   return <section className="digital-flow" aria-label={t('Signalflussgraph', 'Signal-flow graph')}>
     <div className="flow-description">
       <div className="flow-caption">
@@ -107,15 +108,15 @@ export function DigitalFlow({ model, status, stage = 0, onStage }: {
         <ScreenshotButton name={label} scope=".digital-flow" />
       </div>
       {sections ? <>
-        <span>{t('Direktform II, transponiert', 'Transposed direct form II')}</span>
-        <select aria-label={t('Biquad-Stufe', 'Biquad stage')} value={index} onChange={e => onStage?.(+e.target.value)}>
+        <span>{iir ? t('Direktform II, transponiert', 'Transposed direct form II') : sections[index].length + ' taps'}</span>
+        <select aria-label={iir ? t('Biquad-Stufe', 'Biquad stage') : t('FIR-Stufe', 'FIR stage')} value={index} onChange={e => onStage?.(+e.target.value)}>
           {sections.map((_, i) => <option key={i} value={i}>{t('Stufe', 'Stage')} {i + 1} / {sections.length}</option>)}
         </select>
       </> : 'taps' in model && <span>{model.taps.length} {t('Koeffizienten', 'taps')}</span>}
       {status && <span className="live-badge">{status}</span>}
     </div>
     <div className="flow-scroll">
-      {sections && <div className="cascade-strip" role="group" aria-label={t('Gesamte Biquad-Kaskade', 'Complete biquad cascade')}>
+      {sections && <div className="cascade-strip" role="group" aria-label={iir ? t('Gesamte Biquad-Kaskade', 'Complete biquad cascade') : t('Gesamte FIR-Kaskade', 'Complete FIR cascade')}>
         <span>x[n]</span>
         {sections.map((_, i) => <button type="button" key={i} aria-pressed={i === index}
           title={t('Stufe ', 'Stage ') + (i + 1)} onClick={() => onStage?.(i)}>
@@ -123,14 +124,14 @@ export function DigitalFlow({ model, status, stage = 0, onStage }: {
         </button>)}
         <span>y[n]</span>
       </div>}
-      <svg viewBox={sections ? '0 0 720 188' : '0 0 720 172'} role="img" aria-label={label}
+      <svg viewBox={iir ? '0 0 720 188' : '0 0 720 172'} role="img" aria-label={label}
         style={{ '--flow-arrow': `url(#${id})` } as CSSProperties}>
         <defs>
           <marker id={id} markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto">
             <path d="M0 0 L5 2.5 L0 5Z" />
           </marker>
         </defs>
-        {'taps' in model ? <FirChain taps={model.taps} />
+        {'taps' in model ? <FirChain index={index} count={sections?.length ?? 1} taps={model.stages?.[index] ?? model.taps} />
           : <Biquad row={model.sections[index]} index={index} count={model.sections.length} />}
       </svg>
     </div>

@@ -24,6 +24,7 @@ export function ResponsePlot({
   analysis,
   signal = false,
   playground = false,
+  allowGaps = playground,
   min,
   max,
   points,
@@ -38,6 +39,7 @@ export function ResponsePlot({
   analysis: { evaluate: (f: number) => Scattering<Complex> };
   signal?: boolean;
   playground?: boolean;
+  allowGaps?: boolean;
   min: number;
   max: number;
   points: number;
@@ -73,7 +75,7 @@ export function ResponsePlot({
       }
       data.sort((a, b) => a.frequency - b.frequency);
       if (
-        !playground && data.some((d) =>
+        !allowGaps && data.some((d) =>
           traces.some(
             (t) =>
               !Number.isFinite(d[t.key].re) || !Number.isFinite(d[t.key].im),
@@ -91,7 +93,7 @@ export function ResponsePlot({
           e instanceof Error ? e.message : "Frequenzgang nicht berechenbar.",
       };
     }
-  }, [analysis, min, max, points, cutoff, band?.lower, band?.upper, frequencyScale, playground]);
+  }, [analysis, min, max, points, cutoff, band?.lower, band?.upper, frequencyScale, allowGaps]);
   const data = sweep.data;
   if (sweep.error)
     return (

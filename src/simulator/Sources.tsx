@@ -179,7 +179,7 @@ export function useSourceNames(): Record<Kind, string> {
     step: t('Sprung', 'Step'),
     constant: t('Konstante', 'Constant'),
     file: t('Audiodatei', 'Audio file'),
-    stream: 'MP3 / AAC Stream',
+    stream: t('Internetradio', 'Internet radio'),
     mic: t('Mikrofon', 'Microphone'),
   };
 }
@@ -198,7 +198,7 @@ export function SourceFields({ source: s, rate, set, children }: {
   const period = canListen(rate) ? t('Periode', 'Period') : t('Laufzeit pro Zyklus', 'Cycle duration');
   return (
     <>
-      <LocalAudioPicker source={s} set={set}>
+      <LocalAudioPicker source={s} set={set} rate={clockRate(rate)}>
         <select
           aria-label={title + ' · Signal'}
           value={s.kind}

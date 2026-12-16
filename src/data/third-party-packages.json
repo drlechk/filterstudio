@@ -24,10 +24,26 @@
     "development": false
   },
   {
+    "name": "@audio/decode-flac",
+    "version": "2.0.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@audio/decode-flac/v/2.0.0",
+    "direct": true,
+    "development": false
+  },
+  {
     "name": "@audio/decode-gsm",
     "version": "0.1.0",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/@audio/decode-gsm/v/0.1.0",
+    "direct": true,
+    "development": false
+  },
+  {
+    "name": "@audio/decode-mod",
+    "version": "1.0.0",
+    "license": "BSD-3-Clause",
+    "url": "https://www.npmjs.com/package/@audio/decode-mod/v/1.0.0",
     "direct": true,
     "development": false
   },
@@ -40,10 +56,34 @@
     "development": false
   },
   {
+    "name": "@audio/decode-opus",
+    "version": "1.3.3",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@audio/decode-opus/v/1.3.3",
+    "direct": true,
+    "development": false
+  },
+  {
+    "name": "@audio/decode-qoa",
+    "version": "2.0.0",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@audio/decode-qoa/v/2.0.0",
+    "direct": true,
+    "development": false
+  },
+  {
     "name": "@audio/decode-tta",
     "version": "2.0.0",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/@audio/decode-tta/v/2.0.0",
+    "direct": true,
+    "development": false
+  },
+  {
+    "name": "@audio/decode-vorbis",
+    "version": "1.3.4",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@audio/decode-vorbis/v/1.3.4",
     "direct": true,
     "development": false
   },
@@ -446,6 +486,14 @@
     "url": "https://www.npmjs.com/package/@esbuild/win32-x64/v/0.28.2",
     "direct": false,
     "development": true
+  },
+  {
+    "name": "@eshaz/web-worker",
+    "version": "1.2.2",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@eshaz/web-worker/v/1.2.2",
+    "direct": false,
+    "development": false
   },
   {
     "name": "@eslint-community/eslint-utils",
@@ -920,6 +968,22 @@
     "development": false
   },
   {
+    "name": "@thi.ng/bitstream",
+    "version": "2.4.55",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@thi.ng/bitstream/v/2.4.55",
+    "direct": false,
+    "development": false
+  },
+  {
+    "name": "@thi.ng/errors",
+    "version": "2.6.17",
+    "license": "Apache-2.0",
+    "url": "https://www.npmjs.com/package/@thi.ng/errors/v/2.6.17",
+    "direct": false,
+    "development": false
+  },
+  {
     "name": "@types/babel__core",
     "version": "7.20.5",
     "license": "MIT",
@@ -1288,6 +1352,30 @@
     "development": true
   },
   {
+    "name": "@wasm-audio-decoders/common",
+    "version": "9.0.7",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@wasm-audio-decoders/common/v/9.0.7",
+    "direct": false,
+    "development": false
+  },
+  {
+    "name": "@wasm-audio-decoders/flac",
+    "version": "0.2.12",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@wasm-audio-decoders/flac/v/0.2.12",
+    "direct": false,
+    "development": false
+  },
+  {
+    "name": "@wasm-audio-decoders/ogg-vorbis",
+    "version": "0.1.20",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/@wasm-audio-decoders/ogg-vorbis/v/0.1.20",
+    "direct": false,
+    "development": false
+  },
+  {
     "name": "@xmldom/xmldom",
     "version": "0.9.12",
     "license": "MIT",
@@ -1500,6 +1588,14 @@
     "version": "5.0.5",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/classcat/v/5.0.5",
+    "direct": false,
+    "development": false
+  },
+  {
+    "name": "codec-parser",
+    "version": "2.5.0",
+    "license": "LGPL-3.0-or-later",
+    "url": "https://www.npmjs.com/package/codec-parser/v/2.5.0",
     "direct": false,
     "development": false
   },
@@ -2888,6 +2984,14 @@
     "development": true
   },
   {
+    "name": "qoa-format",
+    "version": "1.0.1",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/qoa-format/v/1.0.1",
+    "direct": false,
+    "development": false
+  },
+  {
     "name": "qs",
     "version": "6.17.1",
     "license": "BSD-3-Clause",
@@ -3084,6 +3188,14 @@
     "version": "1.0.2",
     "license": "MIT",
     "url": "https://www.npmjs.com/package/side-channel-weakmap/v/1.0.2",
+    "direct": false,
+    "development": false
+  },
+  {
+    "name": "simple-yenc",
+    "version": "1.0.4",
+    "license": "MIT",
+    "url": "https://www.npmjs.com/package/simple-yenc/v/1.0.4",
     "direct": false,
     "development": false
   },

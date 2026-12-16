@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { FrequencyInput } from '../components/FrequencyInput';
 import type { FilterBank } from '../lib/types';
@@ -11,7 +11,7 @@ import { formatUnitValue } from '../lib/unit-values';
 import type { WdfModel } from '../lib/wdf';
 import { analogToDigitalFrequency } from '../lib/wdf-response';
 import { adaptorCoefficientPorts, portSubscript } from '../lib/wdf-signal-flow';
-import { adjustBlock, previousBlockKeys, tuningTargets, type Adjustment, type BankTuning } from './tuning';
+import { adjustBlock, previousBlockKeys, tuningTargets, type Adjustment, type BankTuning, type TuningTarget } from './tuning';
 
 export function LiveValues({ model }: { model: WdfModel }) {
   const { t, language } = usePreferences();
@@ -57,6 +57,72 @@ export function LiveValues({ model }: { model: WdfModel }) {
       </table>
     </div>
   );
+}
+
+// Keep draft movements local so a slow render cannot stall the slider itself.
+function FrequencySlider({ target, frequency, label, unit, setUnit, scale, setScale, change }: {
+  target: TuningTarget; frequency: number; label: string;
+  unit: FrequencyUnit; setUnit: (unit: FrequencyUnit) => void;
+  scale: FrequencyScale; setScale: (scale: FrequencyScale) => void; change: (hz: number) => void;
+}) {
+  const { t, language } = usePreferences();
+  const [deferred, setDeferred] = useState(false);
+  const [draft, setDraft] = useState<number>();
+  const dragging = useRef(false);
+  const frame = useRef<number | null>(null);
+  const recent = useRef<boolean[]>([]);
+  useEffect(() => () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+  }, []);
+
+  function slide(position: number) {
+    const hz = frequencyAt(position, target.min, target.max, scale);
+    const rounded = position === 0 || position === 1 ? hz : Number(hz.toPrecision(6));
+    const next = Math.max(target.min, Math.min(target.max, rounded));
+    if (deferred && dragging.current) return setDraft(next);
+    if (!deferred && dragging.current && frame.current === null) {
+      // Include React's downstream graph and plot work. Ignore isolated stalls
+      // and background tabs where animation frames can be suspended.
+      const start = performance.now();
+      frame.current = requestAnimationFrame(() => {
+        frame.current = null;
+        if (document.hidden || !dragging.current) return;
+        recent.current = [...recent.current.slice(-4), performance.now() - start > 65];
+        if (recent.current.filter(Boolean).length >= 3) setDeferred(true);
+      });
+    }
+    change(next);
+  }
+  function finish() {
+    if (!dragging.current) return;
+    dragging.current = false;
+    if (draft !== undefined) change(draft);
+    setDraft(undefined);
+  }
+  const value = draft ?? frequency;
+  return <>
+    <div className="live-slider">
+      <input className="live-frequency" aria-label={label} type="range"
+        min={0} max={1} step="0.0001" disabled={target.min === target.max}
+        value={target.min === target.max ? 0 : frequencyPosition(value, target.min, target.max, scale)}
+        aria-valuetext={formatEngineering(value, 'Hz', 6, language)}
+        onPointerDown={e => { dragging.current = true; e.currentTarget.setPointerCapture(e.pointerId); }}
+        onPointerUp={finish} onLostPointerCapture={finish} onPointerCancel={finish} onBlur={finish}
+        onKeyDown={() => { dragging.current = true; }} onKeyUp={finish}
+        onChange={e => slide(+e.target.value)} />
+      <select aria-label={t('Skala der Live-Abstimmung', 'Live tuning scale')}
+        value={scale} onChange={e => setScale(e.target.value as FrequencyScale)}>
+        <option value="log">{t('Logarithmisch', 'Logarithmic')}</option>
+        <option value="linear">{t('Linear', 'Linear')}</option>
+      </select>
+    </div>
+    <FrequencyInput label={label} value={value} min={target.min} max={target.max}
+      unit={unit} onUnitChange={setUnit} onChange={change} />
+    {deferred && <small className="live-slow" role="status">{t(
+      'Live-Berechnung zu langsam. Frequenz wird erst beim Loslassen übernommen.',
+      'Live updates are too slow. Changes apply on release.',
+    )}</small>}
+  </>;
 }
 
 export function useLiveTuning(base: Compiled, bank?: FilterBank) {
@@ -134,11 +200,6 @@ export function useLiveTuning(base: Compiled, bank?: FilterBank) {
   const stage = compiled.paths[target.path].chain[target.index];
   const model = stage.model;
   const label = target.band ? t('Mittenfrequenz', 'Center frequency') : t('Grenzfrequenz', 'Cutoff frequency');
-  const slide = (position: number) => {
-    const hz = frequencyAt(position, target.min, target.max, scale);
-    const rounded = position === 0 || position === 1 ? hz : Number(hz.toPrecision(6));
-    change(Math.max(target.min, Math.min(target.max, rounded)));
-  };
   const toggle = (
     <label className="live-enable">
       <input type="checkbox" role="switch" aria-label={t('Live-Abstimmung', 'Live tuning')} checked={enabled}
@@ -176,19 +237,8 @@ export function useLiveTuning(base: Compiled, bank?: FilterBank) {
       <div className="live-tuning-row">
         {blockSelect}
         <span>{label}</span>
-        <div className="live-slider">
-          <input className="live-frequency" aria-label={label} type="range"
-            min={0} max={1} step="0.0001" disabled={target.min === target.max}
-            value={target.min === target.max ? 0 : frequencyPosition(frequency, target.min, target.max, scale)}
-            aria-valuetext={format(frequency)} onChange={e => slide(+e.target.value)} />
-          <select aria-label={t('Skala der Live-Abstimmung', 'Live tuning scale')}
-            value={scale} onChange={e => setScale(e.target.value as FrequencyScale)}>
-            <option value="log">{t('Logarithmisch', 'Logarithmic')}</option>
-            <option value="linear">{t('Linear', 'Linear')}</option>
-          </select>
-        </div>
-        <FrequencyInput key={inputRevision} label={label} value={frequency} min={target.min} max={target.max}
-          unit={unit} onUnitChange={setUnit} onChange={change} />
+        <FrequencySlider key={target.key + ':' + inputRevision} target={target} frequency={frequency}
+          label={label} unit={unit} setUnit={setUnit} scale={scale} setScale={setScale} change={change} />
         <button type="button" className="icon-button" title={t('Zurücksetzen', 'Reset') + ' · ' + format(target.reference)}
           aria-label={t('Frequenz zurücksetzen', 'Reset frequency')} onClick={() => {
             change(target.reference);

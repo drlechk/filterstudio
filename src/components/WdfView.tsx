@@ -10,6 +10,7 @@ import { usePreferences } from '../lib/preferences';
 import type { FrequencyUnit } from '../lib/frequency-units';
 import { formatEngineering } from '../lib/network';
 import { downloadFile } from '../lib/project';
+import type { LiveCircuit } from '../lib/filter-bank';
 import type { Project } from '../lib/types';
 import { formatUnitValue } from '../lib/unit-values';
 import { analogToDigitalFrequency } from '../lib/wdf-response';
@@ -206,37 +207,40 @@ function AdaptorDetails({ adaptor, model, onRoot }: { adaptor: WdfAdaptor; model
 }
 
 export type WdfRepresentation = 'adaptors' | 'signal';
-export function WdfView({ project, onChange, representation = 'adaptors' }: {
-  project: Project; onChange: (settings: WdfSettings) => void; representation?: WdfRepresentation;
+export function WdfView({ project, live, onChange, representation = 'adaptors' }: {
+  project: Project; live?: LiveCircuit; onChange: (settings: WdfSettings) => void; representation?: WdfRepresentation;
 }) {
   const { t, translate, language, theme } = usePreferences();
-  const sampleRate = project.wdf?.sampleRate ?? defaultWdfSampleRate(project.settings);
-  const prewarpFrequency = project.wdf?.prewarpFrequency;
+  const designRate = project.wdf?.sampleRate ?? defaultWdfSampleRate(project.settings);
+  const sampleRate = live?.model.sampleRate ?? designRate;
+  const prewarpFrequency = live ? live.model.prewarpFrequency : project.wdf?.prewarpFrequency;
+  const cutoff = live?.settings.cutoff ?? project.settings.cutoff;
   const [unit, setUnit] = useState<FrequencyUnit>(() => sampleRate >= 1e9 ? 'GHz' : sampleRate >= 1e6 ? 'MHz' : sampleRate >= 1e3 ? 'kHz' : 'Hz');
   const [selectedId, setSelectedId] = useState('');
   const [layoutMode, setLayoutMode] = useState<WdfLayoutMode>('ladder');
   const result = useMemo(() => {
+    if (live) return { model: live.model, error: null };
     try { return { model: buildWdf(project, sampleRate, project.wdf?.rootId), error: null }; }
     catch (e) { return { model: null, error: e instanceof Error ? e.message : String(e) }; }
-  }, [project.nodes, project.wires, project.settings, project.z2, sampleRate, project.wdf?.rootId, prewarpFrequency]);
+  }, [live, project.nodes, project.wires, project.settings, project.z2, sampleRate, project.wdf?.rootId, prewarpFrequency]);
   const model = result.model;
   const selected = model?.adaptors.find(a => a.id === selectedId) ?? model?.adaptors.find(a => a.id === model.rootId);
   const flow = useMemo(() => model ? wdfDiagram(model, selected?.id ?? '', layoutMode) : null, [model, selected?.id, layoutMode]);
   const eng = (n: number, unit: string) => formatEngineering(n, unit, 5, language);
-  const chooseRoot = (rootId: string) => { setSelectedId(rootId); onChange({ ...project.wdf, sampleRate, rootId }); };
+  const chooseRoot = (rootId: string) => { setSelectedId(rootId); onChange({ ...project.wdf, sampleRate: designRate, rootId }); };
   return <div className="wdf-view">
     <div className="wdf-controls">
       <div className="wdf-sample-rate"><span>{t('Abtastrate', 'Sample rate')} fₛ</span><FrequencyInput value={sampleRate} onChange={sampleRate => onChange({ ...project.wdf, sampleRate, rootId: model?.rootId ?? project.wdf?.rootId })}
-        label={t('WDF-Abtastrate', 'WDF sample rate')} unit={unit} onUnitChange={setUnit} min={prewarpFrequency === undefined ? 1 : Math.max(1, 2 * prewarpFrequency * (1 + Number.EPSILON))} max={MAX_WDF_SAMPLE_RATE} /></div>
+        label={t('WDF-Abtastrate', 'WDF sample rate')} unit={unit} onUnitChange={setUnit} min={project.wdf?.prewarpFrequency === undefined ? 1 : Math.max(1, 2 * project.wdf.prewarpFrequency * (1 + Number.EPSILON))} max={MAX_WDF_SAMPLE_RATE} /></div>
       <label className="wdf-prewarp-toggle"><input type="checkbox" checked={prewarpFrequency !== undefined}
         aria-label={t('Bauelemente vorverzerren', 'Prewarp component values')}
-        onChange={e => onChange({ ...project.wdf, sampleRate,
-          prewarpFrequency: e.target.checked ? (project.settings.cutoff < sampleRate / 2 ? project.settings.cutoff : sampleRate / 4) : undefined })} />
+        onChange={e => onChange({ ...project.wdf, sampleRate: designRate,
+          prewarpFrequency: e.target.checked ? (project.settings.cutoff < designRate / 2 ? project.settings.cutoff : designRate / 4) : undefined })} />
         {t('Vorverzerrung', 'Prewarping')}</label>
       {prewarpFrequency !== undefined && <div className="wdf-sample-rate"><span>{t('Referenzfrequenz', 'Match frequency')} fₚ</span>
-        <FrequencyInput value={prewarpFrequency} onChange={prewarpFrequency => onChange({ ...project.wdf, sampleRate, prewarpFrequency })}
+        <FrequencyInput value={prewarpFrequency} onChange={prewarpFrequency => onChange({ ...project.wdf, sampleRate: designRate, prewarpFrequency })}
           label={t('WDF-Vorverzerrungsfrequenz', 'WDF prewarping frequency')} unit={unit} onUnitChange={setUnit}
-          min={Number.MIN_VALUE} max={sampleRate / 2 * (1 - Number.EPSILON)} /></div>}
+          min={Number.MIN_VALUE} max={designRate / 2 * (1 - Number.EPSILON)} /></div>}
       <label>{t('Wurzelelement', 'Root element')}<select aria-label={t('WDF-Wurzelelement', 'WDF root element')} value={model?.rootId ?? ''} disabled={!model} onChange={e => chooseRoot(e.target.value)}>
         {!model && <option value="">—</option>}{model?.adaptors.map(a => <option key={a.id} value={a.id}>{a.label} · {a.kind === 'series' ? t('Serie', 'Series') : t('Parallel', 'Parallel')}</option>)}
       </select></label>
@@ -299,7 +303,7 @@ export function WdfView({ project, onChange, representation = 'adaptors' }: {
       <p>{t('Die Vergleichsdiagramme verwenden dieselbe S₂₁-Normierung wie die analoge Analyse. Der WDF-Frequenzgang wird über die bilineare Abbildung ausgewertet; die analoge Referenz bleibt auf der ursprünglichen Frequenzachse.',
         'The comparison plots use the same S₂₁ normalization as the analog analysis. The WDF frequency response is evaluated via the bilinear mapping; the analog reference remains on the original frequency axis.')}</p>
       <Formula latex={String.raw`S_{21}=2\sqrt{\frac{R_1}{R_2}}\,\frac{V_{\mathrm{out}}}{V_s}`} />
-      <p>{t('Abbildung der analogen Bezugsfrequenz:', 'Mapping of the analog reference frequency:')} {eng(project.settings.cutoff, 'Hz')} → {model ? eng(analogToDigitalFrequency(project.settings.cutoff, sampleRate, prewarpFrequency), 'Hz') : '—'}.</p>
+      <p>{t('Abbildung der analogen Bezugsfrequenz:', 'Mapping of the analog reference frequency:')} {eng(cutoff, 'Hz')} → {model ? eng(analogToDigitalFrequency(cutoff, sampleRate, prewarpFrequency), 'Hz') : '—'}.</p>
       <div className="wdf-source-links"><a href="https://www.dsprelated.com/freebooks/filters/Frequency_Warping.html" target="_blank" rel="noopener noreferrer">J. O. Smith · {t('Vorverzerrung', 'Prewarping')}</a><a href="https://www.dsprelated.com/freebooks/pasp/Adaptors_Wave_Digital_Elements.html" target="_blank" rel="noopener noreferrer">J. O. Smith · {t('WDF-Adaptoren', 'WDF adaptors')}</a>
         <a href="https://dafx.de/paper-archive/2015/DAFx-15_submission_53.pdf" target="_blank" rel="noopener noreferrer">Werner, Smith &amp; Abel · DAFx-15</a></div>
     </details>

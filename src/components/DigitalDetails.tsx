@@ -7,7 +7,8 @@ import { butterworthOrder } from '../lib/digital-tolerance';
 import { usePreferences } from '../lib/preferences';
 import { MathView, Formula } from './MathView';
 import { PoleZeroPlot } from './PoleZeroPlot';
-import { FirConstruction } from './FirConstruction';
+import { useState } from 'react';
+import { FirConstruction, Sequence } from './FirConstruction';
 import './DigitalDetails.css';
 
 const tex = String.raw;
@@ -54,8 +55,25 @@ type Props = {
   onStage: (index: number) => void;
 };
 
+function ManualFir({ taps, stages, stage }: { taps: number[]; stages: number[][]; stage: number }) {
+  const { t } = usePreferences();
+  const [sample, select] = useState(0);
+  const row = stages[stage];
+  return <section className="digital-details">
+    <Sequence title={t('Impulsantwort der Kaskade', 'Cascade impulse response')} values={taps}
+      symbol="h" color="var(--trace-s21)" index={Math.min(sample, taps.length-1)} select={select} />
+    {stages.length > 1 && <Sequence title={t('Stufe ', 'Stage ') + (stage+1)} values={row}
+      symbol={'h' + (stage+1)} color="var(--trace-s11)" index={Math.min(sample, row.length-1)} select={select} />}
+    <MathView title={t('Gesamtübertragungsfunktion', 'Overall transfer function')}
+      description={t('Die Faltung der Stufen ergibt die gesamte Impulsantwort.', 'Convolving the stages gives the overall impulse response.')}
+      latex={tex`H(z)=\prod_{k=1}^{${stages.length}}H_k(z)=\sum_{n=0}^{${taps.length-1}} h[n]z^{-n}`} />
+    <Formula latex={tex`H_{${stage+1}}(z)=\sum_{n=0}^{${row.length-1}}h_{${stage+1}}[n]z^{-n}`} />
+  </section>;
+}
+
 export function DigitalDetails({ design, model, stage, onStage, status }: Props) {
   const { t } = usePreferences();
+  if ('taps' in model && model.stages) return <ManualFir taps={model.taps} stages={model.stages} stage={stage} />;
   if ('taps' in model) return <FirConstruction design={design} taps={model.taps} status={status} />;
   const { sections } = model;
   const count = sections.length;
@@ -63,14 +81,16 @@ export function DigitalDetails({ design, model, stage, onStage, status }: Props)
   return <section className="digital-details">
     <div className="detail-caption">
       <h2>{t('Biquad-Kaskade', 'Biquad cascade')}{status && ' · ' + status}</h2>
-      <strong>N = {count * 2} · {count} {count === 1 ? 'Biquad' : 'Biquads'}</strong>
+      <strong>{!design.manual && 'N = ' + count * 2 + ' · '}{count} {count === 1 ? 'Biquad' : 'Biquads'}</strong>
     </div>
     <div className="cascade-grid">
       <div>
         <h3>{t('Gesamtübertragungsfunktion', 'Overall transfer function')}</h3>
+        {design.manual ? <Formula latex={tex`H(z)=\prod_{k=1}^{${count}}H_k(z)`} /> : <>
         <p>{t('Jede Stufe hat Grad zwei. In Reihe addieren sich die Grade und die Übertragungsfunktionen werden multipliziert.',
           'Each stage has order two. In series the orders add and the transfer functions multiply.')}</p>
         <Formula latex={tex`K=\frac{N}{2}=\frac{${count * 2}}{2}=${count},\qquad H(z)=\prod_{k=1}^{${count}}H_k(z)`} />
+        </>}
         <div className="biquad-list" role="group" aria-label={t('Übertragungsfunktionen der Stufen', 'Stage transfer functions')}>
           {sections.map((row, i) => <button key={i} type="button" aria-pressed={i === stage}
             aria-label={t(`Biquad ${i + 1} auswählen`, `Select biquad ${i + 1}`)}
@@ -80,16 +100,16 @@ export function DigitalDetails({ design, model, stage, onStage, status }: Props)
         </div>
         <p>{t('Wähle eine Stufe für Signalfluss, Pole und Gleichung. Die Anzeige ist gerundet. Alle Rechenwerte stehen unter Koeffizienten.',
           'Select a stage for its signal flow, roots and equation. Values shown are rounded. See Coefficients for full precision.')}</p>
-        <details className="order-guide" open><summary>{t('Wie ergibt sich die Ordnung?', 'How is the order determined?')}</summary>
+        {!design.manual && <details className="order-guide" open><summary>{t('Wie ergibt sich die Ordnung?', 'How is the order determined?')}</summary>
           <IirOrder design={design} count={count} />
-        </details>
+        </details>}
       </div>
       <PoleZeroPlot sections={sections} stage={stage} />
     </div>
     <MathView title={t('Wurzeln der gewählten Stufe', 'Roots of the selected stage') + ' · H' + (stage + 1)}
       description={t('Multipliziere Zähler und Nenner mit z². Die Nullstellen des Zählers ergeben die Kreise im Diagramm, die Nullstellen des Nenners die Pole (Kreuze).',
         'Multiply both polynomials by z². The numerator roots give the circles in the plot. The denominator roots give the poles (crosses).')}
-      latex={tex`p_{1,2}=\frac{-a_1\pm\sqrt{a_1^2-4a_2}}{2},\qquad z_{1,2}=\frac{-b_1\pm\sqrt{b_1^2-4b_0b_2}}{2b_0}`} />
+      latex={!sections[stage][0] ? tex`z^2+a_1z+a_2=0,\qquad b_1z+b_2=0` : tex`p_{1,2}=\frac{-a_1\pm\sqrt{a_1^2-4a_2}}{2},\qquad z_{1,2}=\frac{-b_1\pm\sqrt{b_1^2-4b_0b_2}}{2b_0}`} />
     <MathView title={t('Gesamtes H(z) in Faktorform', 'Full H(z) in factored form')}
       description={t('Für die Berechnung bleiben die Faktoren getrennt. Das vermeidet die empfindliche Auswertung eines Polynoms hohen Grades.',
         'The implementation keeps the factors separate to avoid evaluating a numerically sensitive high-order polynomial.')}

@@ -6,7 +6,8 @@ import { blockKey, type BankTuning } from '../simulator/tuning';
 import { usePreferences } from '../lib/preferences';
 import type { Branch, DigitalDesign, FilterBlock, Project, ToleranceSpec } from '../lib/types';
 import { blockRate, compileFilter, signalAnalysis, snapshotBlock, type CompiledBlock } from '../lib/filter-bank';
-import { bandDesign, designDigital, digitalReference, digitalResponse } from '../lib/digital';
+import { ManualStages } from './ManualStages';
+import { bandDesign, designDigital, digitalReference, digitalResponse, parameterDesign, unityStage } from '../lib/digital';
 import { formatEngineering } from '../lib/network';
 import { downloadFile, parseProject } from '../lib/project';
 import type { FrequencyScale, MagnitudeScale } from '../lib/plot-scales';
@@ -57,8 +58,10 @@ function maskDraft(d?: DigitalDesign): MaskDraft | null {
   return d?.tolerance ? { sampleRate: d.sampleRate, window: d.window, spec: d.tolerance } : null;
 }
 
-function DigitalControls({ design: d, update, draft, setDraft, selectMode, applyButton, candidate, error: maskError }: {
+function DigitalControls({ design: d, stage, onStage, update, draft, setDraft, selectMode, applyButton, candidate, error: maskError }: {
   design: DigitalDesign;
+  stage: number;
+  onStage: (index: number) => void;
   update: (d: DigitalDesign) => void;
   draft: MaskDraft | null;
   setDraft: (draft: MaskDraft) => void;
@@ -72,6 +75,8 @@ function DigitalControls({ design: d, update, draft, setDraft, selectMode, apply
   const [error, setError] = useState('');
   const [reset, setReset] = useState(0);
   const [frequencyUnit, onFrequencyUnitChange] = useState<FrequencyUnit>('Hz');
+  const savedStages = useRef<Partial<Record<DigitalDesign['kind'], number[][]>>>({});
+  const manual = d.manual && !draft;
   const rate = draft?.sampleRate ?? d.sampleRate;
   const response = draft?.spec.response ?? d.response;
   const window = draft?.window ?? d.window;
@@ -101,17 +106,34 @@ function DigitalControls({ design: d, update, draft, setDraft, selectMode, apply
     <>
       <h2>
         {d.kind} ·{' '}
-        {d.kind === 'FIR'
+        {manual ? t('Eigene Stufen', 'Custom stages') : d.kind === 'FIR'
           ? t('Fenstermethode', 'Windowed sinc')
           : !draft && bandDesign(d) && d.bandMethod !== 'butterworth'
             ? t('Biquad-Kaskade', 'Biquad cascade')
             : 'Butterworth'}
       </h2>
       <div className="segmented design-mode" role="group" aria-label={t('Entwurfsmodus', 'Design mode')}>
-        <button className={!draft ? 'active' : ''} aria-pressed={!draft}
-          onClick={() => { setError(''); selectMode(false); }}>{t('Parameter', 'Parameters')}</button>
+        <button className={!draft && !manual ? 'active' : ''} aria-pressed={!draft && !manual}
+          onClick={() => {
+            setError('');
+            selectMode(false);
+            if (d.manual) {
+              savedStages.current[d.kind] = d.manual;
+              update(parameterDesign(d));
+            }
+          }}>{t('Parameter', 'Parameters')}</button>
         <button className={draft ? 'active' : ''} aria-pressed={!!draft} disabled={digitalMaskLimit(rate) <= 1}
           onClick={() => { setError(''); selectMode(true); }}>{t('Toleranzmaske', 'Tolerance mask')}</button>
+        <button className={manual ? 'active' : ''} aria-pressed={!!manual}
+          onClick={() => {
+            if (manual) return;
+            selectMode(false);
+            setError('');
+            if (!d.manual) {
+              onStage(0);
+              update({ ...(candidate ?? d), sampleRate: rate, tolerance: undefined, manual: savedStages.current[d.kind] ?? [unityStage(d.kind)] });
+            }
+          }}>{t('Manuell', 'Manual')}</button>
       </div>
       {applyButton}
       <Hz
@@ -120,6 +142,14 @@ function DigitalControls({ design: d, update, draft, setDraft, selectMode, apply
         value={rate}
         update={(sampleRate) => change({ sampleRate })}
       />
+      {manual ? <ManualStages key={d.kind + stage} design={d} stage={stage} onStage={onStage}
+        update={manual => change({ manual })} importDesign={() => {
+          try {
+            const model = designDigital(parameterDesign(d));
+            change({ manual: 'taps' in model ? [model.taps] : model.sections });
+            onStage(0);
+          } catch (e) { setError(translate((e as Error).message)); }
+        }} /> : <>
       <label>
         {t('Filtertyp', 'Filter type')}
         <select
@@ -224,6 +254,7 @@ function DigitalControls({ design: d, update, draft, setDraft, selectMode, apply
           )}
         </>
       )}
+      </>}
       {error && <p role="alert">{error}</p>}
     </>
   );
@@ -397,7 +428,7 @@ function BankEditor({ project, commit, openFilters, undo, redo, bankTuning }: Pr
                     <button className="bank-tune" disabled={!target} title={target ? tune : undefined}
                       aria-label={target ? tune : block.name} aria-pressed={selected}
                       onClick={() => bankTuning?.select(index)}>
-                      <span className="bank-id">Block {j + 1} · {block.digital?.kind ?? 'WDF'} · {labels[design.response]}</span>
+                      <span className="bank-id">Block {j + 1} · {block.digital?.kind ?? 'WDF'} · {block.digital?.manual ? t('Manuell', 'Manual') : labels[design.response]}</span>
                       <strong>{block.name}</strong>
                       {target && <span className={frequency !== undefined ? 'bank-live' : undefined}>
                         {label} · {formatEngineering(frequency ?? target.reference, 'Hz', 6, language === 'de' ? 'de-DE' : 'en-US')}
@@ -466,9 +497,9 @@ export default function FilterDesigner(props: Props) {
   const result = useMemo(() => {
     if (!rate) return {};
     try {
-      const { model, transfer, branchTransfers } = liveBank ?? compileFilter(project, bank, rate);
+      const { model, transfer, branchTransfers } = liveBank ?? compileFilter(project, bank, rate, true);
       return {
-        analysis: { ...signalAnalysis(transfer), fRef: !bank && project.digital ? digitalReference(project.digital) : undefined },
+        analysis: { ...signalAnalysis(transfer), fRef: !bank && project.digital && !project.digital.manual ? digitalReference(project.digital) : undefined },
         branches: branchTransfers.map(signalAnalysis),
         block: 'branches' in model ? model.branches[0].blocks[0] : undefined,
       };
@@ -489,8 +520,9 @@ export default function FilterDesigner(props: Props) {
   const [showFlow, setShowFlow] = useState(true);
   if (previous !== design) {
     setPrevious(design);
+    if (design?.kind !== previous?.kind) setChoice(0);
     // Keep an open mask for comparison when switching IIR ↔ FIR.
-    const next = design?.kind !== previous?.kind && !design?.tolerance ? draft : maskDraft(design);
+    const next = design?.kind !== previous?.kind && !design?.tolerance && !design?.manual ? draft : maskDraft(design);
     setDraft(next);
     if (!!next !== !!draft) setView(next ? 'tolerance' : 'response');
   }
@@ -508,7 +540,7 @@ export default function FilterDesigner(props: Props) {
     try {
       const { spec, sampleRate, window } = mask;
       const applied = design.tolerance === spec && design.sampleRate === sampleRate && design.window === window;
-      const candidate = applied ? design : designDigitalTolerance({ ...design, sampleRate, window }, spec);
+      const candidate = applied ? design : designDigitalTolerance({ ...parameterDesign(design), sampleRate, window }, spec);
       const model = designDigital(candidate);
       return { applied, candidate, model, analysis: {
         ...signalAnalysis(f => digitalResponse(model, 2 * Math.PI * f / sampleRate)),
@@ -519,7 +551,7 @@ export default function FilterDesigner(props: Props) {
     }
   }, [mask, design]);
   const pending = !!mask && !preview.applied;
-  const live = !bank && design && props.tunedBlock?.digital?.kind === design.kind ? props.tunedBlock : undefined;
+  const live = !bank && design && !design.manual && props.tunedBlock?.digital?.kind === design.kind ? props.tunedBlock : undefined;
   const liveAnalysis = useMemo(() => live?.digital && {
     ...signalAnalysis(live.transfer), fRef: digitalReference(live.digital),
   }, [live]);
@@ -537,8 +569,8 @@ export default function FilterDesigner(props: Props) {
   const selectedBlock = live?.model ?? (mask ? preview.model : block);
   const model = selectedBlock && !('elements' in selectedBlock) ? selectedBlock : undefined;
   const analysis = live ? liveAnalysis : mask ? preview.analysis : result.branches?.[selection] ?? result.analysis;
-  const band = active && bandDesign(active) ? { lower: active.cutoff, upper: active.upper } : undefined;
-  const center = active ? digitalReference(active) : -1;
+  const band = active && !active.manual && bandDesign(active) ? { lower: active.cutoff, upper: active.upper } : undefined;
+  const center = active && !active.manual ? digitalReference(active) : -1;
   const status = live || liveBank ? 'Live' : pending ? t('Vorschau', 'Preview') : undefined;
   const { exportRef } = props;
   useLayoutEffect(() => {
@@ -549,13 +581,13 @@ export default function FilterDesigner(props: Props) {
   // Keep the plot in place if dragging a mask edge makes the draft infeasible.
   const flowModel = model ?? (block && !('elements' in block) ? block : undefined);
   const flowStatus = model ? status : t('Aktueller Filter', 'Current filter');
-  const stages = flowModel && 'sections' in flowModel ? flowModel.sections.length : 1;
+  const stages = flowModel && 'sections' in flowModel ? flowModel.sections.length : flowModel?.stages?.length ?? 1;
   const stage = Math.min(choice, stages - 1);
   const currentView = bank ? 'response' : view;
   const flowLabel = t('Signalflussgraph', 'Signal-flow graph');
   const scales = { frequencyScale, onFrequencyScaleChange, magnitudeScale, onMagnitudeScaleChange, phaseMode, onPhaseModeChange };
   const response = (mode: 'magnitude' | 'phase') => analysis && (
-    <ResponsePlot signal {...scales} {...{ mode, analysis, min, max, band, dbRange, onDbRangeChange }}
+    <ResponsePlot signal allowGaps={!!active?.manual} {...scales} {...{ mode, analysis, min, max, band, dbRange, onDbRangeChange }}
       points={1201} cutoff={center} onExport={csv => downloadFile(project.name + '.csv', csv, 'text/csv')} />
   );
   return (
@@ -567,7 +599,7 @@ export default function FilterDesigner(props: Props) {
           {props.filterSelector}
           <div className="design-panel" ref={controls}>
             <DigitalControls design={project.digital!} update={(digital) => commit({ ...project, digital })}
-              {...{ draft, setDraft, selectMode }} candidate={preview.candidate} error={preview.error}
+              stage={stage} onStage={setChoice} {...{ draft, setDraft, selectMode }} candidate={preview.candidate} error={preview.error}
               applyButton={mask && (
                 <button className={preview.applied ? 'button secondary' : 'button primary'}
                   disabled={!preview.candidate || preview.applied}
@@ -590,7 +622,7 @@ export default function FilterDesigner(props: Props) {
               aria-pressed={showFlow} onClick={() => setShowFlow(!showFlow)}>
               <Network size={16} /><span>{flowLabel}</span>
             </button>
-            {flowModel && <strong>{t('Ordnung', 'Order')} {'sections' in flowModel ? stages * 2 : flowModel.taps.length - 1}</strong>}
+            {flowModel && !(active?.manual && 'sections' in flowModel) && <strong>{t('Ordnung', 'Order')} {'sections' in flowModel ? stages * 2 : flowModel.taps.length - 1}</strong>}
             {flowModel && 'sections' in flowModel && <span>{stages} {stages === 1 ? 'Biquad' : 'Biquads'}</span>}
           </div>
           <div className="canvas-actions"><HistoryActions undo={undo} redo={redo} /></div>
@@ -693,7 +725,14 @@ export default function FilterDesigner(props: Props) {
                 {status && ' · ' + status}</h2>
             </div>
             {'taps' in model
-              ? <pre>{model.taps.map((v, i) => [i, v].join('  ')).join('\n')}</pre>
+              ? <>
+                  {model.stages && model.stages.length > 1 && <>
+                    <h3>{t('Stufe', 'Stage')} {stage + 1}</h3>
+                    <pre>{model.stages[stage].map((v, i) => [i, v].join('  ')).join('\n')}</pre>
+                    <h3>{t('Gesamte Kaskade', 'Entire cascade')}</h3>
+                  </>}
+                  <pre>{model.taps.map((v, i) => [i, v].join('  ')).join('\n')}</pre>
+                </>
               : <BiquadTable sections={model.sections} stage={stage} onStage={i => {
                   setChoice(i);
                   setView('construction');

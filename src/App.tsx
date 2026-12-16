@@ -114,6 +114,7 @@ import {
 import type {
   CircuitNode,
   CircuitWire,
+  DigitalDesign,
   FilterFamily,
   FilterSettings,
   Project,
@@ -123,7 +124,7 @@ import type {
 
 import type { BankTuning } from "./simulator/tuning";
 import type { CompiledBlock } from "./lib/filter-bank";
-import { defaultDigital } from "./lib/digital";
+import { defaultDigital, parameterDesign } from "./lib/digital";
 
 import { studioModules } from "./studio-modules";
 
@@ -488,7 +489,16 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const [transport, setTransport] = useState<HTMLDivElement | null>(null);
   const [localProject, setProject] = useState<Project>(startingProject);
   const project = detached?.snapshot.project ?? localProject;
+  // Project edits and the simulator always use the stored ladder. Only display
+  // and analysis follow the temporary component values of the auditioned WDF.
+  const liveCircuit = detached ? detached.snapshot.liveCircuit
+    : tunedBlock && !tunedBlock.digital && !project.digital && tunedBlock.block.nodes === project.nodes
+      ? tunedBlock.liveCircuit : undefined;
+  const circuit = useMemo(() => liveCircuit ? {
+    ...project, nodes: liveCircuit.nodes, settings: liveCircuit.settings, wdf: liveCircuit.wdf,
+  } : project, [project, liveCircuit]);
   const previousDigital = useRef(startingProject.digital);
+  const manualDesigns = useRef<Partial<Record<DigitalDesign['kind'], DigitalDesign>>>({});
   const analogVisible = mode === "composer" && !project.digital;
   const graph = useMemo(() => project.playground ?? example("fir", project.digital?.sampleRate),
     [project.playground, project.digital?.sampleRate]);
@@ -634,7 +644,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
     }
   }
   const sharedDesign = useMemo(() => ({ settings, tolerance: toleranceDraft, mode: designMode }), [settings, toleranceDraft, designMode]);
-  const canvasHost = useCanvasHost({ project, canUndo, canRedo, busy: generating, design: sharedDesign }, {
+  const canvasHost = useCanvasHost({ project, liveCircuit, canUndo, canRedo, busy: generating, design: sharedDesign }, {
     commit, undo, redo,
     setTolerance: spec => { setToleranceDraft(spec); setDesignMode('tolerance'); },
     focus: view => {
@@ -655,19 +665,20 @@ const FilterWorkspace = memo(function FilterWorkspace({
   }
   const evaluation = useMemo(() => {
     try {
-      const sections = orderedSections(project.nodes, project.wires);
+      const sections = orderedSections(circuit.nodes, circuit.wires);
       return {
         sections,
+        originalSections: circuit.nodes === project.nodes ? sections : orderedSections(project.nodes, project.wires),
         analysis: analyzeNetwork(sections, {
-          fRef: project.settings.cutoff,
-          z1: project.settings.impedance,
-          z2: project.z2,
+          fRef: circuit.settings.cutoff,
+          z1: circuit.settings.impedance,
+          z2: circuit.z2,
         }),
         error: null,
       };
     } catch (e) {
       return {
-        sections: [],
+        sections: [], originalSections: [],
         analysis: null,
         error:
           e instanceof Error
@@ -677,21 +688,22 @@ const FilterWorkspace = memo(function FilterWorkspace({
     }
   }, [
     project.nodes,
-    project.wires,
-    project.settings.cutoff,
-    project.settings.impedance,
-    project.z2,
+    circuit.nodes,
+    circuit.wires,
+    circuit.settings.cutoff,
+    circuit.settings.impedance,
+    circuit.z2,
   ]);
   const analysis = evaluation.analysis;
-  const selected = project.nodes.find((n) => n.id === selectedId);
+  const selected = circuit.nodes.find((n) => n.id === selectedId);
   const circuitIsEmpty =
-    !project.nodes.some((node) => node.section) && project.wires.length === 0;
-  const atCutoff = analysis?.evaluate(project.settings.cutoff);
+    !circuit.nodes.some((node) => node.section) && circuit.wires.length === 0;
+  const atCutoff = analysis?.evaluate(circuit.settings.cutoff);
   const title = `${familyNames[project.settings.family]}-${responseLabels[project.settings.response]}`;
   const bandMode = isBandResponse(settings.response);
   const draftBand = bandMode ? bandEdges(settings) : null;
-  const projectBand = isBandResponse(project.settings.response)
-    ? bandEdges(project.settings)
+  const projectBand = isBandResponse(circuit.settings.response)
+    ? bandEdges(circuit.settings)
     : undefined;
   const atBandEdges =
     analysis && projectBand
@@ -715,9 +727,9 @@ const FilterWorkspace = memo(function FilterWorkspace({
     reference &&
     analysis &&
     reference.z2 === project.z2 &&
-    reference.sections.length === evaluation.sections.length &&
+    reference.sections.length === evaluation.originalSections.length &&
     reference.sections.every((s, i) => {
-      const actual = evaluation.sections[i];
+      const actual = evaluation.originalSections[i];
       return (
         s.kind === actual.kind &&
         s.connection === actual.connection &&
@@ -1044,8 +1056,8 @@ const FilterWorkspace = memo(function FilterWorkspace({
           plots: { sMagnitude:true, sPhase:true, attenuation:showMask, transmissionPhase:showMask,
             wdfMagnitude:wdf, wdfPhase:wdf } };
         file = format === "tex"
-          ? (await import("./lib/circuit-export")).circuitLatex(project, options, analysis, exportContext)
-          : await (await studioModules.pdf()).circuitPdf(project, options, analysis, exportContext);
+          ? (await import("./lib/circuit-export")).circuitLatex(circuit, options, analysis, exportContext)
+          : await (await studioModules.pdf()).circuitPdf(circuit, options, analysis, exportContext);
         kind = wdf ? "WDF" : "Analog";
       }
       downloadFile(`${name}-${kind}.${format}`, file, "application/x-tex");
@@ -1253,7 +1265,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                 <button className="icon-button" onClick={redo} disabled={!canRedo || generating} aria-label={t("Wiederholen", "Redo")} title={t("Wiederholen", "Redo")}><Redo2 size={16} /></button>
               </div>}
             </div>
-            {circuitView === "wdf" ? <WdfView project={project} onChange={wdf => commit({ ...project, wdf })} representation={wdfRepresentation} /> : <>
+            {circuitView === "wdf" ? <WdfView project={project} live={liveCircuit} onChange={wdf => commit({ ...project, wdf })} representation={wdfRepresentation} /> : <>
             <ComponentRoundingControls
               id={`component-rounding-${tabId}`}
               open={showRounding}
@@ -1276,6 +1288,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                   active={active && analogVisible}
                   precision={componentPrecision}
                   nodes={project.nodes}
+                  displayNodes={circuit.nodes}
                   wires={project.wires}
                   selectedId={selectedId}
                   onChange={(nodes: CircuitNode[], wires: CircuitWire[]) =>
@@ -1576,6 +1589,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                 preview={tolerancePreview.analysis}
                 previewError={tolerancePreview.error}
                 actual={analysis}
+                live={!!liveCircuit}
                 onChange={spec => detached
                   ? detachedAction(revision => detached.session.setTolerance(spec, revision))
                   : setToleranceDraft(spec)}
@@ -1637,7 +1651,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                   {...plotScales}
                   analysis={analysis}
                   {...project.sweep}
-                  cutoff={project.settings.cutoff}
+                  cutoff={circuit.settings.cutoff}
                   band={projectBand}
                   mode="magnitude"
                   dbRange={sParameterDbRange}
@@ -1719,7 +1733,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                     {...plotScales}
                     analysis={analysis}
                     {...project.sweep}
-                    cutoff={project.settings.cutoff}
+                    cutoff={circuit.settings.cutoff}
                     band={projectBand}
                     mode="phase"
                     dbRange={sParameterDbRange}
@@ -1824,7 +1838,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                 </div>
                 <ApproximationView
                   approximation={approximation}
-                  settings={project.settings}
+                  settings={circuit.settings}
                   matchesPrototype={matchesPrototype}
                 />
                 <h3 className="circuit-polynomials-heading">
@@ -2066,7 +2080,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
             )}
           </section>
   );
-  const wdfPlots = <WdfPlotPanel onRangeChange={setWdfRange} id={`${tabId}-wdf-plots`} project={project} analysis={analysis}
+  const wdfPlots = <WdfPlotPanel onRangeChange={setWdfRange} id={`${tabId}-wdf-plots`} project={circuit} liveModel={liveCircuit?.model} analysis={analysis}
     plotScales={plotScales} dbRange={sParameterDbRange} onDbRangeChange={setSParameterDbRange}
     onDetach={detached ? undefined : destination => detachCanvas(destination, 'wdf-response')} />;
 
@@ -2109,9 +2123,13 @@ const FilterWorkspace = memo(function FilterWorkspace({
             onClick={() => {
               if (playground) setMode?.("composer");
               if (selected || kind === (project.digital?.kind ?? 'WDF')) return;
-              if (project.digital) previousDigital.current = project.digital;
+              if (project.digital) {
+                previousDigital.current = project.digital;
+                manualDesigns.current[project.digital.kind] = project.digital.manual ? project.digital : undefined;
+              }
               const preset = previousDigital.current ?? defaultDigital;
-              const digital = kind === "WDF" ? undefined : preset.kind === kind ? preset : { ...preset, kind, tolerance: undefined };
+              const digital = kind === "WDF" ? undefined : manualDesigns.current[kind] ??
+                (preset.kind === kind ? preset : { ...parameterDesign(preset), kind });
               commit({ ...project, digital });
             }}
           >
@@ -2295,7 +2313,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
           {playground ? <div className="project-title"><h1>Digital Playground</h1>
             <span className="order-badge">{formatEngineering(graph.rate, "Hz", 6)}<span ref={setTargetSlot} /></span>
           </div> : bankVisible || project.digital ? <div className="project-title">
-            <h1>{bankVisible ? t("Filterbank", "Filter bank") : project.digital!.kind + " · " + responseLabels[project.digital!.response]}</h1>
+            <h1>{bankVisible ? t("Filterbank", "Filter bank") : project.digital!.kind + " · " + (project.digital!.manual ? t("Manuell", "Manual") : responseLabels[project.digital!.response])}</h1>
             <span className="order-badge">{bankVisible ? t(`${project.bank?.branches.length ?? 0} Zweige`,`${project.bank?.branches.length ?? 0} branches`) : formatEngineering(project.digital!.sampleRate,"Hz",6)}<span ref={setTargetSlot} /></span>
           </div> : <>
           <div className="project-title">
@@ -2319,7 +2337,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
         <div ref={setTransport} className="composer-transport" />
         {!playground && !bankVisible && !project.digital && <div className="project-summary" role="group" aria-label={t("Filtereigenschaften", "Filter properties")}>
           <span>
-            <b>{formatEngineering(project.settings.cutoff, "Hz")}</b>{" "}
+            <b>{formatEngineering(circuit.settings.cutoff, "Hz")}</b>{" "}
             {projectBand
               ? t("Mittenfrequenz", "Center frequency")
               : t("Bezugsfrequenz", "Reference frequency")}
@@ -2346,7 +2364,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
       <Suspense fallback={simulating ? <div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div> : null}>
         <Simulator commit={commit} onBankTuning={setBankTuning} onTunedBlock={setTunedBlock} active={active} visible={simulating} transport={transport} targetSlot={targetSlot} project={project}
           graph={graph} requestedTarget={requestedTarget} setTarget={setRunTarget} onPlaying={setPlayingTarget}
-          filterLabel={project.digital ? responseLabels[project.digital.response] : matchesPrototype
+          filterLabel={project.digital ? project.digital.manual ? t("Manuell", "Manual") : responseLabels[project.digital.response] : matchesPrototype
             ? title + " · " + t(`${filterDegree(project.settings)}. Ordnung`, `Order ${filterDegree(project.settings)}`)
             : t("Eigener Filterentwurf", "Custom filter design")}
           pending={generatorDirty} onComposer={openComposer} onSimulator={simulate} />
@@ -2868,7 +2886,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
       )}
       {active && showCircuitExport && analysis && (
         <Suspense fallback={<div className="toast" role="status">{t("Schaltungsexport wird geladen …", "Loading circuit export …")}</div>}>
-          <CircuitExportDialog project={project} analysis={analysis}
+          <CircuitExportDialog project={circuit} analysis={analysis}
             initialWdf={circuitView === 'wdf'} reference={exportReference} plotContext={exportContext} onClose={() => setShowCircuitExport(false)} />
         </Suspense>
       )}

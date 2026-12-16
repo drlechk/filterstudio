@@ -60,7 +60,11 @@ function inline(source, pattern, replacement) {
     throw new Error('Missing standalone reference ' + pattern);
   return source.replaceAll(pattern, () => replacement);
 }
-const js = inline(entry.code, '/' + audio.fileName, data('text/javascript', audio.source));
+// HTML replaces literal NULs in inline scripts with U+FFFD. The FLAC and
+// Vorbis WASM payloads use simple-yenc, which reads Unicode escapes even in
+// String.raw templates. Preserve the encoded bytes through HTML parsing.
+const js = inline(entry.code, '/' + audio.fileName, data('text/javascript', audio.source))
+  .replaceAll('\0', '\\u0000');
 let html = inline(index.source, /<script [^>]*src="[^"]+"[^>]*><\/script>/g, '');
 html = inline(html, /<link rel="stylesheet"[^>]*>/g, '<style>' + style.source + '</style>');
 html = inline(

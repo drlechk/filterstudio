@@ -1,5 +1,6 @@
 import { parseProject } from './project';
 import { parseTolerance } from './tolerance';
+import type { LiveCircuit } from './filter-bank';
 import type { FilterSettings, Project, ToleranceSpec } from './types';
 
 export type CanvasView = 'circuit' | 'wdf';
@@ -9,6 +10,7 @@ export type CanvasSnapshot = {
   project: Project; revision: number; available: boolean;
   canUndo: boolean; canRedo: boolean; busy: boolean;
   design?: CanvasDesign;
+  liveCircuit?: LiveCircuit;
 };
 export type CanvasActions = {
   commit: (project: Project, coalesce: boolean) => void;
@@ -37,7 +39,8 @@ export class CanvasSession {
     this.actions = actions;
     const previous = this.snapshot;
     const changed = previous.project !== publication.project || previous.design !== publication.design;
-    if (previous.available && !changed && previous.canUndo === publication.canUndo && previous.canRedo === publication.canRedo && previous.busy === publication.busy) return;
+    if (previous.available && !changed && previous.liveCircuit === publication.liveCircuit &&
+        previous.canUndo === publication.canUndo && previous.canRedo === publication.canRedo && previous.busy === publication.busy) return;
     this.snapshot = { ...publication, available: true, revision: previous.revision + (changed ? 1 : 0) };
     this.emit();
   }

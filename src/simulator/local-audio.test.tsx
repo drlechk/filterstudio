@@ -42,10 +42,14 @@ it.each(['en', 'de'])('offers a local file on every source and explains privacy 
   );
   expect(picker()).toContain('type="file"');
   expect(picker()).toContain('.flac');
+  expect(picker()).toContain('.pcm');
+  expect(picker()).toContain('.s24be');
   source.kind = 'file';
   source.file = wav();
   const html = picker();
   expect(html).toContain(source.file.name);
+  expect(html).toContain('WAV · RAW/PCM');
+  expect(html).toContain('Ogg Vorbis');
   expect(html).toContain(language === 'de' ? 'Kein Upload' : 'No upload');
   expect(html).toContain(language === 'de' ? 'Datei entfernen' : 'Remove file');
   expect(signals([source])[0]).not.toHaveProperty('file');

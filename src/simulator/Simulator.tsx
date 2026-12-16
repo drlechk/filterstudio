@@ -422,7 +422,7 @@ function Runner({
   // Share the actual auditioned block without committing temporary settings.
   const tuned = active && targetId === 'filter' && tuning.enabled ? tuning.compiled.paths[0]?.chain[0] : undefined;
   useLayoutEffect(() => {
-    if (!tuned?.digital) return;
+    if (!tuned) return;
     onTunedBlock(tuned);
     return () => onTunedBlock(undefined);
   }, [tuned, onTunedBlock]);
@@ -510,13 +510,14 @@ function Runner({
     const filter = playground ? target : bank ? tuning.compiled.paths.map(({ chain, gain, bypassed }, path) =>
       gain + ' × [' + chain.map((b, index) => {
         const frequency = bankAdjustments?.frequencies.get(blockKey(path, index));
-        const name = b.digital ? b.digital.kind + ' ' + b.digital.response : b.block.name;
+        const name = b.digital ? b.digital.kind + ' ' + (b.digital.manual ? t('Manuell', 'Manual') : b.digital.response) : b.block.name;
         if (bypassed[index]) return name + ' (Bypass)';
         if (frequency !== undefined) return name + ' · Live ' + hz(frequency);
-        return b.digital ? name + ' ' + hz(b.digital.cutoff) : name;
+        return b.digital && !b.digital.manual ? name + ' ' + hz(b.digital.cutoff) : name;
       }).join(' → ') + ']',
     ).join(' + ') : d
-      ? [filterLabel, d.kind === 'FIR' ? d.taps + ' taps · ' + d.window : 'n = ' + d.order,
+      ? d.manual ? filterLabel + ' · ' + t('Stufen', 'Stages') + ' ' + d.manual.length
+      : [filterLabel, d.kind === 'FIR' ? d.taps + ' taps · ' + d.window : 'n = ' + d.order,
           hz(d.cutoff) + (d.response.startsWith('band') ? ' – ' + hz(d.upper) : '')].join(' · ')
       : [filterLabel, hz(stage.block.settings.cutoff), stage.block.settings.impedance + ' Ω'].join(' · ');
     return {

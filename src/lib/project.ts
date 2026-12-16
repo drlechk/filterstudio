@@ -134,7 +134,9 @@ export function parseProject(raw: unknown): Project {
     const { kind, response, sampleRate, cutoff, upper, order, taps, window } = raw.digital;
     digital = { kind, response, sampleRate, cutoff, upper, order, taps, window } as DigitalDesign;
     if (raw.digital.bandMethod !== undefined) digital.bandMethod = raw.digital.bandMethod as DigitalDesign['bandMethod'];
+    if (raw.digital.manual !== undefined) digital.manual = raw.digital.manual as number[][];
     validateDigital(digital);
+    if (digital.manual && raw.digital.tolerance !== undefined) throw Error('Ungültiger Digitalfilter.');
     if (raw.digital.tolerance !== undefined) {
       const spec = parseTolerance(raw.digital.tolerance);
       if (spec.response !== digital.response || Math.max(...spec.passband, ...spec.stopband) >= digital.sampleRate / 2 ||

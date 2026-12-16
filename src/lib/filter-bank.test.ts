@@ -117,3 +117,46 @@ describe('filter bank bypass', () => {
     expect(() => parseProject({ ...analog, bank })).toThrow();
   });
 });
+
+describe('Manual digital cascades', () => {
+  it('convolves even and asymmetric stages and preserves the exact taps at other clocks', () => {
+    const digital = { ...fir.digital!, manual: [[0.5, 0.5], [2, -1, 0, 0.25]], sampleRate: 2000 };
+    const project = parseProject(JSON.parse(JSON.stringify({ ...analog, digital })));
+    expect(project.digital).toEqual(digital);
+    const expected = [1, 0.5, -0.5, 0.125, 0.125];
+    expect(designDigital(digital)).toMatchObject({ taps: expected });
+    for (const clock of [2000, rate]) {
+      const compiled = compileFilter(project, false, clock);
+      expect([1, 0, 0, 0, 0, 0].map(processor(compiled.model))).toEqual([...expected, 0]);
+      expect(compiled.transfer(0).re).toBeCloseTo(1.25, 12);
+      expect(magnitude(compiled.transfer(clock / 2))).toBeLessThan(1e-14);
+    }
+  });
+
+  it('uses the entered denominator signs and permits delays and first-order biquads', () => {
+    const digital = { ...defaultDigital, manual: [[.5, 0, 0, -.5, 0], [0, 1, 0, 0, 0]] };
+    const project = parseProject({ ...analog, digital });
+    const compiled = compileFilter(project, false, rate);
+    expect(compiled.transfer(0).re).toBe(1);
+    expect([1, 0, 0, 0].map(processor(compiled.model))).toEqual([0, .5, .25, .125]);
+  });
+
+  it('keeps unstable sections available for inspection and out of playback including in banks', () => {
+    const digital = { ...defaultDigital, manual: [[1, 0, 0, -1.5, .5]] };
+    const project = { ...analog, digital };
+    expect(() => compileFilter(project, false, rate)).toThrow(/Instabile/);
+    expect(compileFilter(project, false, rate, true).paths[0].chain[0].model).toEqual({ sections: digital.manual });
+    const bank = { sampleRate: rate, branches: [{ gain: 1, blocks: [{ ...project, bypassed: false }] }] };
+    expect(() => compileFilter({ ...analog, bank }, true, rate)).toThrow(/Instabile/);
+    bank.branches[0].blocks[0].bypassed = true;
+    expect(compileFilter({ ...analog, bank }, true, rate).transfer(0).re).toBe(1);
+  });
+
+  it('rejects invalid rows, ambiguous designs, non-finite numbers and oversized cascades', () => {
+    for (const manual of [null, [], [null], [[]], [[1]], [[1, 0, 0, 0, '0']], [[1, NaN, 0, 0, 0]]])
+      expect(() => parseProject({ ...analog, digital: { ...defaultDigital, manual } })).toThrow();
+    for (const manual of [Array(13).fill([1]), [Array(1025).fill(0), [1, 0]]])
+      expect(() => parseProject({ ...analog, digital: { ...fir.digital, manual } })).toThrow();
+    expect(() => parseProject({ ...analog, digital: { ...fir.digital, manual: [[1]], tolerance: {} } })).toThrow();
+  });
+});

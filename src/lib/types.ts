@@ -57,6 +57,8 @@ export type DigitalDesign = {
   order: number;
   taps: number;
   window: "Hann" | "Hamming" | "Blackman";
+  /** Ordered FIR tap arrays or IIR rows [b0, b1, b2, a1, a2] with a0 = 1. */
+  manual?: number[][];
   /** Legacy band designs repeat a bandwidth-compensated biquad. */
   bandMethod?: "butterworth" | "cascade";
   tolerance?: ToleranceSpec;

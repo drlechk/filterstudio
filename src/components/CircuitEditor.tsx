@@ -54,6 +54,7 @@ export type CircuitEditorProps = {
   active: boolean;
   precision: ComponentPrecision;
   nodes: CircuitNode[];
+  displayNodes?: CircuitNode[];
   wires: CircuitWire[];
   selectedId: string | null;
   onChange: (nodes: CircuitNode[], wires: CircuitWire[]) => void;
@@ -390,6 +391,7 @@ function Canvas(props: CircuitEditorProps) {
     active,
     precision,
     nodes,
+    displayNodes = nodes,
     wires,
     selectedId,
     onChange,
@@ -414,7 +416,8 @@ function Canvas(props: CircuitEditorProps) {
     return id;
   }, [nodes]);
   const flowNodes = useMemo<FlowNode[]>(() => {
-    const modelNodes: FlowNode[] = nodes.map((n, i) => ({
+    // Keep drag, wiring and delete callbacks on the original project nodes.
+    const modelNodes: FlowNode[] = displayNodes.map((n, i) => ({
       id: n.id,
       type: "circuit",
       position: { x: n.x, y: n.y },
@@ -469,7 +472,7 @@ function Canvas(props: CircuitEditorProps) {
         domAttributes: { "aria-hidden": true },
       });
     return modelNodes;
-  }, [nodes, selectedId, ground, boundsId, t, precision]);
+  }, [displayNodes, selectedId, ground, boundsId, t, precision]);
   const flowEdges = useMemo<Edge[]>(() => {
     const label = (id: string) => {
       const node = nodes.find((n) => n.id === id);

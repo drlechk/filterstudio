@@ -1,8 +1,12 @@
+import { recordingCodec, recordingDecoder } from './ogg-flac';
+import { decodeAu, decodeRaw, rawExtensions, type RawSettings } from './raw-audio';
 import { FilePlayback } from './file-playback';
 
 // The picker is a hint. Dragged files and formats recognized by the OS can
 // also play even when the file has an unfamiliar or missing extension.
 export const audioAccept = [
+  ...rawExtensions.map(ext => '.' + ext),
+  '.qoa', '.mod', '.xm', '.s3m', '.it', '.mptm', '.mtm', '.669', '.stm', '.mo3', '.umx',
   'audio/*', '.mp3', '.mp2', '.mpa', '.wav', '.wave', '.bwf', '.rf64', '.flac',
   '.ogg', '.oga', '.opus', '.spx', '.aac', '.adts', '.m4a', '.m4b', '.mp4', '.alac',
   '.webm', '.weba', '.mka', '.aif', '.aiff', '.aifc', '.caf', '.au', '.snd',
@@ -11,6 +15,8 @@ export const audioAccept = [
 
 // Keep only fallback PCM in memory. Native formats can play directly from the
 // File, including recordings too large to keep fully decoded in memory.
+const rawImports = new WeakMap<File, RawSettings>();
+export const rawSettings = (file: File) => rawImports.get(file);
 const buffers = new WeakMap<File, AudioBuffer>();
 export const localBuffer = (file: File) => buffers.get(file);
 const playbacks = new WeakMap<File, FilePlayback>();
@@ -52,7 +58,17 @@ function canPlayLocally(file: File, signal: AbortSignal) {
 export async function decodeRecording(bytes: Uint8Array, name: string) {
   const magic = String.fromCharCode(...bytes.subarray(0, 4));
   if (magic.startsWith('MP+') || magic === 'MPCK') return (await import('@audio/decode-mpc')).default(bytes);
+  if (/\.(mod|xm|s3m|it|mptm|mtm|669|stm|mo3|umx)$/i.test(name))
+    return (await import('@audio/decode-mod')).default(bytes);
   switch (magic) {
+    case '.snd': return decodeAu(bytes);
+    case 'qoaf': return (await import('@audio/decode-qoa')).default(bytes);
+    case 'fLaC':
+    case 'OggS': {
+      const codec = recordingCodec(bytes);
+      if (codec) return (await recordingDecoder(codec)).default(bytes);
+      return;
+    }
     case 'FORM': return (await import('@audio/decode-aiff')).default(bytes);
     case 'caff': return (await import('@audio/decode-caf')).default(bytes);
     case 'RIFF':
@@ -68,14 +84,15 @@ export async function decodeRecording(bytes: Uint8Array, name: string) {
   }
 }
 
-export async function prepareLocalAudio(file: File, signal: AbortSignal) {
+export async function prepareLocalAudio(file: File, signal: AbortSignal, raw?: RawSettings) {
   signal.throwIfAborted();
   if (!file.size) throw Error('Empty recording');
-  if (buffers.has(file) || await canPlayLocally(file, signal)) return;
+  if (!raw && (buffers.has(file) || await canPlayLocally(file, signal))) return;
   signal.throwIfAborted();
   const data = await file.arrayBuffer();
   signal.throwIfAborted();
-  const decoded = await decodeRecording(new Uint8Array(data), file.name);
+  const bytes = new Uint8Array(data);
+  const decoded = raw ? decodeRaw(bytes, raw) : await decodeRecording(bytes, file.name);
   signal.throwIfAborted();
   let buffer: AudioBuffer;
   if (decoded) {
@@ -90,5 +107,6 @@ export async function prepareLocalAudio(file: File, signal: AbortSignal) {
   }
   signal.throwIfAborted();
   filePlayback(file).setDuration(buffer.duration);
+  if (raw) rawImports.set(file, raw);
   buffers.set(file, buffer);
 }

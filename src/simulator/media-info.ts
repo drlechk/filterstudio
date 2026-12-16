@@ -1,4 +1,4 @@
-import { localBuffer } from './local-audio';
+import { localBuffer, rawSettings } from './local-audio';
 
 export type MediaInfo = {
   title?: string;
@@ -60,6 +60,8 @@ export function mediaInfo(data: Uint8Array, tail?: Uint8Array): MediaInfo {
   // Container data can otherwise look like an MPEG sync word.
   const signature = text(data.subarray(end, end + 4));
   const view = new DataView(data.buffer, data.byteOffset, data.length);
+  if (signature === '.snd') return { ...info, codec: 'AU', rate: end + 20 <= data.length ? view.getUint32(end + 16) : undefined };
+  if (signature === 'qoaf') return { ...info, codec: 'QOA', rate: end + 12 <= data.length ? view.getUint32(end + 8) & 0xffffff : undefined };
   if (signature === 'wvpk') {
     const rates = [6000, 8000, 9600, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200, 96000, 192000];
     const rate = end + 28 <= data.length ? rates[(view.getUint32(end + 24, true) >>> 23) & 15] : undefined;
@@ -118,7 +120,9 @@ export function mediaInfo(data: Uint8Array, tail?: Uint8Array): MediaInfo {
   return info;
 }
 const fileCache = new WeakMap<File, Promise<MediaInfo>>();
-export function fileInfo(file: File) {
+export function fileInfo(file: File): Promise<MediaInfo> {
+  const raw = rawSettings(file);
+  if (raw) return Promise.resolve({ rate: raw.sampleRate, codec: 'RAW · ' + raw.format.toUpperCase() });
   let pending = fileCache.get(file);
   if (!pending) {
     pending = Promise.all([file.slice(0, 1048576).arrayBuffer(), file.slice(-128).arrayBuffer()])

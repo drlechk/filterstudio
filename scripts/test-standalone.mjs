@@ -72,6 +72,107 @@ try {
   assert.equal(JSON.parse(await readFile(await (await sample).path(), 'utf8')).settings.family, 'butterworth');
   await manual.close();
 
+  // Sample the canvas and both sets of plots before releasing the slider.
+  await open();
+  const live = page.locator('.live-enable').first();
+  await live.click();
+  const slider = page.locator('.live-frequency').first();
+  const bounds = await slider.boundingBox();
+  const drag = fraction => page.mouse.move(bounds.x + bounds.width * fraction, bounds.y + bounds.height / 2);
+  const component = page.locator('.circuit-component').first();
+  const original = await component.getAttribute('title');
+  await drag(.68);
+  await page.mouse.down();
+  await drag(.78);
+  assert.notEqual(await component.getAttribute('title'), original);
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Reset frequency' }).click();
+  assert.equal(await component.getAttribute('title'), original);
+  await page.locator('.circuit-view-switch').getByText('WDF', { exact: true }).click();
+  async function wdfReadout() {
+    return {
+      reference: await page.locator('.project-summary b').first().innerText(),
+      elements: await page.locator('.wdf-diagram .react-flow__nodes').textContent(),
+      matrix: await page.locator('.wdf-matrix').innerText(),
+      equation: await page.locator('.wdf-equation .math-card').last().textContent(),
+      wdf: await page.locator('.wdf-response path[data-trace=wdf]').first().getAttribute('d'),
+      analog: await page.locator('.response-content svg path[stroke-width="2.6"]').first().getAttribute('d'),
+    };
+  }
+  await page.locator('.wdf-diagram .wdf-symbol').first().waitFor();
+  const design = await wdfReadout();
+  await drag(.68);
+  await page.mouse.down();
+  await drag(.78);
+  const shifted = await wdfReadout();
+  for (const key of Object.keys(design)) assert.notEqual(shifted[key], design[key], 'WDF did not update ' + key);
+  await page.mouse.up();
+  await live.click();
+  assert.deepEqual(await wdfReadout(), design);
+
+  // Delay paints for several updates without relying on the host's CPU speed.
+  await live.click();
+  await page.evaluate(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = callback => raf(time => setTimeout(() => callback(time), 85));
+  });
+  await drag(.68);
+  await page.mouse.down();
+  for (const fraction of [.7, .72, .74, .76]) {
+    await drag(fraction);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+  }
+  await page.locator('.live-slow').waitFor({ timeout: 2500 });
+  const held = await wdfReadout();
+  const before = await slider.inputValue();
+  await drag(.84);
+  assert.notEqual(await slider.inputValue(), before);
+  assert.deepEqual(await wdfReadout(), held);
+  await page.mouse.up();
+  assert.notEqual((await wdfReadout()).reference, held.reference);
+
+  await open();
+  await page.locator('.source-trigger').first().click();
+  const quick = page.locator('.quick-sources:visible').first();
+  await quick.locator('select[aria-label$="Signal"]').selectOption('file');
+  assert.match(await quick.locator('.audio-formats summary').innerText(), /WAV.*RAW/);
+  await quick.locator('input[type=file][accept]').setInputFiles({
+    name: 'test.s24be', mimeType: 'application/octet-stream', buffer: Buffer.alloc(6 * 48000),
+  });
+  const raw = quick.locator('.raw-import');
+  assert.equal(await raw.getByLabel('Sample format').inputValue(), 's24');
+  assert.equal(await raw.getByLabel('Byte order').inputValue(), 'be');
+  await raw.getByRole('button', { name: 'Import', exact: true }).click();
+  await quick.getByText('test.s24be', { exact: true }).waitFor();
+
+  // Exercise switching stations offline, without contacting any radio service.
+  await page.evaluate(() => {
+    window.fetch = async () => Response.json(['One', 'Two'].map(name =>
+      ({ name, url: 'https://radio.example.org/' + name, codec: 'MP3' })));
+    window.Audio = class {
+      canPlayType() { return 'probably'; }
+      set src(url) {
+        queueMicrotask(() => url.startsWith('blob:') ? this.onerror?.() : this.oncanplay?.());
+      }
+      removeAttribute() {}
+      load() {}
+    };
+  });
+  // Force the embedded FLAC decoder. HTML parsing must preserve its WASM bytes.
+  await quick.locator('input[type=file][accept]').setInputFiles({
+    name: 'silence.flac', mimeType: 'audio/flac',
+    buffer: await readFile(new URL('../src/simulator/fixtures/silence.flac', import.meta.url)),
+  });
+  await quick.getByText('silence.flac', { exact: true }).waitFor();
+  await quick.locator('select[aria-label$="Signal"]').selectOption('stream');
+  await quick.getByText('Ambient', { exact: true }).click();
+  for (const name of ['One', 'Two']) {
+    await quick.locator('.radio-results button').filter({ hasText: name }).click();
+    await quick.locator('.radio-results button[aria-pressed=true]').filter({ hasText: name }).waitFor();
+    assert.equal(await quick.locator('input[type=search]').inputValue(), 'Ambient');
+    assert.equal(await quick.locator('.radio-results button').count(), 2);
+  }
+
   // A pending tolerance mask used to hide changes to the active filter.
   for (const kind of ['FIR', 'IIR']) {
     await open();
@@ -109,8 +210,55 @@ try {
     await toggle.click();
     assert.equal((await read()).values, preview.values);
   }
+  await open();
+  await button('FIR');
+  const selectManual = () => page.locator('.design-mode button').filter({ hasText: /^Manual$/ }).click();
+  await selectManual();
+  async function coefficient(name, value) {
+    const field = page.locator('.manual-stages').getByLabel(name, { exact: true });
+    await field.fill(value);
+    await field.press('Enter');
+  }
+  await coefficient('h[0]', '0,5');
+  await button('Add tap');
+  await coefficient('h[1]', '-0.5');
+  await button('Add stage');
+  await coefficient('h[0]', '2');
+  await tab('Coefficients');
+  assert.equal(await page.locator('.digital-workspace pre').last().textContent(), '0  1\n1  -1');
+  await tab('Impulse response');
+  assert.equal(await page.locator('.sequence-plot').count(), 2);
+  await button('Move earlier');
+  await button('Duplicate stage');
+  await button('Remove stage');
+  await button('IIR');
+  await selectManual();
+  await coefficient('a1', '-1.1');
+  await page.locator('.manual-stages').getByText(/unstable/).first().waitFor();
+  await coefficient('a1', '-0.5');
+  await coefficient('b0', '0');
+  await coefficient('b1', '0.5');
+  await button('Add stage');
+  await tab('Biquads · H(z)');
+  assert.equal(await page.locator('.biquad-list button').count(), 2);
+  assert.doesNotMatch(await page.locator('.digital-workspace').innerHTML(), /NaN|Infinity|merror/);
+  await button('FIR');
+  assert.equal(await page.locator('.manual-stages').getByLabel('h[0]', {exact:true}).inputValue(), '2');
+  await page.locator('.manual-stages summary').click();
+  await page.locator('.manual-stages textarea').fill('[0.25, 0.5, 0.25]');
+  await button('Replace stage');
+  assert.equal(await page.locator('.manual-stages').getByLabel('h[1]', {exact:true}).inputValue(), '0.5');
+  await button('Start');
+  await button('Stop');
+  await tab('Tolerance mask');
+  await selectManual();
+  assert.equal(await page.locator('.manual-stages').getByLabel('h[0]', {exact:true}).inputValue(), '0.25');
+  await button('Load all stages from parameters');
+  assert.equal(await page.locator('.coefficient-inputs input').count(), 129);
+  await button('Parameters');
+  assert.equal(await page.locator('.manual-stages').count(), 0);
   assert.deepEqual(errors, []);
-  console.log('Offline startup, detached canvas, audio, PDF, manual, examples and live digital tuning passed.');
+  console.log('Offline startup, detached canvas, audio, PDF, manual, examples, RAW and FLAC import, station switching, custom IIR/FIR stages, live tuning and slow-frame fallback passed.');
 } finally {
   await browser.close();
 }

@@ -49,6 +49,7 @@ export function tuningTargets(base: Compiled): TuningTarget[] {
   const ceiling = base.model.sampleRate / 2 * (1 - 1e-6);
   return base.paths.flatMap(({ chain }, path) => chain.flatMap((stage, index) => {
     const d = stage.digital;
+    if (d?.manual) return [];
     if (!d && !stage.block.nodes.some(n => n.section && n.section.kind !== 'R')) return [];
     const reference = d ? digitalReference(d) : stage.block.settings.cutoff;
     const band = d ? bandDesign(d) : isBandResponse(stage.block.settings.response);
@@ -88,11 +89,14 @@ function shift(stage: CompiledBlock, rate: number, reference: number, frequency:
     if (s.kind === 'LC') section.value2 = s.value2! / ratio;
     return { ...node, section };
   });
-  const wdf = block.wdf?.prewarpFrequency === reference
-    ? { ...block.wdf, prewarpFrequency: frequency }
-    : block.wdf;
-  const model = buildWdf({ ...block, nodes, wdf }, rate, wdf?.rootId);
-  return { ...stage, model, transfer: wdfTransfer(analog, rate, model.prewarpFrequency, ratio) };
+  const settings = { ...block.settings, cutoff: frequency };
+  if (isBandResponse(settings.response)) settings.bandwidth = block.settings.bandwidth! * ratio;
+  // Pin the running clock even when the design used an implicit sample rate.
+  const wdf = { ...block.wdf, sampleRate: rate };
+  if (wdf.prewarpFrequency === reference) wdf.prewarpFrequency = frequency;
+  const model = buildWdf({ ...block, nodes, settings, wdf }, rate, wdf.rootId);
+  return { ...stage, model, liveCircuit: { nodes, settings, wdf, model },
+    transfer: wdfTransfer(analog, rate, model.prewarpFrequency, ratio) };
 }
 
 // Rebuild only the edited stage from its original design. Other stages keep

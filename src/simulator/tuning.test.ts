@@ -32,6 +32,15 @@ describe('Live frequency tuning', () => {
       const expected = compileFilter(ladder(response, 3500), false, rate);
       const model = shifted.model;
       if (!('elements' in model && 'elements' in expected.model && 'elements' in base.model)) throw Error();
+      const stage = shifted.paths[0].chain[0];
+      if (stage.digital) throw Error('Missing live ladder');
+      const live = stage.liveCircuit;
+      expect(live.model).toBe(model);
+      expect(live.settings.cutoff).toBe(3500);
+      if (target.band) expect(live.settings.bandwidth).toBe(1750);
+      expect(live.wdf.prewarpFrequency).toBe(3500);
+      const displayed = compileFilter({ ...project, nodes: live.nodes, wdf: live.wdf, settings: live.settings }, false, rate);
+      expect(displayed.model).toEqual(model);
       expect(model.rootId).toBe(project.wdf!.rootId);
       expect(model.prewarpFrequency).toBe(3500);
       expect(model.adaptors).not.toEqual(base.model.adaptors);
@@ -43,6 +52,8 @@ describe('Live frequency tuning', () => {
       const impulse = Array.from({ length: 4096 }, (_, i) => filter(Number(i === 0)));
       for (const f of [0, 1000, 3500, 6300, rate / 2]) {
         const h = shifted.transfer(f);
+        expect(displayed.transfer(f).re).toBeCloseTo(h.re, 10);
+        expect(displayed.transfer(f).im).toBeCloseTo(h.im, 10);
         const w = 2 * Math.PI * f / rate;
         expect(h.re).toBeCloseTo(expected.transfer(f).re, 10);
         expect(h.im).toBeCloseTo(expected.transfer(f).im, 10);
@@ -75,6 +86,15 @@ describe('Live frequency tuning', () => {
       });
     }
   }
+
+  it('keeps the actual clock fixed when a tuned cutoff would change the default WDF rate', () => {
+    const project = { ...ladder('lowpass'), wdf: undefined };
+    const base = compileFilter(project, false, rate);
+    const block = tuneFilter(base, tuningTargets(base)[0], 12000).paths[0].chain[0];
+    if (block.digital) throw Error();
+    expect(block.liveCircuit.wdf).toEqual({ sampleRate: rate });
+    expect(project.wdf).toBeUndefined();
+  });
 
   it('scales edited L and C values and preserves independent prewarp, R and other bank blocks', () => {
     const edited = ladder('lowpass');

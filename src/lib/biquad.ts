@@ -1,9 +1,9 @@
 import type { Complex } from './network';
 
 // Multiply numerator and denominator by z² before finding their roots.
-// All supported SOS have a nonzero leading gain. Normalize first, so a
-// repeated zero at ±1 stays repeated even for very small feedforward gains.
-function roots(a: number, b: number, c: number): [Complex, Complex] {
+// Normalize first to preserve repeated zeros at ±1 even with small gains.
+function roots(a: number, b: number, c: number): Complex[] {
+  if (!a) return b ? [{ re: -c / b, im: 0 }] : [];
   const center = -b / a / 2;
   const product = c / a;
   const delta = center * center - product;

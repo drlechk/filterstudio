@@ -54,10 +54,10 @@ const fullInventory = ["# Third-party packages", "", "Generated from `package-lo
 // Both the static build and the single-file edition already ship NOTICE.
 const audioMarker = "Third-party notices for local audio decoders";
 const notices = new Map<string, string[]>();
-for (const name of direct.filter(name => name.startsWith("@audio/decode-"))) {
+for (const name of [...direct.filter(name => name.startsWith("@audio/decode-")), "codec-parser", "qoa-format", "simple-yenc"]) {
   const dir = `node_modules/${name}/`;
   for (const file of readdirSync(new URL(dir, root)).filter(f => f.startsWith("LICENSE")).sort()) {
-    const license = read(dir + file).replace(/[ \t]+$/gm, "").trim();
+    const license = read(dir + file).replace(/\r\n/g, "\n").replace(/[ \t]+$/gm, "").trim();
     notices.set(license, [...(notices.get(license) ?? []), name + " / " + file]);
   }
 }

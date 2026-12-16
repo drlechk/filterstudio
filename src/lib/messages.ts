@@ -9,6 +9,8 @@ const english: Record<string, string> = {
     "No matching FIR filter was found with this window and up to 1025 taps. Change the window or widen the transition band.",
   "Ungültiger Digitalfilter.": "Invalid digital filter.",
   "Ungültige Filterbank.": "Invalid filter bank.",
+  "Ungültige Stufen oder Koeffizienten.": "Invalid stages or coefficients.",
+  "Instabile IIR-Stufe. Wiedergabe dieses Entwurfs gesperrt.": "Unstable IIR stage. Playback disabled for this design.",
   "Ungültige digitale Filterparameter.": "Invalid digital filter settings.",
   "Grenzfrequenzen müssen aufsteigend unter der halben Abtastrate liegen.": "Edges must be in ascending order below half the sample rate.",
   "Für diesen Frequenzbereich werden mehr FIR-Koeffizienten benötigt.": "This frequency range requires more FIR taps.",

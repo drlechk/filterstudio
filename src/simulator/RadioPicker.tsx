@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { usePreferences } from '../lib/preferences';
 import type { Source } from './audio';
-import { canPlayStation, relatedGenre, searchStations, stations, type Station } from './radio';
+import { canPlayStation, radioFormats, relatedGenre, searchStations, stations, type Station } from './radio';
 
 export function RadioPicker({ source, title, set }: {
   source: Source;
@@ -10,6 +10,7 @@ export function RadioPicker({ source, title, set }: {
   set: (patch: Partial<Source>) => void;
 }) {
   const { t } = usePreferences();
+  const [formats] = useState(radioFormats);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Station[]>();
   const [status, setStatus] = useState<'idle' | 'searching' | 'offline' | 'checking' | 'unavailable'>('idle');
@@ -18,7 +19,10 @@ export function RadioPicker({ source, title, set }: {
   // A probe can finish after changes to levels, other layers or playback.
   useLayoutEffect(() => { commit.current = set; }, [set]);
   useLayoutEffect(() => {
+    setQuery('');
     setResults(undefined);
+  }, [source.id]);
+  useLayoutEffect(() => {
     setStatus('idle');
     return () => pending.current?.abort();
   }, [source.id, source.url]);
@@ -50,8 +54,7 @@ export function RadioPicker({ source, title, set }: {
     const ok = await canPlayStation(station.url, controller.signal);
     if (controller.signal.aborted) return;
     if (!ok) return setStatus('unavailable');
-    clear();
-    setQuery('');
+    setStatus('idle');
     commit.current({ url: station.url, stationName: station.name });
   }
 
@@ -87,7 +90,7 @@ export function RadioPicker({ source, title, set }: {
         <a href="https://www.radio-browser.info/" target="_blank" rel="noreferrer">Radio Browser ↗</a>
         {results || status !== 'idle' ? <button type="button" onClick={clear}>
           {t('Schließen', 'Close')} <X size={12} />
-        </button> : <span>MP3 / AAC</span>}
+        </button> : <span>{[...formats].filter(codec => codec !== 'AAC+' && codec !== 'VORBIS').join(' / ')}</span>}
       </div>
       <div role="status" className="radio-feedback">
         {status === 'searching' && t('Suche läuft …', 'Searching …')}
@@ -102,7 +105,7 @@ export function RadioPicker({ source, title, set }: {
       </div>
       {!!results?.length && <div className="radio-results" role="group" aria-label={t('Suchergebnisse', 'Search results')}>
         {results.map(station => <button key={station.url} type="button" title={station.name + ' · ' + new URL(station.url).hostname}
-          onClick={() => void choose(station)}>
+          aria-pressed={station.url === source.url} onClick={() => void choose(station)}>
           <strong>{station.name}</strong>
           <small>{station.details}</small>
         </button>)}

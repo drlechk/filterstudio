@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { afterEach, expect, it, vi } from 'vitest';
 import { playRadio, radioFrames, webKitRadioCodecs } from './stream-decoder';
 
@@ -96,5 +97,37 @@ it('queues separate stereo channels only into the requested worklet input and re
   expect(cancelled).toHaveBeenCalledOnce();
   expect(closed).toHaveBeenCalledOnce();
   expect(released).toHaveBeenCalledTimes(2);
+  expect(input.disconnect).toHaveBeenCalledOnce();
+});
+
+it('decodes fragmented FLAC into the mixer on the direct WebKit path', async () => {
+  // 1.6 s of mono silence at 8 kHz, encoded as FLAC.
+  const bytes = await readFile(new URL('./fixtures/silence.flac', import.meta.url));
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes.slice(0, 2));
+      controller.enqueue(bytes.slice(2));
+    },
+  });
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(stream)));
+  vi.stubGlobal('AudioDecoder', class { close() {} });
+  vi.stubGlobal('EncodedAudioChunk', class {});
+  const input = { connect: vi.fn(), disconnect: vi.fn() };
+  const start = vi.fn();
+  const context = {
+    currentTime: 0,
+    createGain: () => input,
+    createBufferSource: () => ({ connect: vi.fn(), start }),
+    createBuffer: vi.fn((_channels, length, rate) => ({
+      duration: length / rate, getChannelData: () => new Float32Array(length),
+    })),
+  };
+  const controller = new AbortController();
+  const playing = playRadio({ AudioDecoder, EncodedAudioChunk }, context as unknown as AudioContext,
+    {} as AudioNode, 1, 'https://example.org/flac', controller.signal);
+  await vi.waitFor(() => expect(start).toHaveBeenCalled());
+  expect(context.createBuffer).toHaveBeenCalledWith(1, expect.any(Number), 8000);
+  controller.abort();
+  await playing;
   expect(input.disconnect).toHaveBeenCalledOnce();
 });
