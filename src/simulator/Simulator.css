@@ -788,11 +788,11 @@
 
 @media (min-width: 801px) {
   .sim-sources {
-    max-height: max(540px, calc(100dvh - 40px));
+    max-height: max(540px, calc(100dvh - 40px - var(--tuning-height, 0px)));
     overflow-y: auto;
     scrollbar-width: thin;
     position: sticky;
-    top: 16px;
+    top: calc(16px + var(--tuning-height, 0px));
   }
   .sim-formula {
     position: sticky;
@@ -1017,6 +1017,61 @@
   min-width: 84px;
   padding-block: 0;
 }
+/* The slot sits directly in the project panel so sticky positioning spans
+   the whole workspace, including plots below the playback header. */
+.live-tuning-slot {
+  display: contents;
+}
+.live-tuning-slot > * {
+  margin-inline: var(--project-gutter);
+  padding: 10px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+.live-tuning-slot .live-tuning {
+  border-radius: 9px 9px 0 0;
+  border-bottom-color: transparent;
+  padding-bottom: 4px;
+}
+.live-tuning-slot .live-tuning[data-pinned='true'] {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding-bottom: 10px;
+  border-radius: 9px;
+  border-color: var(--border-strong);
+  box-shadow: 0 3px 9px var(--shadow-soft);
+}
+.live-tuning-extra {
+  container-type: inline-size;
+  padding-top: 0;
+  margin-bottom: 14px;
+  border-top: 0;
+  border-radius: 0 0 9px 9px;
+  font-variant-numeric: tabular-nums;
+}
+.live-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 10.5em;
+  padding: 0 8px;
+  min-height: 31px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.live-pin:hover {
+  background: var(--surface-hover);
+}
+.live-pin[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
 .live-tuning {
   container-type: inline-size;
   min-width: 0;
@@ -1041,7 +1096,21 @@
 .live-slider select {
   flex-shrink: 0;
 }
-@container (max-width: 560px) {
+@media (max-width: 370px) {
+  .live-tuning-slot > * {
+    padding-inline: 6px;
+  }
+}
+@container (max-width: 780px) {
+  .live-pin {
+    padding: 0;
+    width: 31px;
+  }
+  .live-pin span {
+    display: none;
+  }
+}
+@container (max-width: 680px) {
   .live-tuning-row > select,
   .live-tuning-row .live-slider {
     flex-basis: 100%;
@@ -1142,14 +1211,14 @@
   border-radius: 0 4px 4px 0;
   font-size: 11px;
 }
-.live-tuning-info, .live-tuning details, .live-tuning [role='alert'] {
+.live-tuning-info, .live-tuning-extra details, .live-tuning-extra [role='alert'] {
   margin-top: 7px;
   font-size: 11px;
 }
-.live-tuning [role='alert'] {
+.live-tuning-extra [role='alert'] {
   color: var(--danger);
 }
-.live-tuning summary {
+.live-tuning-extra summary {
   cursor: pointer;
   color: var(--accent-text);
 }
@@ -1219,7 +1288,7 @@
   border-radius: 9px;
   background: var(--surface);
 }
-.composer-transport .live-tuning select {
+.live-tuning select {
   max-width: 100%;
 }
 

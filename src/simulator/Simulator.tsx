@@ -38,6 +38,7 @@ type Props = {
   active: boolean;
   visible: boolean;
   transport: HTMLDivElement | null;
+  tuningSlot: HTMLDivElement | null;
   targetSlot: HTMLSpanElement | null;
   onBankTuning: (tuning?: BankTuning) => void;
   onTunedBlock: (block?: CompiledBlock) => void;
@@ -61,6 +62,7 @@ export default function Simulator({
   active,
   visible,
   transport,
+  tuningSlot,
   targetSlot,
   onPlaying,
   onTunedBlock,
@@ -252,6 +254,7 @@ export default function Simulator({
           setPlayback={setPlayback}
           notice={switchError ? translate(switchError) : notice}
           transport={transport}
+          tuningSlot={tuningSlot}
           onSimulator={onSimulator}
           auto={auto}
           target={target}
@@ -331,6 +334,7 @@ function Runner({
   projectRate,
   visible,
   transport,
+  tuningSlot,
   targetSlot,
   onSimulator,
   notice,
@@ -366,6 +370,7 @@ function Runner({
   visible: boolean;
   visited: boolean;
   transport: Props['transport'];
+  tuningSlot: Props['tuningSlot'];
   onSimulator: Props['onSimulator'];
   notice: string;
   feed: AnalyzerFeed;
@@ -793,11 +798,12 @@ function Runner({
               </div>
               <FileSeek sources={sources} running={running} />
             </div>
-            {(!editingBank || bank) && (tuning.panel || (visible && bank && group.picker))}
+            {!tuning.panel && visible && bank && group.picker}
             {!visible && hint && <small role="status">{hint}</small>}
           </>,
           transport,
         )}
+      {active && tuningSlot && (!editingBank || bank) && tuning.panel && createPortal(tuning.panel, tuningSlot)}
       <Sources
         oversamplingControl={oversamplingControl}
         radio={detected?.radio}

@@ -32,6 +32,8 @@ Choose a source in the Playground toolbar and press **Start** to run the graph i
 
 Composer and Simulator share the same playback controls, including mute and volume. Simulator also offers sample rate, monitoring and filter bank selection. Turn on **Live tuning** in either view. Choose **Logarithmic** (default) for equal frequency ratios or **Linear** for equal steps in hertz beside the slider. Switching scales keeps the current frequency and playback unchanged. Move the slider or enter an exact frequency while listening or watching the analyzer. Low-pass and high-pass filters use the cutoff, band-pass and band-stop filters use the center.
 
+Choose **Pin on top** beside the frequency slider to keep the controls visible while scrolling through plots, equations and component values. On narrow screens the button shows a pin icon. Select it again to unpin.
+
 If the display repeatedly takes too long to update, a note appears beside the slider. The frequency readout continues to follow your movement. The filter and display update when you release the slider. Toggle Live tuning off and on to retry continuous updates.
 
 When a bank exists, **Filter bank · Live** or **Composer · Live** identifies the active playback target. **Preview** means playback is stopped. Opening the bank keeps the current source running. An empty bank passes both input channels through unchanged, including when you remove its last block. Oversampling resumes when you add a block. Click a block card to switch to the bank and adjust that block, or choose **Filter block** in Simulator with the bank selected.

@@ -110,6 +110,35 @@ try {
   await live.click();
   assert.deepEqual(await wdfReadout(), design);
 
+  // Only the frequency controls stay pinned, including when WDF details are expanded.
+  await live.click();
+  const pin = page.getByRole('button', { name: 'Pin on top', exact: true }).first();
+  const bar = page.locator('.live-tuning-slot .live-tuning').first();
+  const details = page.locator('.live-tuning-extra summary').first();
+  await pin.click();
+  await details.click();
+  assert.equal(await pin.getAttribute('aria-pressed'), 'true');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  assert.equal((await bar.boundingBox()).y, 0);
+  assert.ok((await details.boundingBox()).y < 0);
+  const pinnedSlider = await slider.boundingBox();
+  await page.mouse.click(pinnedSlider.x + pinnedSlider.width * .42, pinnedSlider.y + pinnedSlider.height / 2);
+  assert.notEqual((await wdfReadout()).reference, design.reference);
+  assert.equal((await bar.boundingBox()).y, 0);
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  assert.equal((await bar.boundingBox()).y, 0);
+  assert.ok((await slider.boundingBox()).y < 120);
+  const tunedValue = await slider.inputValue();
+  await pin.click();
+  assert.equal(await pin.getAttribute('aria-pressed'), 'false');
+  assert.ok((await bar.boundingBox()).y < 0);
+  assert.equal(await slider.inputValue(), tunedValue);
+  await page.setViewportSize({ width: 1440, height: 980 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await details.click();
+  await live.click();
+
   // Delay paints for several updates without relying on the host's CPU speed.
   await live.click();
   await page.evaluate(() => {

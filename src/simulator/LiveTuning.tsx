@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pin, PinOff, RotateCcw } from 'lucide-react';
 import { FrequencyInput } from '../components/FrequencyInput';
 import type { FilterBank } from '../lib/types';
 import type { Compiled } from '../lib/filter-bank';
@@ -57,6 +57,38 @@ export function LiveValues({ model }: { model: WdfModel }) {
       </table>
     </div>
   );
+}
+
+// Only the controls stick. The readout tables can be taller than a phone screen.
+function TuningBar({ children }: { children: ReactNode }) {
+  const { t } = usePreferences();
+  const [pinned, setPinned] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = bar.current;
+    const panel = element?.closest<HTMLElement>('[role="tabpanel"]');
+    if (!pinned || !element || !panel) return;
+    // Keep the simulator's sticky sources below the bar when controls wrap.
+    const measure = () => panel.style.setProperty('--tuning-height', element.offsetHeight + 'px');
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      panel.style.removeProperty('--tuning-height');
+    };
+  }, [pinned]);
+  const label = t('Oben anheften', 'Pin on top');
+  return <div ref={bar} className="live-tuning" data-pinned={pinned}>
+    <div className="live-tuning-row">
+      {children}
+      <button type="button" className="live-pin" aria-pressed={pinned} aria-label={label}
+        title={pinned ? t('Anheftung lösen', 'Unpin') : label} onClick={() => setPinned(value => !value)}>
+        {pinned ? <PinOff size={15} /> : <Pin size={15} />}
+        <span>{pinned ? t('Lösen', 'Unpin') : label}</span>
+      </button>
+    </div>
+  </div>;
 }
 
 // Keep draft movements local so a slow render cannot stall the slider itself.
@@ -233,8 +265,8 @@ export function useLiveTuning(base: Compiled, bank?: FilterBank) {
     </div>
   </div>;
   const panel = enabled && (
-    <div className="live-tuning">
-      <div className="live-tuning-row">
+    <>
+      <TuningBar>
         {blockSelect}
         <span>{label}</span>
         <FrequencySlider key={target.key + ':' + inputRevision} target={target} frequency={frequency}
@@ -246,18 +278,20 @@ export function useLiveTuning(base: Compiled, bank?: FilterBank) {
           }}><RotateCcw size={15} /></button>
         {bank && targets.length > 1 && <button type="button" className="button secondary live-reset-all"
           disabled={!current} onClick={resetAll}>{t('Alle zurücksetzen', 'Reset all')}</button>}
+      </TuningBar>
+      <div className="live-tuning-extra">
+        <div className="live-tuning-info">
+          {t('Temporär · Ausschalten stellt den Entwurf wieder her.', 'Temporary · switch off to restore the design.')}
+          {'elements' in model && <> · WDF {format(analogToDigitalFrequency(frequency, model.sampleRate, model.prewarpFrequency))}</>}
+          {stage.digital && target.band && <> · {format(stage.digital.cutoff)} – {format(stage.digital.upper)}</>}
+        </div>
+        {error && <div role="alert">{translate(error)}</div>}
+        {'elements' in model && <details open={expanded} onToggle={e => setExpanded(e.currentTarget.open)}>
+          <summary>{t('Bauteilwerte und Adaptor-Koeffizienten live', 'Live component values and adaptor coefficients')}</summary>
+          {expanded && <LiveValues model={model} />}
+        </details>}
       </div>
-      <div className="live-tuning-info">
-        {t('Temporär · Ausschalten stellt den Entwurf wieder her.', 'Temporary · switch off to restore the design.')}
-        {'elements' in model && <> · WDF {format(analogToDigitalFrequency(frequency, model.sampleRate, model.prewarpFrequency))}</>}
-        {stage.digital && target.band && <> · {format(stage.digital.cutoff)} – {format(stage.digital.upper)}</>}
-      </div>
-      {error && <div role="alert">{translate(error)}</div>}
-      {'elements' in model && <details open={expanded} onToggle={e => setExpanded(e.currentTarget.open)}>
-        <summary>{t('Bauteilwerte und Adaptor-Koeffizienten live', 'Live component values and adaptor coefficients')}</summary>
-        {expanded && <LiveValues model={model} />}
-      </details>}
-    </div>
+    </>
   );
   return { compiled, enabled, toggle, panel, picker, frequency, bankTuning };
 }

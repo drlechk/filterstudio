@@ -487,6 +487,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const [tunedBlock, setTunedBlock] = useState<CompiledBlock>();
   const [targetSlot, setTargetSlot] = useState<HTMLSpanElement | null>(null);
   const [transport, setTransport] = useState<HTMLDivElement | null>(null);
+  const [tuningSlot, setTuningSlot] = useState<HTMLDivElement | null>(null);
   const [localProject, setProject] = useState<Project>(startingProject);
   const project = detached?.snapshot.project ?? localProject;
   // Project edits and the simulator always use the stored ladder. Only display
@@ -2352,6 +2353,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
           </span>
         </div>}
       </div>
+      <div ref={setTuningSlot} className="live-tuning-slot" />
       {active && mode === "playground" && <Suspense fallback={<div aria-busy="true"/>}>
         <DigitalPlayground graph={graph} scalesRef={playgroundScales}
           selector={filterSelector} change={graph => commit({ ...project, playground: graph })}
@@ -2362,7 +2364,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
           undo={history.length ? undo : undefined} redo={future.length ? redo : undefined}/>
       </Suspense>}
       <Suspense fallback={simulating ? <div role="status">{t("Simulator wird geladen …", "Loading simulator …")}</div> : null}>
-        <Simulator commit={commit} onBankTuning={setBankTuning} onTunedBlock={setTunedBlock} active={active} visible={simulating} transport={transport} targetSlot={targetSlot} project={project}
+        <Simulator commit={commit} onBankTuning={setBankTuning} onTunedBlock={setTunedBlock} active={active} visible={simulating} transport={transport} tuningSlot={tuningSlot} targetSlot={targetSlot} project={project}
           graph={graph} requestedTarget={requestedTarget} setTarget={setRunTarget} onPlaying={setPlayingTarget}
           filterLabel={project.digital ? project.digital.manual ? t("Manuell", "Manual") : responseLabels[project.digital.response] : matchesPrototype
             ? title + " · " + t(`${filterDegree(project.settings)}. Ordnung`, `Order ${filterDegree(project.settings)}`)

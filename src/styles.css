@@ -571,11 +571,14 @@ button svg {
   font-size: 12px;
   margin-top: 4px;
 }
+[role="tabpanel"] {
+  --project-gutter: 30px;
+}
 .project-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  padding: 14px 30px;
+  padding: 14px var(--project-gutter);
   gap: 12px 20px;
 }
 .project-identity {
@@ -2452,8 +2455,8 @@ td:last-child {
     gap: 24px;
     margin: 0 40px;
   }
+  [role="tabpanel"] { --project-gutter: 40px; }
   .project-header {
-    padding-inline: 40px;
     column-gap: 24px;
   }
   .project-identity {
@@ -2515,8 +2518,8 @@ td:last-child {
     gap: 15px;
     grid-template-columns: 242px minmax(0, 1fr);
   }
+  [role="tabpanel"] { --project-gutter: 20px; }
   .project-header {
-    padding-inline: 20px;
     column-gap: 15px;
   }
   .project-identity {
@@ -2568,8 +2571,8 @@ td:last-child {
     gap: 13px;
     margin: 0 15px;
   }
+  [role="tabpanel"] { --project-gutter: 15px; }
   .project-header {
-    padding-inline: 15px;
     column-gap: 13px;
   }
   .project-identity {
