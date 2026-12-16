@@ -268,6 +268,13 @@ export function manual(t: Translator): Chapter[] {
           ),
         ],
         [
+          t('Frequenzbereich bei der Live-Abstimmung', 'Frequency range during live tuning'),
+          t(
+            'Wenn du den Regler bewegst, passen Betrag und Phase ihren gemeinsamen Frequenzbereich an die Grenzfrequenz oder beide Bandgrenzen an. Du kannst den Ausschnitt von Hand ändern. Beim nächsten Verschieben folgt die Achse wieder dem Regler. Setze die Frequenz zurück oder schalte die Live-Abstimmung aus, um zum ursprünglichen Bereich zurückzukehren.',
+            'As you move the slider, magnitude and phase share a range that follows the cutoff or both band edges. You can edit the range by hand. Tracking resumes when you move the slider again. Reset the frequency or turn off live tuning to restore the original range.',
+          ),
+        ],
+        [
           t('Rechenweg', 'Calculation'),
           t(
             'Die ABCD-Matrizen verbinden Spannung und Strom an den Toren. Die Gesamtmatrix ist das geordnete Produkt der Teilmatrizen. Die S-Matrix verwendet Leistungswellen. Die Polynome sind mit p = s/(2πf₀) normiert. Ψ = S₁₁/S₂₁ beschreibt die aktuelle Schaltung. Die Approximation bleibt die Referenz des zuletzt generierten Entwurfs.',

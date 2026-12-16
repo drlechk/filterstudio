@@ -34,6 +34,8 @@ Composer and Simulator share the same playback controls, including mute and volu
 
 Choose **Pin on top** beside the frequency slider to keep the controls visible while scrolling through plots, equations and component values. On narrow screens the button shows a pin icon. Select it again to unpin.
 
+In the **S-parameters** tab of Analog/WDF, IIR and FIR, magnitude and phase follow the same live frequency range. The plots keep the cutoff or both band edges in view even with the tolerance comparison hidden. You can adjust the limits by hand at the current slider position. Moving the slider resumes tracking. Resetting the frequency or turning off live tuning restores the previous range.
+
 In the **Analog/WDF tolerance mask**, dashed curves show the tuned circuit's attenuation and phase alongside the solid design preview. Both plots expand together to include the live cutoff or both band edges. The original mask limits stay fixed. Clear **Compare live tuning** to hide both curves without changing the tuned filter. Starting a new live tuning session enables the comparison again.
 
 If the display repeatedly takes too long to update, a note appears beside the slider. The frequency readout continues to follow your movement. The filter and display update when you release the slider. Toggle Live tuning off and on to retry continuous updates.

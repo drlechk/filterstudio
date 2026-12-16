@@ -17,6 +17,7 @@ import type { FrequencyUnit } from '../lib/frequency-units';
 import { ToleranceInputs } from './ToleranceControls';
 import { TolerancePlot } from './TolerancePlot';
 import { PositiveInput } from './PositiveInput';
+import { useResponseRange } from './useResponseRange';
 import { ResponsePlot } from './ResponsePlot';
 import { BiquadTable, DigitalDetails } from './DigitalDetails';
 import { DigitalFlow } from './DigitalFlow';
@@ -558,19 +559,20 @@ export default function FilterDesigner(props: Props) {
   // The mask retains its draft. Every other view and export follows the auditioned block.
   const compareLive = !!liveAnalysis && live?.digital?.sampleRate === mask?.sampleRate;
   const nyquist = (live?.digital?.sampleRate ?? mask?.sampleRate ?? rate ?? 48000) / 2;
-  const max = span && span.max <= nyquist ? span.max : nyquist;
-  const min =
-    span && span.min < max && (span.min > 0 || frequencyScale === 'linear')
-      ? span.min
-      : frequencyScale === 'linear'
-        ? 0
-        : max / 10000;
+  const baseMax = span && span.max <= nyquist ? span.max : nyquist;
+  const defaultMin = (end: number) => frequencyScale === 'linear' ? 0 : end / 10000;
+  const baseMin = span && span.min < baseMax && (span.min > 0 || frequencyScale === 'linear')
+    ? span.min : defaultMin(baseMax);
   const active = bank ? undefined : live?.digital ?? (mask ? preview.candidate : design);
   const selectedBlock = live?.model ?? (mask ? preview.model : block);
   const model = selectedBlock && !('elements' in selectedBlock) ? selectedBlock : undefined;
   const analysis = live ? liveAnalysis : mask ? preview.analysis : result.branches?.[selection] ?? result.analysis;
   const band = active && !active.manual && bandDesign(active) ? { lower: active.cutoff, upper: active.upper } : undefined;
   const center = active && !active.manual ? digitalReference(active) : -1;
+  const tunedCenter = live && design && center !== digitalReference(design) ? center : undefined;
+  const { range: { min, max }, override } = useResponseRange(
+    { min: baseMin, max: baseMax }, frequencyScale, tunedCenter, band, nyquist);
+  const editSpan = override ?? setSpan;
   const status = live || liveBank ? 'Live' : pending ? t('Vorschau', 'Preview') : undefined;
   const { exportRef } = props;
   useLayoutEffect(() => {
@@ -691,7 +693,7 @@ export default function FilterDesigner(props: Props) {
                     value={min}
                     max={max * (1 - 1e-8)}
                     unit="Hz"
-                    onChange={(min) => setSpan({ min, max })}
+                    onChange={(min) => editSpan({ min, max })}
                   />
                 </label>
                 <label>
@@ -699,13 +701,13 @@ export default function FilterDesigner(props: Props) {
                   <PositiveInput
                     label="Max"
                     value={max}
-                    min={min * (1 + 1e-8)}
+                    min={Math.max(1e-12, min * (1 + 1e-8))}
                     max={nyquist}
                     unit="Hz"
-                    onChange={(max) => setSpan({ min, max })}
+                    onChange={(max) => editSpan({ min, max })}
                   />
                 </label>
-                <button className="button secondary" onClick={() => setSpan(undefined)}>
+                <button className="button secondary" onClick={() => override ? override({ min: defaultMin(nyquist), max: nyquist }) : setSpan(undefined)}>
                   {t('Volles Band', 'Full band')}
                 </button>
               </div>

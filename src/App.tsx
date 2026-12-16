@@ -70,6 +70,7 @@ import { DEFAULT_COMPONENT_PRECISION } from "./lib/component-rounding";
 import { formatComponentLabel } from "./lib/component-units";
 import { ResponsePlot } from "./components/ResponsePlot";
 import type { PhaseMode } from "./lib/phase";
+import { useResponseRange } from "./components/useResponseRange";
 import type { FrequencyScale, MagnitudeScale } from "./lib/plot-scales";
 import { Formula, MathView } from "./components/MathView";
 import { SectionMatrixView } from "./components/SectionMatrixView";
@@ -495,9 +496,19 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const liveCircuit = detached ? detached.snapshot.liveCircuit
     : tunedBlock && !tunedBlock.digital && !project.digital && tunedBlock.block.nodes === project.nodes
       ? tunedBlock.liveCircuit : undefined;
+  const [frequencyScale, setFrequencyScale] = useState<FrequencyScale>("log");
+  const displayedSettings = liveCircuit?.settings ?? project.settings;
+  const projectBand = isBandResponse(displayedSettings.response) ? bandEdges(displayedSettings) : undefined;
+  const { range, override } = useResponseRange(project.sweep, frequencyScale,
+    displayedSettings.cutoff !== project.settings.cutoff ? displayedSettings.cutoff : undefined, projectBand);
+  function editSweep(limits: typeof range) {
+    if (override) override(limits);
+    else commit({ ...project, sweep: { ...project.sweep, ...limits } });
+  }
   const circuit = useMemo(() => liveCircuit ? {
     ...project, nodes: liveCircuit.nodes, settings: liveCircuit.settings, wdf: liveCircuit.wdf,
-  } : project, [project, liveCircuit]);
+    sweep: { ...project.sweep, min: range.min, max: range.max },
+  } : project, [project, liveCircuit, range.min, range.max]);
   const previousDigital = useRef(startingProject.digital);
   const manualDesigns = useRef<Partial<Record<DigitalDesign['kind'], DigitalDesign>>>({});
   const analogVisible = mode === "composer" && !project.digital;
@@ -538,7 +549,6 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const [resultTab, setResultTab] = useState<
     "response" | "chain" | "polynomials" | "bom" | "tolerance" | "catalog"
   >(initialView === 'tolerance' || initialView === 'response' ? initialView : startingProject.tolerance ? "tolerance" : "response");
-  const [frequencyScale, setFrequencyScale] = useState<FrequencyScale>("log");
   const [frequencyUnit, setFrequencyUnit] = useState<FrequencyUnit>(() =>
     frequencyUnits.filter(unit => unit.scale <= startingProject.settings.cutoff).at(-1)?.symbol ?? "Hz",
   );
@@ -709,9 +719,6 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const title = `${familyNames[project.settings.family]}-${responseLabels[project.settings.response]}`;
   const bandMode = isBandResponse(settings.response);
   const draftBand = bandMode ? bandEdges(settings) : null;
-  const projectBand = isBandResponse(circuit.settings.response)
-    ? bandEdges(circuit.settings)
-    : undefined;
   const liveBand = liveCircuit && showLive && analysis
     ? projectBand ?? { lower: circuit.settings.cutoff, upper: circuit.settings.cutoff }
     : undefined;
@@ -1108,9 +1115,9 @@ const FilterWorkspace = memo(function FilterWorkspace({
     if (!analysis) return;
     const data = sweepNetwork(
       analysis,
-      project.sweep.min,
-      project.sweep.max,
-      project.sweep.points,
+      circuit.sweep.min,
+      circuit.sweep.max,
+      circuit.sweep.points,
       frequencyScale,
     );
     const version2 = project.z2 !== project.settings.impedance;
@@ -1661,7 +1668,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                 <ResponsePlot
                   {...plotScales}
                   analysis={analysis}
-                  {...project.sweep}
+                  {...circuit.sweep}
                   cutoff={circuit.settings.cutoff}
                   band={projectBand}
                   mode="magnitude"
@@ -1681,29 +1688,19 @@ const FilterWorkspace = memo(function FilterWorkspace({
                     <FrequencyInput
                       {...frequencyInputUnit}
                       label={t("Startfrequenz", "Start frequency")}
-                      value={project.sweep.min}
+                      value={range.min}
                       min={1e-3}
-                      max={project.sweep.max * 0.999}
-                      onChange={(n) =>
-                        commit({
-                          ...project,
-                          sweep: { ...project.sweep, min: n },
-                        })
-                      }
+                      max={range.max * 0.999}
+                      onChange={(min) => editSweep({ ...range, min })}
                     />
                     <span>–</span>
                     <FrequencyInput
                       {...frequencyInputUnit}
                       label={t("Endfrequenz", "End frequency")}
-                      value={project.sweep.max}
-                      min={project.sweep.min * 1.001}
+                      value={range.max}
+                      min={range.min * 1.001}
                       max={1e15}
-                      onChange={(n) =>
-                        commit({
-                          ...project,
-                          sweep: { ...project.sweep, max: n },
-                        })
-                      }
+                      onChange={(max) => editSweep({ ...range, max })}
                     />
                   </div>
                   <div className="band-readouts">
@@ -1743,7 +1740,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
                   <ResponsePlot
                     {...plotScales}
                     analysis={analysis}
-                    {...project.sweep}
+                    {...circuit.sweep}
                     cutoff={circuit.settings.cutoff}
                     band={projectBand}
                     mode="phase"

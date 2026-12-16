@@ -215,6 +215,45 @@ try {
   assert.ok(await liveComparison.isChecked());
   assert.equal(await overlay.count(), 2);
 
+  // S-parameters follow independently of the tolerance comparison.
+  await liveComparison.uncheck();
+  await tab('S-parameters');
+  const response = page.locator('.response-content:visible');
+  const limits = response.locator('.sweep-settings input');
+  const sweep = () => limits.evaluateAll(inputs => inputs.map(input => Number(input.value)));
+  const setHz = async hz => {
+    await cutoff.fill(String(hz));
+    await cutoff.press('Enter');
+  };
+  assert.deepEqual(await sweep(), [.1, 10]); // kHz
+  await slider.scrollIntoViewIfNeeded();
+  const tuningBar = await slider.boundingBox();
+  await page.mouse.move(tuningBar.x + tuningBar.width * .68, tuningBar.y + tuningBar.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(tuningBar.x + tuningBar.width * .98, tuningBar.y + tuningBar.height / 2);
+  assert.ok((await sweep())[1] > 10);
+  assert.equal(await response.locator('.cutoff-label').count(), 2);
+  await page.mouse.up();
+  await setHz(16000);
+  assert.deepEqual(await sweep(), [.1, 32]);
+  const csv = page.waitForEvent('download');
+  await response.locator('.csv-button').first().click();
+  const rows = (await readFile(await (await csv).path(), 'utf8')).trim().split('\n');
+  assert.equal(Number(rows.at(-1).split(',')[0]), 32000);
+  await limits.last().fill('24');
+  await limits.last().press('Enter');
+  assert.deepEqual(await sweep(), [.1, 24]);
+  await setHz(40);
+  assert.deepEqual(await sweep(), [.02, 10]);
+  assert.equal(await response.locator('.cutoff-label').count(), 2);
+  await response.locator('.plot-scale-controls select').first().selectOption('linear');
+  assert.deepEqual(await sweep(), [.02, .4]);
+  await button('Reset frequency');
+  assert.deepEqual(await sweep(), [.1, 10]);
+  await setHz(16000);
+  await live.click();
+  assert.deepEqual(await sweep(), [.1, 10]);
+
   await open();
   await page.locator('.source-trigger').first().click();
   const quick = page.locator('.quick-sources:visible').first();
@@ -275,6 +314,10 @@ try {
       return { diagram, detail, flow, values: await panel.locator(kind === 'FIR' ? 'pre' : 'tbody').innerText() };
     }
     const preview = await read();
+    await tab('S-parameters');
+    const maxHz = panel.locator('.design-span input[aria-label=Max]');
+    await maxHz.fill('5000');
+    await maxHz.press('Enter');
     const toggle = page.locator('.live-enable').first();
     await toggle.click();
     async function tune(hz) {
@@ -291,7 +334,12 @@ try {
     const second = await tune(4000);
     for (const key of ['diagram', 'detail', 'flow', 'values'])
       assert.ok(first[key] !== second[key], kind + ' did not update ' + key);
+    await tab('S-parameters');
+    await setHz(8000);
+    assert.equal(await maxHz.inputValue(), '16,000');
+    assert.equal(await panel.locator('.response-plot .cutoff-label').count(), 2);
     await toggle.click();
+    assert.equal(await maxHz.inputValue(), '5,000');
     assert.equal((await read()).values, preview.values);
   }
   await open();

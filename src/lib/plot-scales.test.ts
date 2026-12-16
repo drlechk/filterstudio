@@ -1,8 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { analyzeNetwork, sweepNetwork } from "./network";
-import { attenuationAt, attenuationDb, attenuationPosition, attenuationValue, frequencyAt, frequencyPosition, frequencyTicks, lossRange, visibleFrequencySpan, zoomSteps } from "./plot-scales";
+import { attenuationAt, attenuationDb, attenuationPosition, attenuationValue, frequencyAt, frequencyPosition, frequencyTicks, liveFrequencySpan, lossRange, visibleFrequencySpan, zoomSteps } from "./plot-scales";
 
 describe("frequency axes and sampling", () => {
+  it("keeps the original sweep when the live transition fits and extends either end independently", () => {
+    const sweep = { min: 100, max: 10000 };
+    expect(liveFrequencySpan(sweep, "log", 2000)).toEqual(sweep);
+    expect(liveFrequencySpan(sweep, "log", 40)).toEqual({ min: 20, max: 10000 });
+    expect(liveFrequencySpan(sweep, "log", 16000)).toEqual({ min: 100, max: 32000 });
+    expect(liveFrequencySpan(sweep, "linear", 40)).toEqual({ min: 20, max: 400 });
+    expect(sweep).toEqual({ min: 100, max: 10000 });
+  });
+
+  it.each(["linear", "log"] as const)("keeps both tuned edges visible on a %s axis, including narrow bands", scale => {
+    const view = liveFrequencySpan({ min: 100, max: 10000 }, scale, 16000, { lower: 15992, upper: 16008 });
+    expect(view.min).toBeLessThan(15992);
+    expect(view.max).toBeGreaterThan(16008);
+    expect(view.max - view.min).toBeLessThan(400);
+    const digital = liveFrequencySpan({ min: 100, max: 200 }, scale, 20000, { lower: 18000, upper: 23500 }, 24000);
+    expect(digital.min).toBeLessThan(18000);
+    expect(digital.max).toBe(24000);
+  });
+
   it.each(["linear", "log"] as const)("keeps zoom in Hz and clips it to a changed %s overview", scale => {
     const domain = { min: 100, max: 10000 };
     expect(visibleFrequencySpan(domain, null, scale)).toEqual(domain);

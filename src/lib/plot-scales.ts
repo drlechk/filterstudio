@@ -82,6 +82,21 @@ export function signalLimits(amplitudes: number[]) {
 export const zoomSteps = 100000;
 export type FrequencySpan = { min: number; max: number };
 
+/** Fit the tuned transition against the original sweep on every update.
+ * Leave up to an octave of context, or one bandwidth for narrow bands.
+ * Limit empty space so low linear cutoffs and narrow notches stay readable. */
+export function liveFrequencySpan(base: FrequencySpan, scale: FrequencyScale, cutoff: number,
+  band?: { lower: number; upper: number }, ceiling = Infinity): FrequencySpan {
+  const { lower, upper } = band ?? { lower: cutoff, upper: cutoff };
+  const width = band ? upper - lower : Infinity;
+  const left = lower - Math.min(lower / 2, width);
+  const right = upper + Math.min(upper, width);
+  const min = Math.max(lower - 10 * width, Math.min(base.min, left));
+  const linearLimit = scale === "linear" ? upper * 10 : Infinity;
+  const max = Math.min(ceiling, linearLimit, upper + 10 * width, Math.max(base.max, right));
+  return min < max ? { min, max } : base;
+}
+
 /** Keep the selected frequencies fixed when a mask edit changes the overview.
  * Fall back to the full extent for disjoint or numerically collapsed ranges. */
 export function visibleFrequencySpan(domain: FrequencySpan, zoom: FrequencySpan | null, scale: FrequencyScale): FrequencySpan {
