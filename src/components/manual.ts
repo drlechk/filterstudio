@@ -186,6 +186,13 @@ export function manual(t: Translator): Chapter[] {
           ),
         ],
         [
+          t('Live-Abstimmung vergleichen', 'Compare live tuning'),
+          t(
+            'Bei Analog/WDF zeigt die Toleranzmaske den Entwurf durchgezogen und die live abgestimmte Schaltung gestrichelt. Dämpfung und Phase teilen sich eine Frequenzachse, die sich bei Bedarf erweitert. Die Maskengrenzen bleiben gleich. Mit „Live-Abstimmung vergleichen“ kannst du beide gestrichelten Kurven ausblenden, während du weiter abstimmst.',
+            'In Analog/WDF, the tolerance mask shows the design as a solid line and the tuned circuit as a dashed line. Attenuation and phase share a frequency axis that expands as needed. The mask edges stay fixed. Clear “Compare live tuning” to hide both dashed curves while you continue tuning.',
+          ),
+        ],
+        [
           t('Frequenzbereich vergrößern', 'Zoom in on a frequency range'),
           t(
             'Bei Analog/WDF, IIR und FIR steuern die Regler unter Dämpfung und Phase denselben Ausschnitt. Ziehe die beiden Griffe oder markiere in der Gesamtansicht einen Bereich auf der Leiste. Ziehe den markierten Bereich zum Verschieben. Die kleinen Striche zeigen die Maskengrenzen. Mit den Pfeiltasten und gedrückter Umschalttaste stellst du die Griffe und Frequenzgrenzen feiner ein. „Gesamt“ zeigt wieder den ganzen Bereich.',

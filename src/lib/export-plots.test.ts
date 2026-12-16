@@ -61,6 +61,24 @@ describe("response plot exports", () => {
     expect(() => exportPlots(project, all, analysis, { tolerance: { spec, preview: null, normalized: false, showActual: false } })).toThrow(/No response/);
   });
 
+  it("keeps both live band edges and the original mask in the exported attenuation and phase plots", () => {
+    const liveBand = { lower: 100e3, upper: 10e6 };
+    const pages = exportPlots(project, { attenuation: true, transmissionPhase: true }, analysis, {
+      frequencyScale: "linear", language: "en",
+      tolerance: { spec, preview: analysis, normalized: false, showActual: true, liveBand },
+    });
+    for (const page of pages) {
+      expect(plotLatex(page)).toContain("Live tuning");
+      const [design, live] = traces(page);
+      expect(design.dashed).toBe(false);
+      expect(live.dashed).toBe(true);
+      for (const frequency of [liveBand.lower, ...spec.passband, ...spec.stopband, liveBand.upper]) {
+        const x = page.frame.x + page.frame.width * (frequency - 50e3) / (20e6 - 50e3);
+        expect(live.points.some(point => Math.abs(point.x - x) < 1e-6)).toBe(true);
+      }
+    }
+  });
+
   it("keeps a deep notch and passband overshoot inside a mask export", () => {
     const preview = { ...analysis, evaluate: (f: number) => ({
       ...analysis.evaluate(f),

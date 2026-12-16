@@ -160,6 +160,61 @@ try {
   await page.mouse.up();
   assert.notEqual((await wdfReadout()).reference, held.reference);
 
+  // Compare the shifted circuit against the unchanged mask on both plots.
+  await open();
+  await page.locator('.circuit-view-switch').getByText('WDF', { exact: true }).click();
+  await tab('Tolerance mask and attenuation response');
+  const mask = page.locator('.tolerance-content:visible');
+  const overlay = mask.locator('svg.tolerance-plot path[stroke-dasharray="5 4"]');
+  const liveComparison = mask.getByRole('checkbox', { name: 'Compare live tuning' });
+  const frequencyLimits = () => mask.locator('.frequency-zoom input').evaluateAll(inputs =>
+    inputs.map(input => input.getAttribute('aria-valuetext')));
+  const maskEdges = () => mask.locator('svg [role=slider]').evaluateAll(handles =>
+    handles.map(handle => handle.getAttribute('aria-valuenow')));
+  const originalLimits = await frequencyLimits();
+  const originalEdges = await maskEdges();
+  assert.equal(originalLimits.length, 4);
+  assert.ok(originalEdges.length > 0);
+  assert.equal(await overlay.count(), 0);
+  await live.click();
+  assert.ok(await liveComparison.isChecked());
+  const originalCurves = await overlay.evaluateAll(paths => paths.map(path => path.getAttribute('d')));
+  assert.equal(originalCurves.length, 2);
+  const track = await slider.boundingBox();
+  await page.mouse.move(track.x + track.width * .68, track.y + track.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width * .94, track.y + track.height / 2);
+  const high = await frequencyLimits();
+  assert.notEqual(high[1], originalLimits[1]);
+  assert.deepEqual(high.slice(0, 2), high.slice(2));
+  for (const [i, curve] of originalCurves.entries()) assert.notEqual(await overlay.nth(i).getAttribute('d'), curve);
+  await page.mouse.up();
+  const cutoff = page.locator('.live-tuning .frequency-value-control input').first();
+  await cutoff.fill('40');
+  await cutoff.press('Enter');
+  assert.deepEqual(await frequencyLimits(), ['20 Hz', '4 kHz', '20 Hz', '4 kHz']);
+  assert.deepEqual(await maskEdges(), originalEdges);
+  await liveComparison.uncheck();
+  await cutoff.fill('7000');
+  await cutoff.press('Enter');
+  assert.equal(await overlay.count(), 0);
+  assert.deepEqual(await frequencyLimits(), originalLimits);
+  await liveComparison.check();
+  assert.deepEqual(await frequencyLimits(), ['500 Hz', '14 kHz', '500 Hz', '14 kHz']);
+  await mask.locator('.zoom-end').first().press('ArrowLeft');
+  const zoomedLimits = await frequencyLimits();
+  assert.notEqual(zoomedLimits[1], '14 kHz');
+  await cutoff.fill('16000');
+  await cutoff.press('Enter');
+  assert.deepEqual(await frequencyLimits(), ['500 Hz', '32 kHz', '500 Hz', '32 kHz']);
+  await liveComparison.uncheck();
+  await live.click();
+  assert.equal(await overlay.count(), 0);
+  assert.deepEqual(await frequencyLimits(), originalLimits);
+  await live.click();
+  assert.ok(await liveComparison.isChecked());
+  assert.equal(await overlay.count(), 2);
+
   await open();
   await page.locator('.source-trigger').first().click();
   const quick = page.locator('.quick-sources:visible').first();

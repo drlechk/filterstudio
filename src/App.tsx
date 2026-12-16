@@ -547,7 +547,13 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const [phaseMode, setPhaseMode] = useState<PhaseMode>("unwrapped");
   const [sParameterDbRange, setSParameterDbRange] = useState(100);
   const [toleranceNormalized, setToleranceNormalized] = useState(false);
-  const [toleranceShowActual, setToleranceShowActual] = useState(false);
+  const [showCircuit, setShowCircuit] = useState(false);
+  const [showLive, setShowLive] = useState(true);
+  const liveTuning = !!liveCircuit;
+  const toleranceShowActual = liveTuning ? showLive : showCircuit;
+  useEffect(() => {
+    if (!liveTuning) setShowLive(true);
+  }, [liveTuning]);
   const plotScales = { frequencyScale, magnitudeScale, phaseMode, onPhaseModeChange: setPhaseMode, onFrequencyScaleChange: setFrequencyScale, onMagnitudeScaleChange: setMagnitudeScale };
   const scatteringReadout = (value?: Complex) => !value ? "—" : magnitudeScale === "db"
     ? `${dbReadout(decibels(value), language)} dB` : number(magnitude(value), 6);
@@ -705,6 +711,9 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const draftBand = bandMode ? bandEdges(settings) : null;
   const projectBand = isBandResponse(circuit.settings.response)
     ? bandEdges(circuit.settings)
+    : undefined;
+  const liveBand = liveCircuit && showLive && analysis
+    ? projectBand ?? { lower: circuit.settings.cutoff, upper: circuit.settings.cutoff }
     : undefined;
   const atBandEdges =
     analysis && projectBand
@@ -1022,7 +1031,7 @@ const FilterWorkspace = memo(function FilterWorkspace({
   const [wdfRange, setWdfRange] = useState<{ min: number; max: number }>();
   const exportContext = { language, frequencyScale, magnitudeScale, phaseMode, dbRange: sParameterDbRange, wdfRange,
     ...(designMode === "tolerance" ? { tolerance: { spec: toleranceDraft, preview: tolerancePreview.analysis,
-      normalized: toleranceNormalized, showActual: toleranceShowActual } } : {}),
+      normalized: toleranceNormalized, showActual: toleranceShowActual, liveBand } } : {}),
   };
   const exportReference = useMemo(() => ({
     family: familyNames[project.settings.family], title, order: filterDegree(project.settings), matches: matchesPrototype,
@@ -1590,14 +1599,15 @@ const FilterWorkspace = memo(function FilterWorkspace({
                 preview={tolerancePreview.analysis}
                 previewError={tolerancePreview.error}
                 actual={analysis}
-                live={!!liveCircuit}
+                live={liveTuning}
+                liveBand={liveBand}
                 onChange={spec => detached
                   ? detachedAction(revision => detached.session.setTolerance(spec, revision))
                   : setToleranceDraft(spec)}
                 normalized={toleranceNormalized}
                 onNormalizedChange={setToleranceNormalized}
                 showActual={toleranceShowActual}
-                onShowActualChange={setToleranceShowActual}
+                onShowActualChange={liveCircuit ? setShowLive : setShowCircuit}
               />
             ) : !analysis ? (
               <div className="empty-analysis">

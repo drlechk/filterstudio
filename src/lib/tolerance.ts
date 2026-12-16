@@ -34,6 +34,16 @@ export function toleranceEdges(spec: ToleranceSpec): Edge[] {
     .sort((a, b) => a.frequency - b.frequency);
 }
 
+// Keep an octave of context on each side of both the specification and
+// the tuned response. The editable mask itself always stays in design Hz.
+export function toleranceFrequencySpan(edges: Edge[], liveBand?: { lower: number; upper: number }) {
+  const low = edges[0].frequency, high = edges[edges.length - 1].frequency;
+  return {
+    min: Math.min(low, liveBand?.lower ?? low) / 2,
+    max: Math.max(high, liveBand?.upper ?? high) * 2,
+  };
+}
+
 export function validateTolerance(spec: ToleranceSpec): ToleranceIssue | null {
   const count = isBandResponse(spec.response) ? 2 : 1;
   if (

@@ -34,6 +34,8 @@ Composer and Simulator share the same playback controls, including mute and volu
 
 Choose **Pin on top** beside the frequency slider to keep the controls visible while scrolling through plots, equations and component values. On narrow screens the button shows a pin icon. Select it again to unpin.
 
+In the **Analog/WDF tolerance mask**, dashed curves show the tuned circuit's attenuation and phase alongside the solid design preview. Both plots expand together to include the live cutoff or both band edges. The original mask limits stay fixed. Clear **Compare live tuning** to hide both curves without changing the tuned filter. Starting a new live tuning session enables the comparison again.
+
 If the display repeatedly takes too long to update, a note appears beside the slider. The frequency readout continues to follow your movement. The filter and display update when you release the slider. Toggle Live tuning off and on to retry continuous updates.
 
 When a bank exists, **Filter bank · Live** or **Composer · Live** identifies the active playback target. **Preview** means playback is stopped. Opening the bank keeps the current source running. An empty bank passes both input channels through unchanged, including when you remove its last block. Oversampling resumes when you add a block. Click a block card to switch to the bank and adjust that block, or choose **Filter block** in Simulator with the bank selected.

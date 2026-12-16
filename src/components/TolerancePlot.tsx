@@ -14,6 +14,7 @@ import { isBandResponse } from "../lib/frequency";
 import {
   moveToleranceEdge,
   toleranceEdges,
+  toleranceFrequencySpan,
   toleranceRegions,
   type Edge,
   type ToleranceDesign,
@@ -42,6 +43,7 @@ export function TolerancePlot({
   nyquist,
   applied,
   live,
+  liveBand,
   preview,
   previewError,
   actual,
@@ -57,6 +59,7 @@ export function TolerancePlot({
   nyquist?: number;
   applied?: boolean;
   live?: boolean;
+  liveBand?: { lower: number; upper: number };
   preview: Response | null;
   previewError: string | null;
   actual: Response | null;
@@ -74,12 +77,18 @@ export function TolerancePlot({
     id = useId().replace(/:/g, "");
   const edges = toleranceEdges(spec);
   const limit = nyquist ? digitalMaskLimit(2 * nyquist) : 1e12;
-  const [zoom, setZoom] = useState<FrequencySpan | null>(null);
-  const domain = {
-    min: nyquist && frequencyScale === "linear" ? 0 : edges[0].frequency / 2,
-    max: nyquist ?? edges[edges.length - 1].frequency * 2,
-  };
-  const view = visibleFrequencySpan(domain, zoom, frequencyScale);
+  const [zoom, setZoom] = useState<(FrequencySpan & { liveRef?: number }) | null>(null);
+  const domain = nyquist ? {
+    min: frequencyScale === "linear" ? 0 : edges[0].frequency / 2,
+    max: nyquist,
+  } : toleranceFrequencySpan(edges, liveBand);
+  // A deliberate zoom can inspect any detail. Only widen it when further
+  // tuning would move a cutoff or band edge outside the selected interval.
+  const follow = zoom && liveBand && zoom.liveRef !== actual?.fRef;
+  const view = visibleFrequencySpan(domain, follow ? {
+    min: liveBand.lower < zoom.min ? liveBand.lower / 2 : zoom.min,
+    max: liveBand.upper > zoom.max ? liveBand.upper * 2 : zoom.max,
+  } : zoom, frequencyScale);
   const { min, max } = drag ?? view;
   const zoomed = view.min > domain.min || view.max < domain.max;
   const visibleEdges = edges.filter(edge => edge.frequency >= min && edge.frequency <= max);
@@ -98,6 +107,10 @@ export function TolerancePlot({
   const x = (f: number) =>
     left + frequencyPosition(Math.max(min, Math.min(max, f)), min, max, frequencyScale) * plotW;
   const lossText = (loss: number) => magnitudeScale === "db" ? `${number(loss)} dB` : `${number(attenuationValue(loss, "linear"), 5)}×`;
+  const readLoss = (response: Response, f: number) => {
+    const value = response.evaluate(f).s21;
+    return magnitudeScale === "db" ? `${number(-decibels(value, -Infinity), 5)} dB` : `${number(1 / magnitude(value), 6)}×`;
+  };
   const digits = Math.max(4, Math.ceil(Math.log10(max / (max - min))) + 2);
   const engineering = (v: number, precision = digits) =>
     formatEngineering(v, "Hz", precision, language === "de" ? "de-DE" : "en-US");
@@ -105,7 +118,10 @@ export function TolerancePlot({
   const zoomControl = (label: string) => (
     <RangeZoom label={label} domain={domain} view={view} scale={frequencyScale} edges={edges}
       format={f => normalized ? "Ω " + number(f / reference, 8) : engineering(f, 8)}
-      onChange={next => { setHover(null); setZoom(next); }} />
+      onChange={next => {
+        setHover(null);
+        setZoom(next && { ...next, liveRef: liveBand ? actual?.fRef : undefined });
+      }} />
   );
   const regions = toleranceRegions(spec, min, max);
   const samples = useMemo(() => {
@@ -130,7 +146,8 @@ export function TolerancePlot({
     const origin = phaseMode === "unwrapped" ? Math.min(domain.min, min) : min;
     if (origin < min) sampleRange(origin, domain.max, min);
     sampleRange(min, max);
-    const markers = [...spec.passband, ...spec.stopband, preview?.fRef, showActual ? actual?.fRef : undefined];
+    const markers = [...spec.passband, ...spec.stopband, preview?.fRef, showActual ? actual?.fRef : undefined,
+      liveBand?.lower, liveBand?.upper];
     for (const f of markers) if (f !== undefined && f >= origin && f <= max) frequencies.push(f);
     const sorted = [...new Set(frequencies)].sort((a, b) => a - b);
     const raw = sorted.map((f) => {
@@ -148,7 +165,8 @@ export function TolerancePlot({
     const current = phaseValues(raw.map(sample => sample.actualPhase), phaseMode);
     return raw.map((sample, i) => ({ ...sample, proposedPhase: proposed[i], actualPhase: current[i] }))
       .filter(sample => sample.f >= min);
-  }, [min, max, domain.min, domain.max, nyquist, preview, actual, showActual, spec.passband, spec.stopband, frequencyScale, phaseMode]);
+  }, [min, max, domain.min, domain.max, nyquist, preview, actual, showActual, liveBand?.lower, liveBand?.upper,
+    spec.passband, spec.stopband, frequencyScale, phaseMode]);
   const losses = samples.flatMap(sample => [sample.proposed, sample.actual]);
   const range = lossRange(magnitudeScale === "db" ? losses : [], spec.stopbandLoss + 20);
   // A moving loss handle must keep the same pointer-to-dB mapping until release.
@@ -253,6 +271,7 @@ export function TolerancePlot({
             checked={showActual}
             onChange={(e) => setShowActual(e.target.checked)}
           />
+          {showActual && actual && <i className="actual-swatch" />}
           {live ? t("Live-Abstimmung vergleichen", "Compare live tuning") : nyquist ? t("Aktuellen Filter vergleichen", "Compare current filter") : t("Aktuelle Schaltung vergleichen", "Compare current circuit")}
         </label>}
         <ScreenshotButton name={t('Toleranzmaske', 'Tolerance mask')} />
@@ -578,11 +597,11 @@ export function TolerancePlot({
       </div>
       {zoomControl(t("Frequenzzoom Dämpfung", "Attenuation frequency zoom"))}
       <div className="mask-readout">
-        {hover !== null && preview ? (
+        {hover !== null && (preview || (showActual && actual)) ? (
           <span>
-            f = {engineering(hover)} · A ={" "}
-            {magnitudeScale === "db" ? `${number(-decibels(preview.evaluate(hover).s21, -Infinity), 5)} dB`
-              : `${number(1 / magnitude(preview.evaluate(hover).s21), 6)}×`}
+            f = {engineering(hover)}
+            {preview && <> · {showActual && actual ? t("Entwurf", "Design") : "A"} = {readLoss(preview, hover)}</>}
+            {showActual && actual && <> · {currentLabel} = {readLoss(actual, hover)}</>}
           </span>
         ) : (
           <span>

@@ -2,7 +2,7 @@ import { validPhase, phaseValues, phaseAxis, type PhaseMode } from "./phase";
 import { decibels, magnitude, sweepNetwork, type NetworkAnalysis } from "./network";
 import { bandEdges, isBandResponse } from "./frequency";
 import { attenuationPosition, attenuationValue, frequencyAt, frequencyPosition, frequencyTicks, linearTicks, lossRange, type FrequencyScale, type MagnitudeScale } from "./plot-scales";
-import { toleranceEdges, toleranceRegions } from "./tolerance";
+import { toleranceEdges, toleranceFrequencySpan, toleranceRegions } from "./tolerance";
 import type { Project, ToleranceSpec } from "./types";
 import { sheet, green, blue, grid } from "./export-sheet";
 import { defaultWdfSampleRate } from "./wdf";
@@ -16,7 +16,10 @@ export type ExportPlotContext = {
   phaseMode?: PhaseMode;
   dbRange?: number;
   wdfRange?: { min: number; max: number };
-  tolerance?: { spec: ToleranceSpec; preview: NetworkAnalysis | null; showActual: boolean; normalized: boolean };
+  tolerance?: {
+    spec: ToleranceSpec; preview: NetworkAnalysis | null; showActual: boolean; normalized: boolean;
+    liveBand?: { lower: number; upper: number };
+  };
 };
 type Point = { x: number; y: number };
 export type PlotShape =
@@ -60,10 +63,11 @@ export function exportPlots(project: Project, selection: ExportPlotSelection = {
     const wdf = key === "wdfMagnitude" || key === "wdfPhase";
     const phase = key === "sPhase" || key === "transmissionPhase" || key === "wdfPhase";
     const mask = transmission ? tolerance : undefined;
+    const liveBand = mask?.showActual ? mask.liveBand : undefined;
     const edges = mask ? toleranceEdges(mask.spec) : [];
     const rate = project.wdf?.sampleRate ?? defaultWdfSampleRate(project.settings);
     const { min, max } = wdf ? wdfPlotRange(context.wdfRange ?? project.sweep,rate,frequencyScale)
-      : mask ? { min:edges[0].frequency / 2, max:edges[edges.length-1].frequency*2 } : project.sweep;
+      : mask ? toleranceFrequencySpan(edges, liveBand) : project.sweep;
     const reference = mask?.normalized ? isBandResponse(mask.spec.response)
       ? Math.sqrt(mask.spec.passband[0] * mask.spec.passband[1]) : mask.spec.passband[0] : 1;
     const title = wdf ? phase ? "WDF  —  Phase" : t("WDF  —  Betrag", "WDF  —  Magnitude")
@@ -85,6 +89,8 @@ export function exportPlots(project: Project, selection: ExportPlotSelection = {
       : mask ? Array.from({ length: 701 }, (_, i) => frequencyAt(i / 700, min, max, frequencyScale))
       : sweepNetwork(analysis, min, max, project.sweep.points, frequencyScale).map(sample => sample.frequency);
     const extras = [...(mask ? edges.map(edge => edge.frequency) : circuitMarkers), ...(mask?.preview ? [mask.preview.fRef] : []), ...(mask?.showActual ? [analysis.fRef] : [])];
+    if (liveBand) extras.push(liveBand.lower, liveBand.upper);
+    const comparisonLabel = liveBand ? t("Live-Abstimmung", "Live tuning") : t("Aktuelle Schaltung", "Current circuit");
     const samples = comparison ? frequencies : [...new Set([...frequencies, ...extras.filter(f => f >= min && f <= max)])].sort((a, b) => a - b);
     const sources = comparison ? [
       {analysis,key:"s21" as const,label:"\\mathrm{WDF}",color:green,dashed:false},
@@ -92,7 +98,7 @@ export function exportPlots(project: Project, selection: ExportPlotSelection = {
     ] : !transmission ? keys.map((key, i) => ({ analysis, key, label: labels[i], color: colors[i], dashed: i >= 2 }))
       : mask ? [
         ...(mask.preview ? [{ analysis: mask.preview, key: "s21" as const, label: `\\text{${t("Entwurfsvorschau", "Design preview")}}`, color: colors[0], dashed: false }] : []),
-        ...(mask.showActual ? [{ analysis, key: "s21" as const, label: `\\text{${t("Aktuelle Schaltung", "Current circuit")}}`, color: colors[1], dashed: true }] : []),
+        ...(mask.showActual ? [{ analysis, key: "s21" as const, label: `\\text{${comparisonLabel}}`, color: colors[1], dashed: true }] : []),
       ] : [{ analysis, key: "s21" as const, label: `S_{21}\\quad\\text{${t("Aktuelle Schaltung", "Current circuit")}}`, color: colors[0], dashed: false }];
     if (!sources.length) throw new Error("No response is available for the selected tolerance plots.");
     const evaluated = new Map([...new Set(comparison ? [] : sources.map(source => source.analysis))].map(network => [network, new Map(samples.map(f => [f, network.evaluate(f)]))]));
